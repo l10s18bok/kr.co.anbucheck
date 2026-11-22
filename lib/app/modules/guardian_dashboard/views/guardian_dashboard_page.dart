@@ -744,7 +744,7 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
 
   /// "마지막 확인: 값"의 값 색 — 정상·주의·경고·긴급 카드 공통.
   Color get _lastCheckValueColor =>
-      Theme.of(context).brightness == Brightness.dark ? Colors.white : const Color(0xFF8B4513);
+      AppColors.isDark ? Colors.white : const Color(0xFF8B4513);
 
   Widget _buildFullChartButton() {
     if (widget.onOpenFullChart == null) return const SizedBox.shrink();
@@ -889,9 +889,7 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
                       child: _LabelValueText(
                         text: widget.activityLabel!,
                         labelColor: AppColors.textSecondary,
-                        valueColor: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.white
-                            : null,
+                        valueColor: AppColors.isDark ? Colors.white : null,
                       ),
                     )
                   else

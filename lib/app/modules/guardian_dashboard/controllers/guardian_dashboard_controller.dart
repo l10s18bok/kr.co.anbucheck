@@ -368,7 +368,9 @@ class GuardianDashboardController extends BaseController
           inviteCode: s.inviteCode,
           alias: s.alias,
           phone: s.phone,
-          alertLevel: locked ? 'normal' : s.status,
+          // info(배터리 부족 등 참고용)는 안전확인이 필요한 등급이 아니므로 normal로 취급 —
+          // 라벨("안전 확인이 필요합니다")·정렬 우선순위가 정상 카드와 같아진다.
+          alertLevel: (locked || s.status == 'info') ? 'normal' : s.status,
           lastCheck: _formatLastSeen(s.lastSeen),
           daysInactive: locked ? 0 : s.alertDaysInactive,
           batteryLevel: s.batteryLevel,
