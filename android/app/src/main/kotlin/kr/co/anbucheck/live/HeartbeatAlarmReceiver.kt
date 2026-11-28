@@ -70,6 +70,12 @@ class HeartbeatAlarmReceiver : BroadcastReceiver() {
         //    창 만료·lmkd 킬로 이 프로세스가 곧 죽어도 트리거가 살아남아야 한다.
         armNextDaily(context, reason = "refire", force = true)
 
+        // FCM v2 실기기 시험 모드(T1) — 시험 모드 이전에 무장된 알람이 남아 발화해도 창을 열지 않는다.
+        if (isV2TestMode(context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE))) {
+            Log.d(TAG, "FIRED ignored — FCM v2 시험 모드")
+            return
+        }
+
         Log.d(TAG, "FIRED at=${now()} ${context(context)}")
 
         // 네트워크를 건드리는 첫 동작이 expedited worker여야 한다(위 클래스 주석 참조).
@@ -161,6 +167,7 @@ class HeartbeatAlarmReceiver : BroadcastReceiver() {
          */
         private const val KEY_ROLE = "flutter.user_role"
         private const val KEY_IS_ALSO_SUBJECT = "flutter.is_also_subject"
+        private const val KEY_V2_TEST = "flutter.android_v2_test"
         /**
          * 알람용 PendingIntent — **무장·취소·조회가 모두 이 하나를 거친다.**
          *
@@ -381,7 +388,24 @@ class HeartbeatAlarmReceiver : BroadcastReceiver() {
                 try { prefs.getInt(key, -1) } catch (_: Throwable) { -1 }
             } catch (_: Throwable) { -1 }
 
+        /**
+         * FCM v2 실기기 시험 모드(T1) — 서버가 기기별로 켠다(`/devices/me`의 `android_v2_test` →
+         * Dart가 `flutter.android_v2_test`로 저장). 켜져 있으면 알람을 **무장하지 않고 기존 것도 지운다.**
+         * 알람 발화 구간 [예약시각, +60분]이 정각 v2와 겹쳐 어느 트리거가 보냈는지 가를 수 없기 때문이다.
+         * 시험 전용 — `.ref/Android-FCM-v2-정시트리거-체크리스트.md` T1. 프로덕션 반영 시 제거(Phase C).
+         */
+        private fun isV2TestMode(prefs: android.content.SharedPreferences): Boolean = try {
+            prefs.getBoolean(KEY_V2_TEST, false)
+        } catch (_: Throwable) {
+            false
+        }
+
         private fun armAt(context: Context, hour: Int, minute: Int, reason: String) {
+            if (isV2TestMode(context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE))) {
+                cancel(context)
+                Log.d(TAG, "ARM skipped ($reason) — FCM v2 시험 모드")
+                return
+            }
             val cal = Calendar.getInstance().apply {
                 set(Calendar.HOUR_OF_DAY, hour)
                 set(Calendar.MINUTE, minute)

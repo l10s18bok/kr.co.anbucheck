@@ -3,6 +3,7 @@ import 'package:anbucheck/app/core/network/api_endpoints.dart';
 import 'dart:io';
 
 import 'package:get/get.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anbucheck/app/core/utils/device_timezone.dart';
 
 /// 기기 관련 원격 저장소
@@ -25,12 +26,14 @@ class DeviceRemoteDatasource {
       {
         'fcm_token': fcmToken,
         'locale': _localeString(),
-          // iOS Notification Service Extension 탑재 여부(능력 플래그).
+          // 서버 트리거 푸시를 앱이 받아 직접 전송할 수 있는가(능력 플래그).
+          // iOS: Notification Service Extension / Android: FCM v2 onNotificationReceived
+          // (AnbuMessagingService, 2026-11-28~). 서버 대상 선택은 항상 platform으로 나눈다.
           // 서버는 이 값이 true인 기기에만 예약시각 heartbeat 트리거 푸시를 보낸다.
           // ⚠️ 게이팅은 선택이 아니라 전제조건이다 — 확장이 없는 구버전 iOS 앱은
           // gs_deadman 로컬 알림을 그대로 갖고 있어, 푸시까지 받으면 같은 시각에
           // 알림이 2개 뜬다(대상이 고령 사용자라 그 혼란은 이 앱이 없애려는 문제다).
-        'supports_push_heartbeat': Platform.isIOS,
+        'supports_push_heartbeat': Platform.isIOS || Platform.isAndroid,
         // 기기 현재 시간대 — 보호자 기기는 heartbeat를 보내지 않으므로 이 경로가 보호자
         // 방해금지(DND) 판정 시간대를 갱신하는 유일한 수단이다. 조회 실패면 싣지 않는다.
         if (DeviceTimezone.current != null) 'timezone': DeviceTimezone.current,
@@ -74,7 +77,19 @@ class DeviceRemoteDatasource {
     if (!result.isOk) {
       throw Exception('기기 정보 조회 실패 (${result.statusCode})');
     }
-    return Map<String, dynamic>.from(result.body as Map);
+    final data = Map<String, dynamic>.from(result.body as Map);
+    // FCM v2 실기기 시험 모드(T1·T2) — 서버가 기기별로 켠다. 이 응답을 받는 모든 경로(대시보드·
+    // 안전 홈·설정)가 여기를 지나므로 저장은 한 곳에서 한다. 필드가 없으면(구버전 서버·시험 대상
+    // 아님) false로 지운다 — 시험이 끝나면 서버 값만 내리면 기기도 원래대로 돌아온다.
+    // 읽는 곳: HeartbeatWorkerService(one-off +5분) / Kotlin HeartbeatAlarmReceiver(알람 끔).
+    // 시험 전용 — `.ref/Android-FCM-v2-정시트리거-체크리스트.md` T5. 프로덕션 반영 시 제거(Phase C).
+    if (Platform.isAndroid) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('android_v2_test', data['android_v2_test'] == true);
+      } catch (_) {}
+    }
+    return data;
   }
 
   /// GET /api/v1/subscription — 보호자 구독 상태 조회 (plan, expires_at, days_remaining)

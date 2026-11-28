@@ -107,12 +107,14 @@ class UserRemoteDatasource {
           'os_version': osVersion,
           'timezone': _timezoneString(),
           'locale': _localeString(),
-          // iOS Notification Service Extension 탑재 여부(능력 플래그).
+          // 서버 트리거 푸시를 앱이 받아 직접 전송할 수 있는가(능력 플래그).
+          // iOS: Notification Service Extension / Android: FCM v2 onNotificationReceived
+          // (AnbuMessagingService, 2026-11-28~). 서버 대상 선택은 항상 platform으로 나눈다.
           // 서버는 이 값이 true인 기기에만 예약시각 heartbeat 트리거 푸시를 보낸다.
           // ⚠️ 게이팅은 선택이 아니라 전제조건이다 — 확장이 없는 구버전 iOS 앱은
           // gs_deadman 로컬 알림을 그대로 갖고 있어, 푸시까지 받으면 같은 시각에
           // 알림이 2개 뜬다(대상이 고령 사용자라 그 혼란은 이 앱이 없애려는 문제다).
-          'supports_push_heartbeat': Platform.isIOS,
+          'supports_push_heartbeat': Platform.isIOS || Platform.isAndroid,
         },
       },
     );
