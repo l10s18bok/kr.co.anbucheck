@@ -20,7 +20,7 @@ const _v2SentDateKey = 'v2_sent_date';
 /// 그 날의 v2 후속 정리(보류 메모 전송 + periodic 재우기)를 끝낸 날짜 — 하루 1회 가드.
 const _v2HousekeepingDateKey = 'v2_housekeeping_date';
 
-/// FCM v2 실기기 시험 모드(T1·T2) — 서버 `/devices/me`의 `android_v2_test`를 Dart가 저장한다.
+/// FCM v2 실기기 시험 모드(T1 알람 +5분·T2 워커 +5분) — 서버 `/devices/me`의 `android_v2_test`를 Dart가 저장한다.
 /// Kotlin `HeartbeatAlarmReceiver`도 같은 키(`flutter.android_v2_test`)를 읽는다.
 const _v2TestKey = 'android_v2_test';
 

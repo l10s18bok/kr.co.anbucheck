@@ -81,7 +81,7 @@ class DeviceRemoteDatasource {
     // FCM v2 실기기 시험 모드(T1·T2) — 서버가 기기별로 켠다. 이 응답을 받는 모든 경로(대시보드·
     // 안전 홈·설정)가 여기를 지나므로 저장은 한 곳에서 한다. 필드가 없으면(구버전 서버·시험 대상
     // 아님) false로 지운다 — 시험이 끝나면 서버 값만 내리면 기기도 원래대로 돌아온다.
-    // 읽는 곳: HeartbeatWorkerService(one-off +5분) / Kotlin HeartbeatAlarmReceiver(알람 끔).
+    // 읽는 곳: HeartbeatWorkerService(one-off +5분) / Kotlin HeartbeatAlarmReceiver(알람 +5분).
     // 시험 전용 — `.ref/Android-FCM-v2-정시트리거-체크리스트.md` T5. 프로덕션 반영 시 제거(Phase C).
     if (Platform.isAndroid) {
       try {
