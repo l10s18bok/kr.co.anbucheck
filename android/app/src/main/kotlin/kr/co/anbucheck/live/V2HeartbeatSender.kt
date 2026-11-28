@@ -38,7 +38,7 @@ import java.util.concurrent.TimeUnit
  */
 class V2HeartbeatSender(private val context: Context) {
 
-    enum class Outcome { SENT, ALREADY_SENT, SKIP_NOT_SUBJECT, SKIP_STALE, FAILED }
+    enum class Outcome { SENT, ALREADY_SENT, SKIP_NOT_SUBJECT, SKIP_STALE, SKIP_EARLY, FAILED }
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
@@ -81,6 +81,17 @@ class V2HeartbeatSender(private val context: Context) {
         val hour = readInt("flutter.heartbeat_hour", 18)
         val minute = readInt("flutter.heartbeat_minute", 0)
         val scheduledKey = "${todayStr}_${pad(hour)}:${pad(minute)}"
+
+        // 예약시각보다 이르게 온 트리거로 **오늘 슬롯을 소비하지 않는다** — 소비하면 그날 걸음수가
+        // 그 시각에 고정되고 정시 전송이 "이미 보냄"으로 스킵된다(2026-11-28 실기기: 관리자 시험 발송이
+        // 19:06에 나가 19:30·20:00 예약 두 기기의 오늘 안부를 앞당겨 버렸다). 운영 서버는 정각 전에
+        // 보내지 않지만(fire ≤ now) 그 전제를 앱이 이중으로 지킨다. Dart 워커의 "-15분" 가드와 같은
+        // 여유 — 기기 시계가 서버보다 몇 초 늦어도 정각 트리거를 버리지 않게 한다.
+        val scheduledToday = LocalDate.now(zone).atTime(hour, minute).atZone(zone)
+        if (java.time.ZonedDateTime.now(zone).isBefore(scheduledToday.minusMinutes(EARLY_TOLERANCE_MIN))) {
+            Log.i(TAG, "SKIP early now<${pad(hour)}:${pad(minute)}-${EARLY_TOLERANCE_MIN}m")
+            return Outcome.SKIP_EARLY
+        }
 
         val steps = readTodaySteps(zone, today, minOf(STEPS_LIMIT_MS, remaining(deadlineElapsed) - NET_RESERVE_MS))
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -233,5 +244,6 @@ class V2HeartbeatSender(private val context: Context) {
         private const val NET_RESERVE_MS = 6_000L   // 걸음수 조회 뒤 전송에 남겨 둘 최소 시간
         private const val FINISH_RESERVE_MS = 1_500L // 응답을 돌려줄 여유
         private const val MIN_NET_MS = 2_000L
+        private const val EARLY_TOLERANCE_MIN = 15L
     }
 }

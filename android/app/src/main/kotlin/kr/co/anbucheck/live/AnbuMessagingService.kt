@@ -65,7 +65,8 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
                 NotificationResponse.create(RECEIPT_TAG, 0, receipt())
             }
             V2HeartbeatSender.Outcome.FAILED -> NotificationResponse.create(n?.tag, 0, original(n))
-            V2HeartbeatSender.Outcome.SKIP_NOT_SUBJECT, V2HeartbeatSender.Outcome.SKIP_STALE ->
+            V2HeartbeatSender.Outcome.SKIP_NOT_SUBJECT, V2HeartbeatSender.Outcome.SKIP_STALE,
+            V2HeartbeatSender.Outcome.SKIP_EARLY ->
                 NotificationResponse.suppress()
         }
         Log.i(TAG, "V2 RESPONDED outcome=$outcome elapsedMs=${SystemClock.elapsedRealtime() - enteredAt}")
