@@ -503,6 +503,30 @@ class FcmService extends GetxService {
       }
     } catch (_) {}
 
+    // Android FCM v2 알림(Kotlin `AnbuMessagingService`가 직접 게시한 영수증·원본) 탭.
+    // FlutterFire가 만든 알림이 아니라 getInitialMessage/onMessageOpenedApp로 오지 않는다 —
+    // MainActivity가 intent extra로 받은 타입(`subject_safety_net`)을 이 채널로 넘긴다.
+    // 콜드 스타트는 위 getInitialMessage 블록과 **똑같이** 캐시하고, 앱이 살아 있으면 즉시 라우팅한다.
+    if (Platform.isAndroid) {
+      const v2Tap = MethodChannel('anbucheck/v2_tap');
+      try {
+        final type = await v2Tap.invokeMethod<String>('takeLaunchTap');
+        if (type != null && type.isNotEmpty) {
+          pendingLaunchFcmType = type;
+          if (type == 'subject_safety_net') {
+            await _captureHeartbeatStateForSafetyNet();
+            pendingSafetyNetDialog = true;
+          }
+        }
+      } catch (_) {}
+      v2Tap.setMethodCallHandler((call) async {
+        if (call.method == 'onTap' && call.arguments is String) {
+          debugPrint('[FCM] v2 알림 탭: ${call.arguments}');
+          await _handleNotificationTap(call.arguments as String);
+        }
+      });
+    }
+
     // 포그라운드 진입 시 트레이에 쌓인 알림(FCM 푸시 + 로컬 알림)을 일괄 정리한다.
     // 사용자가 알림 하나만 탭해도 나머지가 남지 않도록 하는 것이 목적 —
     // 보호자 경고는 서버 기반 in-app 알림 목록에 당일 내내 남으므로 정보 손실이 없다.

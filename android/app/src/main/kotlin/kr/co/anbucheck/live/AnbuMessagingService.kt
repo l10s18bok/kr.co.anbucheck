@@ -133,13 +133,17 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
             .getString("flutter.noti_text_$key", null) ?: fallback
 
     /**
-     * 탭하면 앱만 연다. ⚠️ 아직 Dart 라우팅(safety_home + 안내 다이얼로그)을 타지 않는다 —
-     * 체크리스트 A-2 "v2 알림 탭 라우팅" 항목.
+     * 탭 → 앱을 열고 Dart에 `subject_safety_net` 탭으로 전달한다([MainActivity.EXTRA_TAP_TYPE]).
+     * 그 타입은 이미 모든 경로가 처리한다 — safety_home 이동, 미전송이면 재전송, 안내 다이얼로그
+     * ("이미 @time에 전달됨" / "방금 전달됨"), Splash 버전 체크 생략. 영수증을 탭해도 같은 경로라
+     * "이미 전달됨"이 정확히 안내된다.
      */
     private fun launchIntent(): PendingIntent? {
         val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return null
+        intent.putExtra(MainActivity.EXTRA_TAP_TYPE, TAP_TYPE)
         return PendingIntent.getActivity(
-            this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            this, TAP_REQUEST_CODE, intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }
 
@@ -153,5 +157,7 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
         /** Dart `LocalAlarmService._sendFailedId` (0x53466169)와 같아야 한다. */
         private const val SEND_FAILED_ID = 0x53466169
         private const val DEFAULT_BUDGET_MS = 20_000L
+        private const val TAP_TYPE = "subject_safety_net"
+        private const val TAP_REQUEST_CODE = 0x41763254 // 'Av2T' — 다른 PendingIntent와 겹치지 않게
     }
 }

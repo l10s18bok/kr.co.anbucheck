@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -19,8 +20,53 @@ class MainActivity : FlutterActivity() {
     // 리시버가 발화 때마다 스스로 다음 날로 재무장하므로 1회만 무장하면 된다.
     private val heartbeatAlarmChannel = "anbucheck/heartbeat_alarm"
 
+    /** FCM v2 알림(Kotlin이 직접 게시) 탭을 Dart로 넘기는 채널 — FcmService가 받는다. */
+    private var v2TapChannel: MethodChannel? = null
+
+    /**
+     * Dart(`FcmService.init`)가 `takeLaunchTap`을 부르기 전에 온 탭을 보관한다.
+     *
+     * ⚠️ 프로세스만 죽고 태스크가 남은 상태(스와이프 종료·저메모리 킬)에서 알림을 탭하면 시스템이
+     * 액티비티를 다시 만든 뒤 **`onNewIntent`로** 탭을 넘긴다(`START_DELIVERED_TO_TOP`, 2026-11-28
+     * 에뮬레이터 실측). 그때 Dart는 아직 Splash 중이라, 바로 라우팅하면 Splash의 대시보드 이동이
+     * 덮어써 safety_home·안내 다이얼로그가 사라진다. 그래서 Dart가 준비를 알리기 전의 탭은 여기에
+     * 담아 두고 콜드 스타트 경로(`pendingLaunchFcmType`)로 넘긴다.
+     */
+    private var pendingTap: String? = null
+    private var dartReady = false
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val type = intent.getStringExtra(EXTRA_TAP_TYPE) ?: return
+        intent.removeExtra(EXTRA_TAP_TYPE)
+        Log.i("AnbuFcmV2", "TAP onNewIntent type=$type dartReady=$dartReady")
+        if (dartReady) {
+            v2TapChannel?.invokeMethod("onTap", type) // 앱이 떠 있을 때 — 즉시 라우팅
+        } else {
+            pendingTap = type // Splash 중 — takeLaunchTap이 가져간다
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        dartReady = false
+        v2TapChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, V2_TAP_CHANNEL).also {
+            it.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    // 콜드 스타트 탭 — Dart가 init에서 한 번 읽어 간다(읽으면 소비). 이후 탭은 onTap으로.
+                    "takeLaunchTap" -> {
+                        val type = pendingTap ?: intent?.getStringExtra(EXTRA_TAP_TYPE)
+                        pendingTap = null
+                        intent?.removeExtra(EXTRA_TAP_TYPE)
+                        dartReady = true
+                        Log.i("AnbuFcmV2", "TAP takeLaunchTap type=$type")
+                        result.success(type)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, deviceIdChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -111,5 +157,11 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             false
         }
+    }
+
+    companion object {
+        /** FCM v2 알림 탭 → Dart로 넘길 알림 타입(`AnbuMessagingService`가 넣는다). */
+        const val EXTRA_TAP_TYPE = "kr.co.anbucheck.live.V2_TAP_TYPE"
+        const val V2_TAP_CHANNEL = "anbucheck/v2_tap"
     }
 }
