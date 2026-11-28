@@ -118,6 +118,9 @@ class V2HeartbeatSender(private val context: Context) {
             .putString("flutter.last_heartbeat_date", todayStr)
             .putString("flutter.last_heartbeat_time", "${pad(now.hour)}:${pad(now.minute)}")
             .putString("flutter.last_scheduled_key", scheduledKey)
+            // Dart `_onHeartbeatSent`가 돌지 않은 날 — 워커가 이 값을 보고 보류 메모 전송 +
+            // periodic 재우기를 대신한다(heartbeat_worker_service.dart `_v2SentDateKey`, D8·D9).
+            .putString("flutter.v2_sent_date", todayStr)
             .commit()
         return Outcome.SENT
     }

@@ -14,6 +14,12 @@ import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart
 import 'package:anbucheck/app/core/utils/device_timezone.dart';
 
 /// WorkManager 백그라운드 콜백 (top-level 함수 필수)
+/// FCM v2(Kotlin `V2HeartbeatSender`)가 오늘 안부를 보낸 날짜 — Kotlin이 기록한다.
+const _v2SentDateKey = 'v2_sent_date';
+
+/// 그 날의 v2 후속 정리(보류 메모 전송 + periodic 재우기)를 끝낸 날짜 — 하루 1회 가드.
+const _v2HousekeepingDateKey = 'v2_housekeeping_date';
+
 @pragma('vm:entry-point')
 void heartbeatWorkerCallback() {
   Workmanager().executeTask((taskName, inputData) async {
@@ -100,6 +106,32 @@ void heartbeatWorkerCallback() {
         debugPrint('[HeartbeatWorker] lastHeartbeatDate=$lastDate, today=$today → 스킵(오늘 전송 완료)');
         // ⚠️ `wasInteractive`는 아직 읽지 않았고, 여기서 읽지 않는다 — 채널 왕복이라
         // **이미 전송된 날의 모든 periodic 발화**(가장 잦은 경로)에 비용을 더하게 된다.
+        //
+        // ★ FCM v2(Kotlin `V2HeartbeatSender`)가 오늘 안부를 보낸 날은 Dart의
+        // `_onHeartbeatSent`가 돌지 않았다 — periodic이 그날 종일 살아 있고, 보류 큐의 지난
+        // 날짜 메모(어제 걸음수)도 그대로 남는다. 그 정리를 여기서 **하루 한 번** 대신한다.
+        // 순서가 중요하다: **보류 메모를 먼저 보내고**(D9) 그다음 periodic을 재운다(D8) —
+        // 거꾸로면 잠든 뒤 메모를 보낼 워커가 다음 실패일까지 오지 않는다.
+        // 설계: `.ref/Android-FCM-v2-정시트리거-체크리스트.md` §0 D8·D9.
+        final prefs = await getReloadedPrefs();
+        if (prefs.getString(_v2SentDateKey) == today &&
+            prefs.getString(_v2HousekeepingDateKey) != today) {
+          final token = await tokenDs.getDeviceToken();
+          if (token != null && token.isNotEmpty) {
+            await HeartbeatService().sendPending(token);
+          }
+          // 실행 중인 워커가 periodic 자신이면 schedule()이 자기 재등록을 건너뛴다(기존 규칙) —
+          // 그날 뒤이어 뜨는 one-off이 다시 이 분기에 와서 periodic을 재운다. 그래서 마커는
+          // one-off에서만 찍는다(periodic에서 찍으면 그 one-off이 정리를 건너뛴다).
+          await HeartbeatWorkerService.schedule(hour, minute);
+          final ranByPeriodic =
+              HeartbeatWorkerService.runningUniqueName == HeartbeatWorkerService._periodicName;
+          if (!ranByPeriodic) {
+            await prefs.setString(_v2HousekeepingDateKey, today);
+          }
+          await logFire('skip-today v2-housekeeping periodic=$ranByPeriodic');
+          return true;
+        }
         await logFire('skip-today');
         return true;
       }
