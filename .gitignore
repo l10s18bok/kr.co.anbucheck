@@ -65,3 +65,6 @@ ios/Runner/GoogleService-Info.plist
 
 # Flutter DevTools가 자동 생성하는 개인 설정
 devtools_options.yaml
+
+# FCM AndroidConfigV2 EAP SDK (로컬 Maven 저장소 — dl.google.com/firebase/sdk/android/FirebaseMessaging_26.1.0-eap01.zip, sha256 be64ea71...f166)
+/android/m2repository/

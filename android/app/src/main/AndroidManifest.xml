@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- android:screenOrientation="portrait" 설정 시 AAPT가 자동으로
          <uses-feature android:name="android.hardware.screen.portrait" required="true">를
          암묵 추가해 세로 화면을 지원하지 않는 기기(차량 인포테인먼트, 일부 TV/태블릿)를
@@ -69,6 +70,21 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="anbu_alerts" />
+        <!-- [Phase 0 스파이크] FCM AndroidConfigV2 수신 서비스.
+             SDK는 MESSAGING_EVENT로 해석되는 서비스 하나에만 v2 콜백을 넘긴다
+             (MessagingServiceConnector.createBindIntent). 플러그인의 서비스를 그대로 두면
+             어느 쪽이 해석될지 모호하므로 플러그인 선언을 제거하고, 그 서비스를 상속한
+             AnbuMessagingService만 남긴다 — v1 onMessageReceived는 상속으로 그대로 Flutter에 간다. -->
+        <service
+            android:name="io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService"
+            tools:node="remove" />
+        <service
+            android:name=".AnbuMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <!-- FCM 기본 알림 아이콘 -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"

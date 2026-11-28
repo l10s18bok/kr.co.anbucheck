@@ -87,6 +87,16 @@ dependencies {
     // [실험] Doze 관통 프로브가 expedited job을 직접 enqueue하기 위해 필요.
     // 버전은 workmanager_android 플러그인과 동일하게 맞춘다(중복 클래스 회피).
     implementation("androidx.work:work-runtime:2.10.2")
+    // [Phase 0 스파이크] FCM AndroidConfigV2 — onNotificationReceived()가 이 EAP 버전에만 있다.
+    // firebase_messaging 플러그인은 BoM(35.0.0 → 26.0.0)을 쓰므로 아래 force로 앱 전체를 EAP로 맞춘다.
+    // BoM 35.0.0의 firebase-common 23.0.0 / installations 20.0.0이 EAP pom의 의존성과 같다(2026-11-28 확인).
+    implementation("com.google.firebase:firebase-messaging:26.1.0-eap01")
+    // V2HeartbeatSender가 Kotlin에서 직접 걸음수를 읽는다 — pedometer_2 플러그인과 같은 버전.
+    implementation("com.google.android.gms:play-services-fitness:21.2.0")
+}
+
+configurations.all {
+    resolutionStrategy.force("com.google.firebase:firebase-messaging:26.1.0-eap01")
 }
 
 flutter {
