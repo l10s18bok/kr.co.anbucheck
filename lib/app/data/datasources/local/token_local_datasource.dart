@@ -23,6 +23,7 @@ class TokenLocalDatasource {
   static const _keyIsAlsoSubject = 'is_also_subject';
   static const _keyLastScheduledKey = 'last_scheduled_key';
   static const _keyLastRecoveryDate = 'last_recovery_date';
+  static const _keyLastStepBackfillDate = 'last_step_backfill_date';
   static const _keyPendingBuy = 'pending_buy';
 
   // iOS Keychain: 재설치 후에도 device_id 복원용 (identifierForVendor는 vendor 앱
@@ -234,6 +235,18 @@ class TokenLocalDatasource {
     await prefs.setString(_keyLastRecoveryDate, date);
   }
 
+  // 지난 걸음수 채우기의 하루 1회 마커(StepBackfillService). 지난 날짜의 빈칸은 자정이
+  // 지날 때만 바뀌므로 그날 성공했으면 다시 보내지 않는다. 성공(HTTP 200)했을 때만 저장한다.
+  Future<String?> getLastStepBackfillDate() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keyLastStepBackfillDate);
+  }
+
+  Future<void> saveLastStepBackfillDate(String date) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyLastStepBackfillDate, date);
+  }
+
   // ── 구독 활성화 여부 ──────────────────────────────────────
   Future<bool> getSubscriptionActive() async {
     final prefs = await SharedPreferences.getInstance();
@@ -304,6 +317,7 @@ class TokenLocalDatasource {
     await prefs.remove(_keyLastHeartbeatTime);
     await prefs.remove(_keyLastManualReportDate);
     await prefs.remove(_keyIsAlsoSubject);
+    await prefs.remove(_keyLastStepBackfillDate);
     await prefs.remove(_keyLastScheduledKey);
     await prefs.remove(_keyLastRecoveryDate);
     await prefs.remove(_keySubscriptionPlan);

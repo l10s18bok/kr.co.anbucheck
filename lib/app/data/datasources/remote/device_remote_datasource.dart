@@ -68,6 +68,28 @@ class DeviceRemoteDatasource {
     return raw.map((e) => e == null ? null : (e as num).toInt()).toList();
   }
 
+  /// POST /api/v1/devices/me/steps-backfill — 지난 걸음수 채우기.
+  ///
+  /// [days]는 날짜(yyyy-MM-dd) → 걸음수. 기기에 기록이 없는 날은 넣지 않는다.
+  /// 서버가 값이 없는 지난 날만 채우며, 채운 날짜 목록을 돌려준다.
+  /// ⚠️ 안부 보고가 아니다 — 서버는 last_seen·경고·보호자 Push를 건드리지 않는다.
+  Future<List<String>> backfillSteps(String deviceToken, Map<String, int> days) async {
+    final result = await ApiClientFactory.instance.post<dynamic>(
+      ApiEndpoints.devicesMeStepsBackfill,
+      {
+        'days': [
+          for (final e in days.entries) {'date': e.key, 'steps': e.value},
+        ],
+      },
+      headers: _auth(deviceToken),
+    );
+    if (!result.isOk) {
+      throw Exception('지난 걸음수 채우기 실패 (${result.statusCode})');
+    }
+    final body = Map<String, dynamic>.from(result.body as Map);
+    return ((body['filled'] as List?) ?? const []).map((e) => e.toString()).toList();
+  }
+
   /// GET /api/v1/devices/me — 내 기기 정보 조회 (heartbeat 시각, last_seen)
   Future<Map<String, dynamic>> getMyDevice(String deviceToken) async {
     final result = await ApiClientFactory.instance.get<dynamic>(

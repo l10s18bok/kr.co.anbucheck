@@ -143,6 +143,12 @@ class ApiEndpoints {
   /// - 대상자 또는 invite_code를 가진 G+S 보호자만 호출 가능
   static const String devicesMeSteps = '/api/v1/devices/me/steps';
 
+  /// POST /api/v1/devices/me/steps-backfill  { days: [{date, steps}] }
+  /// - 지난 걸음수 채우기: 안부를 보내지 못한 날의 걸음수를 기기 기록으로 채운다
+  /// - 서버가 값이 없는 **지난 날만** 차트 전용 기록으로 채운다(오늘·이미 값 있는 날은 건너뜀)
+  /// - ⚠️ 안부 보고가 아니다 — last_seen·경고·보호자 Push를 건드리지 않는다
+  static const String devicesMeStepsBackfill = '/api/v1/devices/me/steps-backfill';
+
   /// PUT /api/v1/devices/{deviceId}/heartbeat-schedule  { heartbeat_hour, heartbeat_minute }
   /// - 대상자 전용: heartbeat 예약 시각 변경
   /// - 기본값 09:30, 변경 시 WorkManager/BGTaskScheduler 재예약

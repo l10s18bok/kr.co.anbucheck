@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
@@ -15,6 +17,9 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val hibernationChannel = "anbucheck/hibernation"
     private val deviceIdChannel = "anbucheck/device_id"
+
+    /** 지난 일별 걸음수 조회(지난 걸음수 채우기) — 포그라운드 전용. [StepHistoryReader] 참조. */
+    private val stepHistoryChannel = "anbucheck/step_history"
 
     // Doze 관통 알람 실측 프로브 (Phase 1). 포그라운드 전용 채널이면 충분하다 —
     // 리시버가 발화 때마다 스스로 다음 날로 재무장하므로 1회만 무장하면 된다.
@@ -67,6 +72,22 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, stepHistoryChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "readDaily" -> {
+                        val days = call.argument<Int>("days") ?: 0
+                        val appContext = applicationContext
+                        // Tasks.await는 메인 스레드에서 예외를 던진다 — 별도 스레드에서 읽고 결과만 메인으로.
+                        Thread {
+                            val map = StepHistoryReader.readDaily(appContext, days)
+                            Handler(Looper.getMainLooper()).post { result.success(map) }
+                        }.start()
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, deviceIdChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {

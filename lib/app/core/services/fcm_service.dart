@@ -1,5 +1,6 @@
 import 'package:anbucheck/app/core/utils/app_nav.dart';
 import 'package:anbucheck/app/core/widgets/split_shell.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -11,6 +12,7 @@ import 'package:screen_state/screen_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anbucheck/app/core/services/guardian_subject_service.dart';
 import 'package:anbucheck/app/core/services/local_alarm_service.dart';
+import 'package:anbucheck/app/core/services/step_backfill_service.dart';
 import 'package:anbucheck/app/core/utils/time_utils.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/device_remote_datasource.dart';
@@ -542,9 +544,14 @@ class FcmService extends GetxService {
       onResume: () {
         LocalAlarmService.clearDeliveredNotifications();
         _syncTimezoneIfChanged();
+        // 지난 걸음수 채우기 — 포그라운드 진입마다 시도하되 서비스가 하루 1회로 거른다.
+        // 알림 탭으로 살아 있던 앱이 앞으로 나오는 경우도 이 경로다.
+        unawaited(StepBackfillService.runIfDue());
       },
     );
     await LocalAlarmService.clearDeliveredNotifications();
+    // 콜드 스타트(꺼져 있던 앱을 알림 탭으로 연 경우 포함). Splash를 막지 않게 기다리지 않는다.
+    unawaited(StepBackfillService.runIfDue());
 
     return this;
   }
