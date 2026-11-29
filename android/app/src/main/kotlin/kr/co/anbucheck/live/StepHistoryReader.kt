@@ -20,15 +20,19 @@ import java.util.concurrent.TimeUnit
 /**
  * 지난 일별 걸음수 조회 — "지난 걸음수 채우기"(Dart `StepBackfillService`) 전용.
  *
- * Recording API(`LocalRecordingClient`)는 구독 이후 최대 10일치를 기기에 보관한다. 하루 단위
- * 묶음 조회 **한 번**으로 어제부터 [days]일치를 받아 날짜별 값으로 돌려준다.
+ * Recording API(`LocalRecordingClient`)는 구독 이후 최대 10일치를 기기에 보관한다. **1시간 단위**
+ * 묶음 조회 **한 번**으로 어제부터 [days]일치를 받아, 각 묶음의 시작 시각이 속한 **현지 날짜**로
+ * 합산해 날짜별 값으로 돌려준다.
  *
  * ⚠️ 규칙
  * - **포그라운드 전용이다**(MainActivity 채널). 안부 전송 경로(워커·v2)에서 부르지 말 것 —
  *   딥 Doze에서 걸음수 조회 한 번에 33초가 걸린 실측이 있다(필드노트 2026-08-23).
  * - **메인 스레드에서 부르지 말 것** — `Tasks.await`는 메인 스레드에서 예외를 던진다.
- * - 날짜는 묶음의 **시작 시각**으로 정한다(순서 번호가 아니라). 데이터가 없는 날의 묶음이
- *   응답에서 빠질 수 있고, 서머타임이 있는 시간대에서는 하루가 24시간이 아니다.
+ * - ⚠️ **하루 단위 묶음(`bucketByTime(1, DAYS)`)을 쓰지 말 것.** 요청 시작부터 고정 24시간으로
+ *   자르므로 현지 자정에서 끊기지 않는다 — 서머타임이 끝나는 날 이후로는 묶음이 전날 23:00에
+ *   시작해 날짜가 하나씩 밀리고 한 날이 두 번 더해진다. 1시간 묶음은 현지 시각이 바뀌어도 각
+ *   묶음이 정확히 한 현지 날짜에 속한다(한국은 서머타임이 없지만 20개 언어 지역에서 쓴다).
+ * - 날짜는 묶음의 **시작 시각**으로 정한다(순서 번호가 아니라) — 데이터 없는 묶음은 응답에서 빠질 수 있다.
  * - 데이터 포인트가 하나도 없는 날은 **"모름"(null)**이다. 0보로 바꾸지 말 것 — 폰이 꺼져
  *   있던 날을 "0보"로 채우게 된다. 0이 실제로 기록된 날은 0이다.
  * - 릴리스에서도 보이도록 `Log.i`로 소요 시간·날짜별 결과를 남긴다(Dart `debugPrint`는
@@ -66,7 +70,7 @@ object StepHistoryReader {
             val t1 = SystemClock.elapsedRealtime()
             val request = LocalDataReadRequest.Builder()
                 .aggregate(LocalDataType.TYPE_STEP_COUNT_DELTA)
-                .bucketByTime(1, TimeUnit.DAYS)
+                .bucketByTime(1, TimeUnit.HOURS)
                 .setTimeRange(startSec, endSec, TimeUnit.SECONDS)
                 .build()
             val response = Tasks.await(client.readData(request), READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
