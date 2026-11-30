@@ -72,6 +72,10 @@ class AndroidV2State {
   }) async {
     if (!Platform.isAndroid) return const {};
     final extras = <String, dynamic>{
+      // 이 앱이 v2 콜백을 가졌다 — 서버가 `supports_push_heartbeat`를 켠다. 그 플래그는 원래 앱 포그라운드
+      // (FCM 토큰 보고)에서만 켜져, 업데이트 후 앱을 열지 않는 대상자가 v2 대상에 못 들어왔다.
+      // ⚠️ try 밖에 둔다 — prefs 읽기가 실패해도 이 값은 실려야 한다.
+      'v2_capable': true,
       'trigger': manual
           ? 'manual'
           : (scheduledKey?.startsWith('recovery_') ?? false)

@@ -111,6 +111,7 @@ class V2HeartbeatSender(private val context: Context) {
             TimeZone.getDefault().id?.let { put("timezone", it) }
             // 체크리스트 Phase C — 어느 경로가 보냈나 / 오늘 v2 콜백이 불렸나(서버 ③ 입력) / 기기 상태
             put("trigger", "fcm_v2")
+            put("v2_capable", true)
             put("v2_received", true)
             put("diag", V2State.diagSnapshot(context).also { d ->
                 v2Meta?.let { m -> m.keys().forEach { k -> d.put(k, m.get(k)) } }
