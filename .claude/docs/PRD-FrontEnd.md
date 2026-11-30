@@ -181,7 +181,7 @@ Splash → 버전 체크 → 플랫폼 분기
 
 **왜 가능해졌나.** iOS는 앱이 강제 종료되면 어떤 스케줄러도 돌지 않는다. 킬 상태에서도
 실행되는 유일한 경로가 **표시형 푸시가 띄우는 Notification Service Extension**이고,
-그 확장이 heartbeat를 직접 전송한다. 실측으로 확인했다(`.claude/rules/ios_nse_field_notes.md`,
+그 확장이 heartbeat를 직접 전송한다. 실측으로 확인했다(`.claude/docs/ios_nse_field_notes.md`,
 iPhone XS/iOS 17.4.1): **강제 종료 + 화면 잠금** 상태에서 확장이 실행됐고 HTTPS 왕복 200
 (1220ms/1613ms), 걸음수 조회(`steps=34`), 다른 프로세스가 심어둔 pending 알림 제거까지 성공했다.
 
@@ -467,7 +467,7 @@ DB 접속 수단이 없다). 발생 경로는 코드로 확정했고, 이 기기
    막히는 것은 폴링 설계의 결함이 아니라 이 외부 게이트 때문이며, 게이트가 없는 기기에서는
    폴링이 정상적으로 회복 경로로 기능한다.
 
-**측정·진단 절차와 원시 로그**는 `.claude/rules/android_scheduling_field_notes.md` §8에 있다
+**측정·진단 절차와 원시 로그**는 `.claude/docs/android_scheduling_field_notes.md` §8에 있다
 (증상 판독, `cmd appops` 출력 형태 주의, `logcat | grep 'background restricted'` 단축 판정).
 ⚠️ 표본은 삼성 SM-A325N **1대**이고 전환 관측도 1회다. 앱옵을 설정하는 주체는 삼성
 "미사용 앱 절전"으로 보이나 설정 시점 타임스탬프가 남지 않아 **간접 증거(날짜 간격)**로만
@@ -605,7 +605,7 @@ PATCH /api/v1/devices/{device_id}/heartbeat-schedule
 
 | 계층 | 방식 | 실행 조건 | 특성 |
 |------|------|-----------|------|
-| **0차 (정시, Android)** | `AlarmManager.setAndAllowWhileIdle` + expedited 창 유지자 | 예약시각 (+0~60분) | **딥 Doze를 관통하는 유일한 경로.** JobScheduler는 유지보수 창 밖에서 아예 실행되지 못하고 창 간격이 1h→2h→4h→6h로 배증해 **지연에 상한이 없다**(실측 +1h27m~+2h52m, 그중 이틀은 서버 미수신 체크 +2h를 넘겨 **기기가 멀쩡한데도 미수신 판정 구간에 들어갔다** — 그 경고 자체는 "오늘 안부 확인이 없습니다"가 참이므로 거짓이 아니다). allow-while-idle 알람은 창을 기다리지 않고 발화하며 **상한이 60분으로 보장**된다(실측 +7~32분, n=6). ⚠️ **알람 자체는 네트워크를 못 쓴다** — temp power-save allowlist를 받지 못해 `allowed=NONE`으로 DNS가 즉시 거부된다. **방화벽을 여는 것은 expedited job**이고(`allowed=FOREGROUND`), **창 길이는 그 job의 수명과 같다**. 그래서 전송을 expedited job 안에서 하려 하면 안 된다 — 알람이 깨운 프로세스에서 워커가 3개 뜨고 락을 잡아 전송하는 워커가 expedited가 아닐 수 있어 창이 먼저 닫힌다(2026-08-23 실측 실패). **`HeartbeatWindowHolderWorker`는 아무 일도 하지 않고 창만 최대 90초 유지**하며, 전송은 평소의 `BackgroundWorker`가 그 창 안에서 한다. ⚠️ `setExactAndAllowWhileIdle`은 `SCHEDULE_EXACT_ALARM`(Android 14+ 기본 거부 + Play 정책상 알람시계·캘린더 전용)을 요구해 쓸 수 없다 — **정시 발화는 불가능하고 "1시간 이내"가 정확한 표현**이다. ⚠️ **이 계층은 1~3차를 대체하지 않는다** — 알람은 하루 1회뿐이라 같은 날 재시도가 없고, 실패한 날을 회복한 것은 1차 워커였다. 상세 실측은 `.claude/rules/android_scheduling_field_notes.md`. ⚠️ **이 계층의 "실패해도 최악이 기존 동작"이라는 전제가 깨지는 기기 상태가 있다 — §2.2.2.** `RUN_ANY_IN_BACKGROUND: ignore`는 0차와 1차를 **동시에** 막으며, 앱을 열지 않는 순수 대상자에게 선택적·영구적으로 걸린다 |
+| **0차 (정시, Android)** | `AlarmManager.setAndAllowWhileIdle` + expedited 창 유지자 | 예약시각 (+0~60분) | **딥 Doze를 관통하는 유일한 경로.** JobScheduler는 유지보수 창 밖에서 아예 실행되지 못하고 창 간격이 1h→2h→4h→6h로 배증해 **지연에 상한이 없다**(실측 +1h27m~+2h52m, 그중 이틀은 서버 미수신 체크 +2h를 넘겨 **기기가 멀쩡한데도 미수신 판정 구간에 들어갔다** — 그 경고 자체는 "오늘 안부 확인이 없습니다"가 참이므로 거짓이 아니다). allow-while-idle 알람은 창을 기다리지 않고 발화하며 **상한이 60분으로 보장**된다(실측 +7~32분, n=6). ⚠️ **알람 자체는 네트워크를 못 쓴다** — temp power-save allowlist를 받지 못해 `allowed=NONE`으로 DNS가 즉시 거부된다. **방화벽을 여는 것은 expedited job**이고(`allowed=FOREGROUND`), **창 길이는 그 job의 수명과 같다**. 그래서 전송을 expedited job 안에서 하려 하면 안 된다 — 알람이 깨운 프로세스에서 워커가 3개 뜨고 락을 잡아 전송하는 워커가 expedited가 아닐 수 있어 창이 먼저 닫힌다(2026-08-23 실측 실패). **`HeartbeatWindowHolderWorker`는 아무 일도 하지 않고 창만 최대 90초 유지**하며, 전송은 평소의 `BackgroundWorker`가 그 창 안에서 한다. ⚠️ `setExactAndAllowWhileIdle`은 `SCHEDULE_EXACT_ALARM`(Android 14+ 기본 거부 + Play 정책상 알람시계·캘린더 전용)을 요구해 쓸 수 없다 — **정시 발화는 불가능하고 "1시간 이내"가 정확한 표현**이다. ⚠️ **이 계층은 1~3차를 대체하지 않는다** — 알람은 하루 1회뿐이라 같은 날 재시도가 없고, 실패한 날을 회복한 것은 1차 워커였다. 상세 실측은 `.claude/docs/android_scheduling_field_notes.md`. ⚠️ **이 계층의 "실패해도 최악이 기존 동작"이라는 전제가 깨지는 기기 상태가 있다 — §2.2.2.** `RUN_ANY_IN_BACKGROUND: ignore`는 0차와 1차를 **동시에** 막으며, 앱을 열지 않는 순수 대상자에게 선택적·영구적으로 걸린다 |
 | 1차 (정확) | WorkManager `registerOneOffTask` (Android) | 예약 시각 정각 도래 | 정확한 발화. **전송 성공 후** `HeartbeatService._onHeartbeatSent`가 `HeartbeatWorkerService.schedule()` 호출 → one-off + periodic 둘 다 cancel + 내일자 register(periodic 재워 배터리 절약). **전송 실패 시에는** `_rescheduleNextDay(success: false)` → `rescheduleOneOffOnly()`로 **one-off만 내일자 재무장, periodic 15분 폴링은 유지**(살아있는 periodic이 같은 날 통신 복구를 잡음 — 실패가 풀 schedule()을 부르면 그날 안전망 해체, Defect 1). iOS는 사용하지 않음 |
 | 1차 (폴링 안전망) | WorkManager `registerPeriodicTask(frequency: 15분)` (Android) | 매 15분(명목) | one-off가 OEM 배터리 절약/Doze로 지연·미실행되어도 백업 발화 + 화면 켜짐 Doze 해제 piggyback. ⚠️ **실효 cadence는 15분이 아니다** — 딥 Doze에서 하룻밤 1~5회이며 RARE 버킷은 24시간 3세션이 상한이다. ⚠️ **`flexInterval: 15분`(= 주기 전체)을 반드시 명시해야 한다** — 넘기지 않으면 플러그인 기본 flex 5분(`DEFAULT_FLEX_INTERVAL_SECONDS = MIN_PERIODIC_FLEX_MILLIS`)이 적용되어 periodic이 15분 주기의 **마지막 5분 창에서만** 실행 가능해지고(실행 기회 1/3), 그 좁은 창이 Doze 유지보수 창(하룻밤 1~5회, 약 64초)과 겹쳐야 하므로 적중률이 곱으로 떨어진다. 부작용으로 첫 fire도 코드상 +3분이 아니라 `+3분 + (15분 − 5분)` = **+13분**이 됐다(2026-08-16 실측). 이 명시는 폴링 약화가 아니라 **의도한 15분 폴링을 실제로 15분으로 되돌리는** 수정이다. ⚠️ 또한 **동시 발화 회피라는 offset의 목적은 실측상 달성되지 않는다** — 둘 다 밀려 있다가 같은 Doze 창에서 함께 방출되므로(02:16·15:22 두 번 다 동시 발화) offset은 아무 역할도 못 한다. 당일 중복 전송은 `lastScheduledKey`(성공 마커) + `HeartbeatLockDatasource`(SQLite UNIQUE CAS, TTL 30초)로 차단. 콜백 시각 가드는 `예약시각 -15분`을 경계로 한다 — `-15분` 이후 fire는 정상 정시 전송, `-15분` 이전 fire는 평소 스킵. ⚠️ 이 가드의 근거를 "조기 발화 흡수"로 적지 말 것: 실측상 **job은 일찍 뛰지 않고 늦게만 뛴다.** 실제 역할은 **지난 날짜용으로 등록됐다 뒤늦게 발화한 job을 오늘 정시 전송으로 오인하지 않는 것**이다 |
 | 1차 (worker 회복 전송) | WorkManager 콜백 — `HeartbeatService.execute(recovery: true)` (Android) | 예약시각 `-15분` 이전 fire + `lastHeartbeatDate`가 오늘도 어제도 아닌 2일 이상 미전송 갭 | 예약시각 이전 구간에서 2일 이상 미전송 갭이 감지되면 예약시각을 기다리지 않고 **살아있음 신호**를 보낸다 — 포그라운드 회복 전송과 **완전히 동일한** `_executeRecovery` 경로다. 기기가 네트워크에 연결된 채 WorkManager가 발화했다는 것 자체가 활동 증거라 `suspicious=false`이며, 전용 키 `recovery_<날짜>` + 마커 `lastRecoveryDate`(1일 1회)를 쓰고 `steps_delta`는 싣지 않는다. **정시 슬롯을 소비하지 않으므로 예약시각 정시 전송이 그대로 수행되어 그날 걸음수가 온전히 기록된다.** ⚠️ 과거에는 정시 키로 전송해 슬롯을 소비했고, 그 탓에 정시 전송이 콜백 상단 `lastHeartbeatDate == 오늘` 가드에 걸려 **그날 걸음수가 폰을 켠 시각까지만**(이른 아침이면 사실상 0) 기록됐다 — 포그라운드 경로와 다시 갈라놓지 말 것. `_onHeartbeatSent`를 부르지 않지만 재무장은 **콜백 진입부에서 이미 완료**돼 있다(네트워크보다 먼저, 모든 분기 공통). iOS는 worker가 없어 미적용(Android 전용) |
@@ -802,6 +802,30 @@ periodic 15분 폴링은 단순 백업 발화가 아니라 **앱을 열지 않�
 
 참고2 (이 원칙 **강화**): 전송 실패 경로는 `_rescheduleNextDay(success: false)` → `HeartbeatWorkerService.rescheduleOneOffOnly()`로 one-off만 내일자 재무장하고 **periodic 15분 폴링을 그대로 살려둔다**. 과거에는 실패 분기도 풀 `schedule()`을 불러 periodic을 내일로 밀어, 일시적 통신 장애가 그날의 15분 폴링을 통째로 해체(Defect 1)했다 — 이는 위 "폴링 약화 금지" 원칙의 정확한 위반이었고, 현재 수정은 실패 중에도 폴링을 유지하므로 이 원칙을 강화하는 방향이다. periodic을 끄는 것은 **전송이 성공한 순간(`_onHeartbeatSent`)에 한정**되며, 이 성공/실패 분기를 다시 합쳐 실패 시 periodic을 끄는 변경은 금지된다.
 
+
+#### 2.2.4 지난 걸음수 채우기 — 앱 포그라운드에서 빈 날을 기기 기록으로 채운다 (2026-11-29, 1.3.8+73)
+
+안부가 나가지 못한 날(망 두절·기기 꺼짐·§2.2.2 백그라운드 차단)은 서버에 그날 기록이 없어 걸음수 차트가 0으로 남는다. 보류 큐(1건)와 iOS 확장 백필(어제 하루, §2.2.1)이 일부를 메우지만 **여러 날이 비거나 보류 메모가 없는 날**은 영영 0이었다. 기기는 걸음수를 따로 보관하므로(Android Recording API 최대 10일, iOS CMPedometer 최대 7일), 앱이 앞으로 나올 때 지난 일별 값을 서버에 보내 빈 날을 채운다.
+
+| 항목 | 내용 |
+|---|---|
+| 구현 | Dart `StepBackfillService.runIfDue()` + Android `StepHistoryReader`(Kotlin, 채널 `anbucheck/step_history`) / iOS는 `pedometer_2`로 하루씩 조회 |
+| 호출 | `FcmService` 콜드 스타트(`init`) + 백그라운드 복귀(`onResume`). 알림 탭도 둘 중 하나로 들어오므로 포함 |
+| 대상 | `invite_code`가 있는 기기(대상자·G+S)만 |
+| 범위 | 어제부터 Android **9일**, iOS **6일**(보관 기간보다 하루 적게 — 경계의 부분 데이터 회피). 오늘은 보내지 않는다 |
+| 횟수 | 하루 1회 — 서버 200을 받았을 때만 로컬 `last_step_backfill_date`에 오늘을 저장(실패하면 다음 진입에 재시도) |
+| API | `POST /api/v1/devices/me/steps-backfill` `{days:[{date, steps}]}` → `{filled, skipped}` |
+| 판정 | **어느 날이 비었는지는 서버가 정한다** — 앱은 범위 전체를 보내고, 서버는 걸음수가 있는 기록(0 포함)이 하나도 없는 지난 날만 `steps_<날짜>` 차트 전용 기록으로 넣는다. 이미 값이 있는 날은 덮어쓰지 않는다 |
+| 로그 | 기기 `logcat -s StepBackfill`(Android 릴리스에서도 보임) / 서버 `[steps backfill] ... filled=[...]` |
+
+⚠️ **불변 규칙**
+- **안부 전송 경로(워커·v2·`HeartbeatService`)에 넣지 말 것.** 포그라운드 전용이다 — 딥 Doze에서 걸음수 조회 한 번에 33초가 걸린 실측이 있고(필드노트 2026-08-23), 이 기능 때문에 그날 안부가 늦어지면 본말이 뒤집힌다.
+- **안부 보고가 아니다.** 서버는 `last_seen`·`devices.steps_delta`·`suspicious_count`·경고·보호자 Push를 건드리지 않는다. 회복 전송·정시 전송과 같은 날 함께 일어나도 서로 간섭하지 않는다(키가 다르고, `steps_` 키는 "오늘 첫 안부" 판정에서 제외).
+- **권한을 요청하지 않는다.** 이미 허용된 경우에만 조회한다 — iOS는 미결정 상태에서 조회하면 시스템 팝업이 뜬다.
+- **Android는 데이터 포인트가 없는 날을 빼고 보낸다(null = 모름).** 0보로 바꾸지 말 것 — 폰이 꺼져 있던 날을 "0보"로 채우게 된다. iOS는 CMPedometer가 기록 없는 날에도 0을 돌려주므로 구분할 수 없다(미확인 — 차트 표시는 어차피 0이라 실사용 영향 없음).
+- **Android는 1시간 묶음으로 조회한다** — 하루 묶음(`bucketByTime(1, DAYS)`)은 서머타임이 끝난 날 이후 날짜가 하나씩 밀린다.
+
+**효과**: 회복 전송으로 갭이 끊긴 날에도 빈 날의 걸음수가 **그날 정시 전송을 기다리지 않고** 앱을 연 즉시 보호자 차트에 나타난다. 실기기 검증: 샤오미(11-23 = 128 채움)·아이폰(11-25 채움, 다음 날 재실행은 `filled=[]`) — 2026-11-29~30.
 
 ### 2.3 활동 지표
 
@@ -3007,7 +3031,8 @@ lib/app/core/translations/
 | `/api/v1/alerts/{id}/clear`    | PUT    | 개별 경고 클리어 (보호자가 건강 확인 후)               |
 | `/api/v1/alerts/clear-all`     | PUT    | 대상자별 모든 활성 경고 일괄 클리어 + 적응형 주기 복원 |
 | `/api/v1/devices/fcm-token`    | PUT    | FCM 토큰 갱신                                          |
-| `/api/v1/devices/me/steps`     | POST   | [내 걸음수] — 당일 누적 걸음수 적재 + 30일 이력 수신. ⚠️ 안부 보고가 아니다: `last_seen` 미갱신·보호자 Push 없음 |
+| `/api/v1/devices/me/steps`     | POST   | [내 걸음수] — 30일 이력 수신(오늘 칸에만 요청 값을 얹어 돌려줌, **저장하지 않음** — 2026-10-17부터). ⚠️ 안부 보고가 아니다: `last_seen` 미갱신·보호자 Push 없음 |
+| `/api/v1/devices/me/steps-backfill` | POST | 지난 걸음수 채우기(§2.2.4) — 지난 일별 걸음수를 보내면 서버가 빈 날만 `steps_<날짜>`로 채움. 안부 보고 아님 |
 | `/api/v1/emergency`            | POST   | 긴급 도움 요청 (대상자 → 보호자 전원 긴급 Push, body.location optional: 사용자 동의 시 lat/lng/accuracy 1회 첨부, body.message optional: 대상자 선택 메시지 최대 100자 — 있으면 푸시 본문을 원문으로 치환하고 그 앞에 별칭 프리픽스) |
 | `/api/v1/app/version-check`    | GET    | 앱 버전 체크 (강제 업데이트 판정)                      |
 

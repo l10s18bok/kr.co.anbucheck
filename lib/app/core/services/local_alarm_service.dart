@@ -106,7 +106,7 @@ class LocalAlarmService {
     // ⚠️ iOS 로컬 알림은 "망이 없을 때만 뜨게" 만들 수 없다 — 앱이 죽어 있어 조건을
     // 판단할 주체가 없기 때문이다. 그래서 조건을 뒤집어 무조건 심어두고 확장이 지운다.
     // (확장이 다른 프로세스가 심은 pending을 제거할 수 있음은 실측으로 확인됐다 —
-    //  .claude/rules/ios_nse_field_notes.md)
+    //  .claude/docs/ios_nse_field_notes.md)
     //
     // 재무장 구현은 앱·확장이 공유하는 네이티브 HeartbeatStore에 있다. Dart로 옮기면
     // 확장이 쓰는 규칙과 두 벌이 되어 조용히 어긋난다.

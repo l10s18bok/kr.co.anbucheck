@@ -7,7 +7,7 @@ import UserNotifications
 /// iOS는 앱이 강제 종료되면 어떤 스케줄러도 돌지 않는다. 킬 상태에서도 실행되는 유일한
 /// 경로가 **표시형 푸시가 띄우는 이 확장**이며, 여기서 heartbeat를 직접 전송한다.
 /// 그래서 사용자가 알림을 **탭하지 않아도** 안부가 전달된다.
-/// (실측 근거: `.claude/rules/ios_nse_field_notes.md` — 강제 종료 + 화면 잠금 상태에서
+/// (실측 근거: `.claude/docs/ios_nse_field_notes.md` — 강제 종료 + 화면 잠금 상태에서
 ///  확장 실행, HTTPS 왕복 성공, 걸음수 조회, pending 알림 제거까지 확인)
 final class NotificationService: UNNotificationServiceExtension {
 
