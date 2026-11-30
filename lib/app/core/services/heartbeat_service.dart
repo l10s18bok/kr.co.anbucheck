@@ -447,7 +447,8 @@ class HeartbeatService {
         await _tokenDs.saveLastScheduledKey(
           '${formatYmd(now)}_${formatHm(schedHour, schedMinute)}',
         );
-        await _onHeartbeatSent(schedHour, schedMinute);
+        await _onHeartbeatSent(schedHour, schedMinute,
+            receipt: payload['manual'] != true);
       } else {
         debugPrint(
           '[HeartbeatService] 지난 기록 전송 완료 '
@@ -590,7 +591,7 @@ class HeartbeatService {
     final scheduledKey = '${today}_${formatHm(schedHour, schedMinute)}';
     await _tokenDs.saveLastScheduledKey(scheduledKey);
 
-    await _onHeartbeatSent(schedHour, schedMinute);
+    await _onHeartbeatSent(schedHour, schedMinute, receipt: !request.manual);
     return true;
   }
 
@@ -640,7 +641,12 @@ class HeartbeatService {
   ///
   /// 실패 경로는 `_rescheduleNextDay`만 직접 호출하며 `cancelSendFailed`는 부르지 않는다
   /// (방금 띄운 `notifySendFailed` 알림을 즉시 지우면 사용자에게 안내가 도달하지 않음).
-  Future<void> _onHeartbeatSent(int schedHour, int schedMinute) async {
+  ///
+  /// [receipt]: 오늘 **예약 안부**(수동 보고 아님)를 보낸 경우 true → Android 조용한 전달 영수증
+  /// (`LocalAlarmService.showDeliveredReceipt`, v2 영수증과 같은 칸이라 하나만 남는다). 수동 보고는 화면이
+  /// 이미 안내하고, 회복 전송·지난 날짜 보류분은 이 함수를 부르지 않는다.
+  Future<void> _onHeartbeatSent(int schedHour, int schedMinute,
+      {bool receipt = false}) async {
     // 전송 성공 — one-off + periodic 모두 내일자로 재등록(periodic 재워 배터리 절약).
     await _rescheduleNextDay(schedHour, schedMinute, success: true);
     await LocalAlarmService.cancelSendFailed();
@@ -651,6 +657,7 @@ class HeartbeatService {
     // 확장이 보낸 날은 확장 자신이 지우지만(NSE 성공 경로), 이 경로가 없으면
     // 사용자가 앱을 열어 안부가 나간 날 예약시각 +45분에 거짓 안내가 뜬다.
     await LocalAlarmService.clearOfflineFallbackToday();
+    if (receipt) await LocalAlarmService.showDeliveredReceipt();
   }
 
   Future<int?> _getBatteryLevel() async {

@@ -27,6 +27,11 @@ class LocalAlarmService {
   static const _sendFailedId = 0x53466169; // 'SFai' hex — Android retry 실패 알림 ID
   static const _trialEndedId = 0x5472456E; // 'TrEn' hex — 무료체험 종료 1회 알림 ID
 
+  /// 전달 영수증 칸 — Kotlin `AnbuMessagingService`(RECEIPT_TAG·ID 0·RECEIPT_CHANNEL_ID)와 같아야 한다.
+  static const _receiptId = 0;
+  static const _receiptTag = 'anbu_receipt';
+  static const _receiptChannelId = 'anbu_quiet';
+
   /// 무료체험 종료 1회성 알림 payload (탭 시 보호자 설정 화면으로 이동 → [구독하기]).
   static const trialEndedPayload = 'trial_ended';
 
@@ -211,6 +216,49 @@ class LocalAlarmService {
     if (Platform.isIOS) return;
     await _ensureInitialized();
     await _plugin!.cancel(id: _sendFailedId);
+  }
+
+  /// 조용한 "✅ 안부 전달 완료" 영수증 (Android 전용) — 알람·워커·앱이 **오늘 예약 안부**를 보낸 날.
+  ///
+  /// FCM v2가 보낸 날은 Kotlin `AnbuMessagingService.receipt()`가 같은 영수증을 띄운다(v2는 보이는
+  /// 알림이라 숨길 수 없다). 이 메서드가 없으면 "v2로 구제된 날만 알림이 뜨는" 들쭉날쭉한 동작이 돼
+  /// 사용자가 헷갈린다(2026-11-30 사용자 결정 — iOS 확장 영수증처럼 매일 같은 알림).
+  ///
+  /// ⚠️ **칸(태그+ID)을 Kotlin 영수증과 같게 유지할 것** — `anbu_receipt` / 0 / 채널 `anbu_quiet`.
+  /// 같은 칸이라 어제 영수증이 남아 있으면 오늘 것이 덮어쓰고, 같은 날 v2와 둘 다 성공해도 **항상 하나만**
+  /// 보인다. 태그를 `anbu_safety_net`으로 바꾸지 말 것 — `cancelSubjectSafetyNet()`·+2h 푸시가 지운다.
+  /// 탭은 `safety_net` → 안부 홈 + "이미 @time에 전달됨" 안내(v2 영수증·iOS 영수증과 같은 결과).
+  /// 실패해도 던지지 않는다 — 전송 성공 경로에서 불린다(알림 권한 꺼짐 등).
+  static Future<void> showDeliveredReceipt() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _ensureInitialized();
+      final title = await NotificationTextCache.get(
+          'nse_delivered_title', fallback: '✅ Anbu');
+      final body = await NotificationTextCache.get('nse_delivered_body');
+      await _plugin!.show(
+        id: _receiptId,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _receiptChannelId,
+            // Kotlin이 먼저 만들었으면 기존 채널 이름이 유지된다(같은 규칙 — 영수증 제목).
+            title,
+            importance: Importance.low,
+            priority: Priority.low,
+            playSound: false,
+            enableVibration: false,
+            onlyAlertOnce: true,
+            icon: '@mipmap/ic_launcher',
+            tag: _receiptTag,
+          ),
+        ),
+        payload: safetyNetPayload,
+      );
+    } catch (e) {
+      debugPrint('[LocalAlarm] 영수증 표시 실패: $e');
+    }
   }
 
   /// 무료체험 종료 1회성 로컬 알림 예약 — **최초 설치 보호자 전용**.
