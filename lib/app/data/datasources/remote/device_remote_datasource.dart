@@ -3,7 +3,6 @@ import 'package:anbucheck/app/core/network/api_endpoints.dart';
 import 'dart:io';
 
 import 'package:get/get.dart';
-import 'package:anbucheck/app/core/utils/android_v2_state.dart';
 import 'package:anbucheck/app/core/utils/device_timezone.dart';
 
 /// 기기 관련 원격 저장소
@@ -99,13 +98,7 @@ class DeviceRemoteDatasource {
     if (!result.isOk) {
       throw Exception('기기 정보 조회 실패 (${result.statusCode})');
     }
-    final data = Map<String, dynamic>.from(result.body as Map);
-    // FCM v2 서버 신호(`android_v2_active`, 체크리스트 Phase C ①) — 서버가 이 기기에 정각 v2를 보내는
-    // 중인가. 이 응답을 받는 모든 경로(대시보드·안전 홈·설정)가 여기를 지나므로 저장은 한 곳에서 한다.
-    // 읽는 곳: HeartbeatWorkerService(one-off +5분) / Kotlin HeartbeatAlarmReceiver(알람 +5분) —
-    // 둘 다 `AndroidV2State`·`V2State`의 같은 규칙으로. 필드가 없으면 이전 값을 유지한다.
-    await AndroidV2State.storeServerSignal(data['android_v2_active']);
-    return data;
+    return Map<String, dynamic>.from(result.body as Map);
   }
 
   /// GET /api/v1/subscription — 보호자 구독 상태 조회 (plan, expires_at, days_remaining)

@@ -338,13 +338,12 @@ class HeartbeatAlarmReceiver : BroadcastReceiver() {
             if (pending == null) {
                 false
             } else {
-                // 무장 시각과 같은 기준(예약시각 + [alarmShiftMinutes])으로 창을 판정한다.
+                // 무장 시각과 같은 기준(예약시각 정각)으로 창을 판정한다.
                 val scheduled = Calendar.getInstance().apply {
                     set(Calendar.HOUR_OF_DAY, hour)
                     set(Calendar.MINUTE, minute)
                     set(Calendar.SECOND, 0)
                     set(Calendar.MILLISECOND, 0)
-                    add(Calendar.MINUTE, alarmShiftMinutes(prefs))
                 }.timeInMillis
                 val now = System.currentTimeMillis()
                 now >= scheduled &&
@@ -383,44 +382,22 @@ class HeartbeatAlarmReceiver : BroadcastReceiver() {
                 try { prefs.getInt(key, -1) } catch (_: Throwable) { -1 }
             } catch (_: Throwable) { -1 }
 
-        /**
-         * FCM v2 정각 트리거가 켜진 기기에서 알람을 **예약시각 +5분**에 무장한다(시험 T1, 2026-11-28 변경).
-         *
-         * 이유: v2는 예약시각 정각에 오고 20초 안에 끝난다. 알람을 정각에 두면 두 경로가 같은 순간에
-         * 겹친다 — 특히 백그라운드 차단 기기에서는 v2 도착이 여는 임시 허용이 **밀려 있던 알람까지
-         * 함께 풀어**(필드노트 §8.9, +85ms) Kotlin v2 전송과 알람이 깨운 워커가 동시에 돈다.
-         * +5분이면 알람은 **v2가 실패한 날의 백업**으로만 동작하고, v2가 성공한 날은 창 유지자가
-         * `last_heartbeat_date == 오늘`을 보고 곧바로 끝난다. 알람은 원래 +7~32분에 뜨므로 5분 지연의
-         * 손실은 거의 없다.
-         *
-         * 미룰지는 [V2State.shiftActive]가 정한다(체크리스트 Phase C ①②, 2026-11-30) — 서버가 이 기기에 v2를
-         * 보내는 중이고(`android_v2_active`) v2가 실제로 오고 있을 때(마지막 수신 어제 이후)만. 서버 스위치를
-         * 내리거나 v2가 끊기면 정각으로 돌아온다 = v2 이전 버전과 같은 동작. 시험 플래그(`android_v2_test`)는
-         * 이제 읽지 않는다 — 서버가 시험 기기에도 `android_v2_active=true`를 준다.
-         * ⚠️ Dart 워커 one-off·periodic도 같은 규칙(`AndroidV2State.shiftActive`)을 쓴다 — 함께 고칠 것.
-         */
-        private fun alarmShiftMinutes(prefs: android.content.SharedPreferences): Int = try {
-            V2State.shiftMinutes(prefs, java.time.LocalDate.now())
-        } catch (_: Throwable) {
-            0
-        }
-
         private fun armAt(context: Context, hour: Int, minute: Int, reason: String) {
-            val shift = alarmShiftMinutes(context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE))
+            // ⚠️ FCM v2 기기도 **정각**에 무장한다(2026-11-30 결정 — 예전 +5분 미루기 폐기). v2는 서버가
+            // 예약시각 **+10분**에 "그때까지 안부가 없는 기기"에만 보내는 구제 수단이라 알람과 겹치지 않는다.
+            // 체크리스트 「v2 구제 방식」 결정.
             val cal = Calendar.getInstance().apply {
                 set(Calendar.HOUR_OF_DAY, hour)
                 set(Calendar.MINUTE, minute)
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
-                add(Calendar.MINUTE, shift)
                 if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
             }
             val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pendingIntent(context))
             Log.d(
                 TAG,
-                "ARMED ($reason) for=${SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(cal.time)}" +
-                    if (shift != 0) " shift=+${shift}m(v2)" else "",
+                "ARMED ($reason) for=${SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(cal.time)}",
             )
         }
 

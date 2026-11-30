@@ -125,20 +125,10 @@ class V2HeartbeatSender(private val context: Context) {
             return Outcome.FAILED
         }
 
-        val (code, body) = post("$baseUrl/api/v1/heartbeat", token, payload, netBudget.toInt())
+        val (code, _) = post("$baseUrl/api/v1/heartbeat", token, payload, netBudget.toInt())
         val ok = code in 200..299
         logSend(ok, scheduledKey, steps, suspicious, startedAt, "http=$code")
         if (!ok) return Outcome.FAILED
-        // ① 서버 신호 — 앱을 열지 않는 기기는 이 응답이 사실상 유일한 수신 경로다.
-        try {
-            val json = body?.let { JSONObject(it) }
-            if (json != null && json.has("android_v2_active") && !json.isNull("android_v2_active")) {
-                V2State.storeServerSignal(prefs, json.getBoolean("android_v2_active"), today)
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "응답 파싱 실패(무시): ${e.javaClass.simpleName}")
-        }
-
         // D5: Dart가 읽는 마커를 **commit()으로** 즉시 기록 — 콜백 직후 프로세스가 죽어도 남게.
         val now = LocalTime.now(zone)
         prefs.edit()

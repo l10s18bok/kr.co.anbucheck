@@ -21,7 +21,6 @@ const _v2SentDateKey = 'v2_sent_date';
 /// 그 날의 v2 후속 정리(보류 메모 전송 + periodic 재우기)를 끝낸 날짜 — 하루 1회 가드.
 const _v2HousekeepingDateKey = 'v2_housekeeping_date';
 
-
 @pragma('vm:entry-point')
 void heartbeatWorkerCallback() {
   Workmanager().executeTask((taskName, inputData) async {
@@ -397,7 +396,7 @@ class HeartbeatWorkerService {
   /// **취소를 하지 않는다.** 이름에 대상 날짜가 들어가므로 등록 대상은 실행 중인 work과
   /// 항상 다른 이름이고, 따라서 self-cancel이 원리적으로 불가능하다([_oneOffNameFor] 참조).
   static Future<void> _registerOneOff(int hour, int minute) async {
-    final next = _computeNextFire(hour, minute, shift: await _v2Shift());
+    final next = _computeNextFire(hour, minute);
     final name = _oneOffNameFor(next);
     if (name == runningUniqueName) {
       // 같은 날짜로 재등록하려는데 그게 곧 지금 실행 중인 나 자신인 경우.
@@ -449,8 +448,7 @@ class HeartbeatWorkerService {
       debugPrint('[HeartbeatWorker] periodic 재등록 스킵 — 자기 자신');
       return;
     }
-    final shift = await _v2Shift();
-    final delay = _computeNextFire(hour, minute, shift: shift).difference(DateTime.now());
+    final delay = _computeNextDelay(hour, minute);
     // 음수 오프셋으로 `delay + offset`이 음수가 되면 Android가 거부하므로
     // `Duration.zero`로 clamp (즉시 첫 fire → 대부분 Doze에 의해 다음
     // maintenance window로 자연 이연).
@@ -478,34 +476,22 @@ class HeartbeatWorkerService {
   static String _hhmm(int hour, int minute) =>
       '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
-  /// 다음 예약시각(+[shift]) 발화 시점 (이미 지났으면 내일)
-  static DateTime _computeNextFire(int hour, int minute,
-      {Duration shift = Duration.zero}) {
+  /// 다음 예약시각 발화 시점 (이미 지났으면 내일)
+  ///
+  /// ⚠️ FCM v2 기기도 **정각**이다(2026-11-30 결정 — 예전 +5분 미루기 폐기). 서버가 v2를 예약시각
+  /// **+10분**에 "아직 안부가 없는 기기"에만 보내는 구제 수단으로 바꿨으므로 겹치지 않는다.
+  static DateTime _computeNextFire(int hour, int minute) {
     final now = DateTime.now();
-    var next = DateTime(now.year, now.month, now.day, hour, minute).add(shift);
+    var next = DateTime(now.year, now.month, now.day, hour, minute);
     if (!next.isAfter(now)) {
       next = next.add(const Duration(days: 1));
     }
     return next;
   }
 
-  /// FCM v2가 정각에 보내는 기기에서 one-off·periodic을 예약시각 **+5분** 뒤로 민다
-  /// (periodic은 기존 +3분 오프셋이 더해져 +8분). 정각 v2(길어야 20초)와 겹치지 않고 v2가 실패한 날의
-  /// 백업으로만 뜬다 — job은 일찍 뜨지 않는다(필드노트 실측).
-  /// 판정은 [AndroidV2State.shiftActive](서버 `android_v2_active` + 마지막 v2 수신 어제 이후) —
-  /// Kotlin 알람(`V2State.shiftActive`)과 같은 규칙. 아니면 0(= v2 이전 버전과 같은 정각).
-  /// `.ref/Android-FCM-v2-정시트리거-체크리스트.md` Phase C ①②.
-  /// ⚠️ 콜백의 "예약시각 -15분" 가드와 정시 키(`<날짜>_HH:mm`)는 **원래 예약시각** 기준 그대로다.
-  static Future<Duration> _v2Shift() async {
-    try {
-      final prefs = await getReloadedPrefs();
-      return AndroidV2State.shiftActive(prefs, DateTime.now())
-          ? AndroidV2State.shift
-          : Duration.zero;
-    } catch (_) {
-      return Duration.zero;
-    }
-  }
+  /// 다음 예약시각까지의 delay 계산 (이미 지났으면 내일)
+  static Duration _computeNextDelay(int hour, int minute) =>
+      _computeNextFire(hour, minute).difference(DateTime.now());
 
   /// 예약 취소 (one-off + periodic 모두).
   ///

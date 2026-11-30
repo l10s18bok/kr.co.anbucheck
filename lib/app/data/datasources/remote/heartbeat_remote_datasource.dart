@@ -70,10 +70,6 @@ class HeartbeatRemoteDatasource {
       throw Exception('heartbeat 응답 파싱 실패: ${body.runtimeType}');
     }
 
-    // ① 서버 신호(`android_v2_active`) — 앱을 열지 않는 기기는 안부 응답이 이 값을 받는 주 경로다.
-    // `_onHeartbeatSent → schedule()`보다 먼저 저장되므로 그 재예약이 새 값을 쓴다.
-    await AndroidV2State.storeServerSignal(json['android_v2_active']);
-
     return HeartbeatResponse.fromJson(json);
   }
 }
