@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:anbucheck/app/core/network/api_client_factory.dart';
 import 'package:anbucheck/app/core/network/api_endpoints.dart';
 import 'package:anbucheck/app/data/models/heartbeat_request.dart';
+import 'package:anbucheck/app/core/utils/android_v2_state.dart';
 import 'package:anbucheck/app/core/utils/device_timezone.dart';
 
 /// heartbeat 전송 실패 — [statusCode]로 실패 **종류**를 구분한다.
@@ -42,6 +43,12 @@ class HeartbeatRemoteDatasource {
     final payload = request.toJson();
     final tzName = DeviceTimezone.current;
     if (tzName != null) payload['timezone'] = tzName;
+    // Android FCM v2 Phase C — 보낸 경로(trigger)·오늘 v2 콜백 수신 여부(서버 자동 제외 입력)·기기 상태.
+    // 시간대와 같은 이유로 **전송 직전에만** 붙인다(보류 큐가 저장한 값이 아니라 보내는 순간의 값).
+    payload.addAll(await AndroidV2State.payloadExtras(
+      manual: request.manual,
+      scheduledKey: request.scheduledKey,
+    ));
 
     final result = await ApiClientFactory.instance.post<dynamic>(
       ApiEndpoints.heartbeat,
@@ -62,6 +69,10 @@ class HeartbeatRemoteDatasource {
     } else {
       throw Exception('heartbeat 응답 파싱 실패: ${body.runtimeType}');
     }
+
+    // ① 서버 신호(`android_v2_active`) — 앱을 열지 않는 기기는 안부 응답이 이 값을 받는 주 경로다.
+    // `_onHeartbeatSent → schedule()`보다 먼저 저장되므로 그 재예약이 새 값을 쓴다.
+    await AndroidV2State.storeServerSignal(json['android_v2_active']);
 
     return HeartbeatResponse.fromJson(json);
   }

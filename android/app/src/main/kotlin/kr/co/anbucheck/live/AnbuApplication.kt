@@ -41,5 +41,10 @@ class AnbuApplication : Application() {
         } catch (t: Throwable) {
             // 무장 실패는 최악이라도 "알람 계층 없음" = 기존 1~3차 동작이다. 앱은 계속 뜬다.
         }
+        // 기기 상태 스냅샷(백그라운드 차단·대기 버킷·알림 허용 등)을 Dart 전송이 `diag`로 싣게 남긴다
+        // (체크리스트 Phase C "측정값"). 워커·FCM 프로세스도 여기를 지나므로 그 전송 시점의 상태다.
+        try {
+            V2State.saveDiagSnapshot(this)
+        } catch (t: Throwable) {}
     }
 }

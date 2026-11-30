@@ -47,7 +47,7 @@ class V2HeartbeatSender(private val context: Context) {
      * @param deadlineElapsed SDK가 알려 준 처리 마감(elapsedRealtime). 그 전에 끝내야 원본 알림이
      *   타임아웃으로 대신 뜨지 않는다.
      */
-    fun handle(data: Map<String, String>, deadlineElapsed: Long): Outcome {
+    fun handle(data: Map<String, String>, deadlineElapsed: Long, v2Meta: JSONObject? = null): Outcome {
         val startedAt = SystemClock.elapsedRealtime()
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
@@ -109,6 +109,12 @@ class V2HeartbeatSender(private val context: Context) {
             put("scheduled_key", scheduledKey)
             // 시간대는 OS 조회값만(서울 폴백 금지, PRD §2.2.3).
             TimeZone.getDefault().id?.let { put("timezone", it) }
+            // 체크리스트 Phase C — 어느 경로가 보냈나 / 오늘 v2 콜백이 불렸나(서버 ③ 입력) / 기기 상태
+            put("trigger", "fcm_v2")
+            put("v2_received", true)
+            put("diag", V2State.diagSnapshot(context).also { d ->
+                v2Meta?.let { m -> m.keys().forEach { k -> d.put(k, m.get(k)) } }
+            })
         }
 
         val netBudget = remaining(deadlineElapsed) - FINISH_RESERVE_MS
@@ -118,10 +124,19 @@ class V2HeartbeatSender(private val context: Context) {
             return Outcome.FAILED
         }
 
-        val code = post("$baseUrl/api/v1/heartbeat", token, payload, netBudget.toInt())
+        val (code, body) = post("$baseUrl/api/v1/heartbeat", token, payload, netBudget.toInt())
         val ok = code in 200..299
         logSend(ok, scheduledKey, steps, suspicious, startedAt, "http=$code")
         if (!ok) return Outcome.FAILED
+        // ① 서버 신호 — 앱을 열지 않는 기기는 이 응답이 사실상 유일한 수신 경로다.
+        try {
+            val json = body?.let { JSONObject(it) }
+            if (json != null && json.has("android_v2_active") && !json.isNull("android_v2_active")) {
+                V2State.storeServerSignal(prefs, json.getBoolean("android_v2_active"), today)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "응답 파싱 실패(무시): ${e.javaClass.simpleName}")
+        }
 
         // D5: Dart가 읽는 마커를 **commit()으로** 즉시 기록 — 콜백 직후 프로세스가 죽어도 남게.
         val now = LocalTime.now(zone)
@@ -182,7 +197,8 @@ class V2HeartbeatSender(private val context: Context) {
      * 두 배가 되고, 그 사이 GMS가 원본("아직 전하지 못했습니다")을 띄운 뒤에 서버에는 안부가
      * 도착하는 모순이 생긴다(느린 망 + 딥 Doze에서 바로 그 경우가 난다).
      */
-    private fun post(url: String, token: String, body: JSONObject, budgetMs: Int): Int {
+    /** @return (HTTP 코드 — 연결 실패 -1, 마감 초과 -2, 성공 응답 본문 또는 null) */
+    private fun post(url: String, token: String, body: JSONObject, budgetMs: Int): Pair<Int, String?> {
         val wallDeadline = System.currentTimeMillis() + budgetMs
         var conn: HttpURLConnection? = null
         return try {
@@ -195,7 +211,7 @@ class V2HeartbeatSender(private val context: Context) {
             }
             conn.connect()
             val left = wallDeadline - System.currentTimeMillis()
-            if (left <= 0) return -2
+            if (left <= 0) return Pair(-2, null)
             conn.readTimeout = left.toInt()
             conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
@@ -203,10 +219,14 @@ class V2HeartbeatSender(private val context: Context) {
                 // 응답은 받았지만 마감을 넘겼다 — 성공으로 처리하되 기록은 남긴다.
                 Log.w(TAG, "POST 마감 초과 후 응답 code=$code")
             }
-            code
+            // 본문은 성공일 때만, 작게 읽는다(응답은 수십 바이트). 읽기 실패는 신호만 잃고 전송은 성공이다.
+            val text = if (code in 200..299) {
+                try { conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(4096) } } catch (_: Exception) { null }
+            } else null
+            Pair(code, text)
         } catch (e: Exception) {
             Log.w(TAG, "POST 실패: ${e.javaClass.simpleName}: ${e.message}")
-            -1
+            Pair(-1, null)
         } finally {
             conn?.disconnect()
         }

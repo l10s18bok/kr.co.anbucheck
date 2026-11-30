@@ -9,6 +9,7 @@ import 'package:workmanager/workmanager.dart';
 import 'package:anbucheck/app/core/network/api_client_factory.dart';
 import 'package:anbucheck/app/core/services/heartbeat_service.dart';
 import 'package:anbucheck/app/core/services/heartbeat_alarm.dart';
+import 'package:anbucheck/app/core/utils/android_v2_state.dart';
 import 'package:anbucheck/app/core/utils/time_utils.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/core/utils/device_timezone.dart';
@@ -20,9 +21,6 @@ const _v2SentDateKey = 'v2_sent_date';
 /// 그 날의 v2 후속 정리(보류 메모 전송 + periodic 재우기)를 끝낸 날짜 — 하루 1회 가드.
 const _v2HousekeepingDateKey = 'v2_housekeeping_date';
 
-/// FCM v2 실기기 시험 모드(T1 알람 +5분·T2 워커 +5분) — 서버 `/devices/me`의 `android_v2_test`를 Dart가 저장한다.
-/// Kotlin `HeartbeatAlarmReceiver`도 같은 키(`flutter.android_v2_test`)를 읽는다.
-const _v2TestKey = 'android_v2_test';
 
 @pragma('vm:entry-point')
 void heartbeatWorkerCallback() {
@@ -54,6 +52,8 @@ void heartbeatWorkerCallback() {
       // 바로 이 커밋이 없애려던 self-cancel이 업그레이드 시점에 한 번 더 발생한다.
       // `source`로 레거시 이름을 역산해 그 구멍을 막는다.
       HeartbeatWorkerService.triggerSource = inputData?['source'] as String?;
+      // 이 isolate가 보내는 안부의 `trigger`(서버 통계) — HeartbeatRemoteDatasource가 읽는다.
+      AndroidV2State.workerSource = HeartbeatWorkerService.triggerSource ?? 'worker';
       HeartbeatWorkerService.runningUniqueName =
           inputData?['unique'] as String? ??
               HeartbeatWorkerService.legacyUniqueNameFor(
@@ -397,7 +397,7 @@ class HeartbeatWorkerService {
   /// **취소를 하지 않는다.** 이름에 대상 날짜가 들어가므로 등록 대상은 실행 중인 work과
   /// 항상 다른 이름이고, 따라서 self-cancel이 원리적으로 불가능하다([_oneOffNameFor] 참조).
   static Future<void> _registerOneOff(int hour, int minute) async {
-    final next = _computeNextFire(hour, minute, shift: await _v2TestShift());
+    final next = _computeNextFire(hour, minute, shift: await _v2Shift());
     final name = _oneOffNameFor(next);
     if (name == runningUniqueName) {
       // 같은 날짜로 재등록하려는데 그게 곧 지금 실행 중인 나 자신인 경우.
@@ -449,7 +449,7 @@ class HeartbeatWorkerService {
       debugPrint('[HeartbeatWorker] periodic 재등록 스킵 — 자기 자신');
       return;
     }
-    final shift = await _v2TestShift();
+    final shift = await _v2Shift();
     final delay = _computeNextFire(hour, minute, shift: shift).difference(DateTime.now());
     // 음수 오프셋으로 `delay + offset`이 음수가 되면 Android가 거부하므로
     // `Duration.zero`로 clamp (즉시 첫 fire → 대부분 Doze에 의해 다음
@@ -489,17 +489,18 @@ class HeartbeatWorkerService {
     return next;
   }
 
-  /// FCM v2 실기기 시험 모드(T2)에서 one-off·periodic을 예약시각 **+5분** 뒤로 민다
-  /// (periodic은 기존 +3분 오프셋이 더해져 +8분). 정각 v2(길어야 20초)와 시간이 겹치지 않아
-  /// 어느 트리거가 보냈는지 갈린다 — job은 일찍 뜨지 않는다(필드노트 실측).
-  /// 서버가 기기별로 켠다(`/devices/me`의 `android_v2_test` → prefs). 평소에는 0.
-  /// 시험 전용 — `.ref/Android-FCM-v2-정시트리거-체크리스트.md` T2. 프로덕션 반영 시 제거(Phase C).
+  /// FCM v2가 정각에 보내는 기기에서 one-off·periodic을 예약시각 **+5분** 뒤로 민다
+  /// (periodic은 기존 +3분 오프셋이 더해져 +8분). 정각 v2(길어야 20초)와 겹치지 않고 v2가 실패한 날의
+  /// 백업으로만 뜬다 — job은 일찍 뜨지 않는다(필드노트 실측).
+  /// 판정은 [AndroidV2State.shiftActive](서버 `android_v2_active` + 마지막 v2 수신 어제 이후) —
+  /// Kotlin 알람(`V2State.shiftActive`)과 같은 규칙. 아니면 0(= v2 이전 버전과 같은 정각).
+  /// `.ref/Android-FCM-v2-정시트리거-체크리스트.md` Phase C ①②.
   /// ⚠️ 콜백의 "예약시각 -15분" 가드와 정시 키(`<날짜>_HH:mm`)는 **원래 예약시각** 기준 그대로다.
-  static Future<Duration> _v2TestShift() async {
+  static Future<Duration> _v2Shift() async {
     try {
       final prefs = await getReloadedPrefs();
-      return (prefs.getBool(_v2TestKey) ?? false)
-          ? const Duration(minutes: 5)
+      return AndroidV2State.shiftActive(prefs, DateTime.now())
+          ? AndroidV2State.shift
           : Duration.zero;
     } catch (_) {
       return Duration.zero;

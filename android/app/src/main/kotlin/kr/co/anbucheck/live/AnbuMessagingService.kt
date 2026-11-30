@@ -52,8 +52,19 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
             return NotificationResponse.create(n?.tag, 0, original(n))
         }
 
+        // ② 앱 자체 복귀의 입력 — "v2가 이 기기에 오고 있다". 전송 결과와 무관하게 콜백이 불린 날을 남긴다
+        // (서버 ③ 자동 제외도 이 값을 다음 안부의 `v2_received`로 받는다). 실패해도 전송은 계속한다.
+        try {
+            V2State.markReceived(getSharedPreferences(V2State.PREFS, Context.MODE_PRIVATE), java.time.LocalDate.now())
+        } catch (_: Throwable) {}
+
+        val v2Meta = org.json.JSONObject().apply {
+            put("v2_budget_ms", deadline - enteredAt)
+            put("v2_prio", message.priority)
+            put("v2_prio_orig", message.originalPriority)
+        }
         val outcome = try {
-            V2HeartbeatSender(this).handle(message.data, deadline)
+            V2HeartbeatSender(this).handle(message.data, deadline, v2Meta)
         } catch (e: Exception) {
             Log.e(TAG, "sender 예외", e)
             V2HeartbeatSender.Outcome.FAILED

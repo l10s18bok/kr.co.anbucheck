@@ -161,9 +161,6 @@ class HeartbeatAlarmReceiver : BroadcastReceiver() {
          */
         private const val KEY_ROLE = "flutter.user_role"
         private const val KEY_IS_ALSO_SUBJECT = "flutter.is_also_subject"
-        private const val KEY_V2_TEST = "flutter.android_v2_test"
-        /** v2 대상 기기의 알람 지연 — [alarmShiftMinutes]. 워커 one-off의 +5분(T2)과 같은 값. */
-        private const val V2_ALARM_SHIFT_MINUTES = 5
         /**
          * 알람용 PendingIntent — **무장·취소·조회가 모두 이 하나를 거친다.**
          *
@@ -396,19 +393,17 @@ class HeartbeatAlarmReceiver : BroadcastReceiver() {
          * `last_heartbeat_date == 오늘`을 보고 곧바로 끝난다. 알람은 원래 +7~32분에 뜨므로 5분 지연의
          * 손실은 거의 없다.
          *
-         * 지금은 서버가 기기별로 켜는 시험 플래그(`/devices/me`의 `android_v2_test` → `flutter.android_v2_test`)를
-         * 기준으로 한다. ⚠️ Phase C에서 시험 분기를 지울 때 **이 +5분은 지우지 말고** "v2 대상 기기" 판정으로
-         * 바꿔 유지하는 것이 후보안이다(체크리스트 O4). 이전 판(알람 끔)은 v2와 알람의 공존을 시험할 수 없어 바꿨다.
+         * 미룰지는 [V2State.shiftActive]가 정한다(체크리스트 Phase C ①②, 2026-11-30) — 서버가 이 기기에 v2를
+         * 보내는 중이고(`android_v2_active`) v2가 실제로 오고 있을 때(마지막 수신 어제 이후)만. 서버 스위치를
+         * 내리거나 v2가 끊기면 정각으로 돌아온다 = v2 이전 버전과 같은 동작. 시험 플래그(`android_v2_test`)는
+         * 이제 읽지 않는다 — 서버가 시험 기기에도 `android_v2_active=true`를 준다.
+         * ⚠️ Dart 워커 one-off·periodic도 같은 규칙(`AndroidV2State.shiftActive`)을 쓴다 — 함께 고칠 것.
          */
-        private fun isV2TestMode(prefs: android.content.SharedPreferences): Boolean = try {
-            prefs.getBoolean(KEY_V2_TEST, false)
+        private fun alarmShiftMinutes(prefs: android.content.SharedPreferences): Int = try {
+            V2State.shiftMinutes(prefs, java.time.LocalDate.now())
         } catch (_: Throwable) {
-            false
+            0
         }
-
-        /** 알람 무장 시각을 예약시각에서 몇 분 미룰지 — v2 대상이면 5분, 아니면 0([isV2TestMode]). */
-        private fun alarmShiftMinutes(prefs: android.content.SharedPreferences): Int =
-            if (isV2TestMode(prefs)) V2_ALARM_SHIFT_MINUTES else 0
 
         private fun armAt(context: Context, hour: Int, minute: Int, reason: String) {
             val shift = alarmShiftMinutes(context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE))
