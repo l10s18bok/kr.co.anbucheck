@@ -50,7 +50,7 @@ class CheckStateCard extends StatefulWidget {
 ///   - 스와이프 킬은 프로세스가 끝나므로 정리할 것이 없다. 요청은 메모리에만 있어 다음 실행에 남지 않는다.
 class _CheckStateCardState extends State<CheckStateCard>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  static const _duration = Duration(milliseconds: 1600);
+  static const _duration = Duration(milliseconds: 2100); // 12-01 사용자 요청으로 1.6초 → 2.1초
 
   /// 화면 전환(push 애니메이션)이 끝난 뒤 시작한다.
   static const _startDelay = Duration(milliseconds: 400);
