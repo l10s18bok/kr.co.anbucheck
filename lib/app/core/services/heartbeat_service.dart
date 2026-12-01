@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:battery_plus/battery_plus.dart';
 import 'package:pedometer_2/pedometer_2.dart' as p2;
 import 'package:screen_state/screen_state.dart';
@@ -561,9 +562,15 @@ class HeartbeatService {
                 'outOfBudget=$outOfBudget manual=${request.manual} '
                 'key=${reqKey ?? "-"} steps=${request.stepsDelta ?? "-"} '
                 'tz=${DeviceTimezone.current ?? "-"} '
-                'notify=${!request.manual}',
+                'notify=${!request.manual && !_appVisible}',
           );
-          if (!request.manual) await LocalAlarmService.notifySendFailed();
+          // ⚠️ 앱이 화면에 떠 있을 때(포그라운드 자동 전송 실패)는 알림을 띄우지 않는다 — 2026-12-01
+          // 사용자 결정. 이 알림은 "눌러서 다시 보내 주세요"인데, 알림을 탭해 들어온 사람에게 또
+          // 탭하라는 모순이 됐다. 그때는 안부 홈 카드의 빨강 흔들림·"보고 대기 중"이 실패를 알린다.
+          // 실패한 채 앱을 나가면 이후 periodic 워커의 실패(화면 없음 → [_appVisible] false)가 알림을 띄운다.
+          if (!request.manual && !_appVisible) {
+            await LocalAlarmService.notifySendFailed();
+          }
           // oneOff fire-and-not-rescheduled 차단 — pending 큐가 다음 fire에서 회복할 수
           // 있도록 one-off을 내일자로 재무장한다. 단 **실패 경로이므로 periodic은 살려둬
           // (success: false)** 같은 날 네트워크 복구를 15분 폴링이 잡게 한다(Defect 1).
@@ -658,6 +665,16 @@ class HeartbeatService {
     // 사용자가 앱을 열어 안부가 나간 날 예약시각 +45분에 거짓 안내가 뜬다.
     await LocalAlarmService.clearOfflineFallbackToday();
     if (receipt) await LocalAlarmService.showDeliveredReceipt();
+  }
+
+  /// 지금 이 isolate의 앱 화면이 사용자에게 보이는가. 워커·알람 isolate는 화면에 붙지 않아
+  /// 상태가 없으므로(null) false — 그쪽 실패는 지금처럼 알림을 띄운다. 바인딩이 없으면 false.
+  static bool get _appVisible {
+    try {
+      return WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<int?> _getBatteryLevel() async {
