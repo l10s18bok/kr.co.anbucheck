@@ -13,7 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anbucheck/app/core/services/guardian_subject_service.dart';
 import 'package:anbucheck/app/core/services/local_alarm_service.dart';
 import 'package:anbucheck/app/core/services/step_backfill_service.dart';
-import 'package:anbucheck/app/core/utils/time_utils.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/device_remote_datasource.dart';
 import 'package:anbucheck/app/modules/guardian_dashboard/controllers/guardian_dashboard_controller.dart';
@@ -21,7 +20,7 @@ import 'package:anbucheck/app/modules/guardian_notifications/controllers/guardia
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_role.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
 import 'package:anbucheck/app/core/utils/device_timezone.dart';
-import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
+import 'package:anbucheck/app/core/utils/safety_card_highlight.dart';
 
 /// FCM 백그라운드 메시지 핸들러 (top-level 함수 필수)
 /// heartbeat 트리거는 WorkManager/BGTaskScheduler로 전환 — FCM은 보호자 알림만 처리
@@ -76,7 +75,7 @@ Future<void> onDidReceiveNotificationResponse(NotificationResponse response) asy
 /// **로컬 알림**(`gs_deadman`/`safety_net`/`send_failed`): 예정 시각 경과/통신 문제 등
 /// 미전송 상황 안내용이라 알림 목록이 아니라 홈(safety_home) 흐름으로 보낸다 — 기존 동작 유지.
 /// 안전망 알림 탭 시점의 heartbeat 상태를 FcmService 정적 변수에 미리 캡처한다.
-/// [consumeSafetyNetDialogIfPending] 호출 전에 [SafetyHomeBaseController._sendPendingHeartbeat]가
+/// [consumeSafetyNetHighlightIfPending] 호출 전에 [SafetyHomeBaseController._sendPendingHeartbeat]가
 /// SharedPreferences를 먼저 덮어쓰는 race를 방지하기 위해, 라우팅 직전(탭 처리 단계)에 실행한다.
 Future<void> _captureHeartbeatStateForSafetyNet() async {
   try {
@@ -260,53 +259,34 @@ class FcmService extends GetxService {
   /// 뒤늦은 offNamed(dashboard)가 덮어쓰는 bounce 문제가 있음
   static String? pendingLaunchFcmType;
 
-  /// 일일 안전망 로컬 알림(`safety_net`/`gs_deadman`) 탭으로 진입했음을 나타내는 플래그.
+  /// 안부 홈으로 가는 알림(영수증·미전송 안내·실패 알림 등) 탭으로 진입했음을 나타내는 플래그.
   /// holding controller(`SubjectHomeController` / `GuardianDashboardController`)가
-  /// heartbeat 자동 재전송을 마친 뒤 안내 다이얼로그 1회 표시 후 false로 리셋한다.
+  /// heartbeat 자동 재전송을 마친 뒤 [consumeSafetyNetHighlightIfPending]으로 카드 강조를 1회 요청하고
+  /// false로 리셋한다. (이름의 Dialog는 옛 다이얼로그 시절 이름 — 참조처가 많아 유지)
   static bool pendingSafetyNetDialog = false;
 
   /// 안전망 알림 탭 시점의 heartbeat 전송 여부 (true = 탭 전에 이미 전송됨).
-  /// [_captureHeartbeatStateForSafetyNet]에서 설정, [consumeSafetyNetDialogIfPending]에서 소비.
+  /// [_captureHeartbeatStateForSafetyNet]에서 설정(예전 다이얼로그 문구 분기용 — 지금은 쓰지 않는다).
   static bool pendingAlreadyReported = false;
 
   /// 안전망 알림 탭 시점의 마지막 heartbeat 전송 시각 (탭 전 이미 전송된 경우만 유효).
   static String pendingReportedTime = '';
 
-  /// 일일 안전망 알림 탭 진입 시 한 번만 안내 다이얼로그를 띄운다.
-  /// S 모드(Android)와 G+S 모드(Android/iOS) 양쪽에서 동일하게 호출.
-  /// 확인 버튼만 노출되며 탭하면 다이얼로그가 닫힌다.
+  /// 안부 홈으로 가는 알림을 탭해 들어왔을 때 **카드 강조를 한 번** 요청한다(다이얼로그 없음).
+  /// S 모드(Android)와 G+S 모드(Android/iOS) 양쪽에서 전송 처리가 끝난 뒤 호출.
   ///
-  /// [delivered]가 false면 플래그만 소비하고 다이얼로그는 띄우지 않는다 —
-  /// `send_failed` 알림 탭 시 네트워크가 여전히 다운돼 재전송도 실패한 케이스에서
-  /// "전달되었습니다" 거짓 안내를 막기 위함.
+  /// ⚠️ 2026-12-01 사용자 결정: 예전의 "안부 전달 완료" 다이얼로그(①이미 보냄 / ②방금 보냄)를
+  /// **모두 없앴다** — 안부 홈의 상태 카드가 같은 정보를 보여 주므로 확인 버튼을 한 번 더 누르게
+  /// 하던 단계였다. 실패(③)도 다이얼로그 없이 카드 흔들림 + 기존 "전송 실패" 알림으로 알린다.
+  /// 다이얼로그를 되살리지 말 것.
   ///
-  /// 탭 이전 이미 전송됐는지 여부는 [pendingAlreadyReported]/[pendingReportedTime]에
-  /// 탭 시점에 미리 캡처되어 있으므로, 호출부가 별도 파라미터를 전달하지 않아도 된다.
-  /// 이를 통해 `_sendPendingHeartbeat`가 SharedPreferences를 먼저 덮어쓰는 race를 방지한다.
-  static Future<void> consumeSafetyNetDialogIfPending(
-      {required bool delivered}) async {
+  /// [ok]: 정상 계열(보냄·이미 보냄·예약시각 전 대기) → 튀어오름. false = 보내야 했는데 실패 → 흔들림.
+  /// 호출부는 `isReportedToday || isScheduleInFuture`를 넘긴다 — 예약시각 전(어제 영수증을 아침에
+  /// 탭)은 실패가 아니라 대기다.
+  static void consumeSafetyNetHighlightIfPending({required bool ok}) {
     if (!pendingSafetyNetDialog) return;
     pendingSafetyNetDialog = false;
-    if (!delivered) return;
-    if (Get.context == null) return;
-    final showAlready =
-        pendingAlreadyReported && pendingReportedTime.isNotEmpty;
-    await AppDialog.show<void>(
-      GlassAlertDialog(
-        title: Text('safety_net_dialog_title'.tr),
-        content: Text(showAlready
-            ? 'safety_net_dialog_already_body'
-                .trParams({'time': formatHhmmToDisplay(pendingReportedTime)})
-            : 'safety_net_dialog_body'.tr),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: Text('common_confirm'.tr),
-          ),
-        ],
-      ),
-      barrierDismissible: false,
-    );
+    SafetyCardHighlight.post(ok: ok);
   }
 
   final _messaging = FirebaseMessaging.instance;

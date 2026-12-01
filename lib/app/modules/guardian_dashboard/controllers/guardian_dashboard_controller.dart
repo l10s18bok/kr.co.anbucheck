@@ -168,10 +168,10 @@ class GuardianDashboardController extends BaseController
     await _sendAndConsumeSafetyNetDialog();
   }
 
-  /// 안전망 알림 탭 진입 공통 처리 — 미전송이면 자동 전송한 뒤 안내 다이얼로그를 띄운다.
+  /// 안전망 알림 탭 진입 공통 처리 — 미전송이면 자동 전송한 뒤 상태 카드 강조를 요청한다(다이얼로그 없음).
   /// 탭 이전 전송 여부(alreadyReported/reportedTime)는 탭 시점에 FcmService가
   /// [FcmService.pendingAlreadyReported]/[FcmService.pendingReportedTime]에 미리 캡처해두므로
-  /// 여기서 별도 캡처 없이 [consumeSafetyNetDialogIfPending]에서 직접 사용한다.
+  /// (예전 다이얼로그 문구 분기용 — 지금은 카드 강조라 쓰지 않지만 캡처는 무해해 유지)
   Future<void> _sendAndConsumeSafetyNetDialog() async {
     await _reloadHeartbeatState();
     await _checkAndSendHeartbeat();
@@ -181,7 +181,8 @@ class GuardianDashboardController extends BaseController
     // 이전이면 남은 알림은 반드시 어제 이전 것이라 안전하고, 예약시각 이후라면
     // 방금 `_checkAndSendHeartbeat`가 자동 재전송을 트리거했으므로 역시 안전.
     LocalAlarmService.cancelSubjectSafetyNet();
-    await FcmService.consumeSafetyNetDialogIfPending(delivered: isReportedToday);
+    FcmService.consumeSafetyNetHighlightIfPending(
+        ok: isReportedToday || isScheduleInFuture);
   }
 
   /// 로컬 알림(`gs_deadman`) 탭 전용 — Android `subject_safety_net` 탭과 동일한 패턴.
@@ -198,7 +199,8 @@ class GuardianDashboardController extends BaseController
       await HeartbeatService().execute(manual: true, isInteractiveAtTrigger: true);
       await _reloadHeartbeatState();
     }
-    await FcmService.consumeSafetyNetDialogIfPending(delivered: isReportedToday);
+    FcmService.consumeSafetyNetHighlightIfPending(
+        ok: isReportedToday || isScheduleInFuture);
   }
 
   /// SafetyCode 등 외부에서 heartbeat 상태 재로드가 필요할 때 호출

@@ -992,7 +992,11 @@ Future<void> sendHeartbeat({
 | **FCM 푸시** — Android 대상자 안전망(`subject_safety_net`) | **safety_home** | 서버 미수신 체크(예약시각 +2h)에서 보호자/구독 게이팅 **앞**에서 대상자 본인 Android 기기로 발송 → 보호자 유무·구독 무관. 미수신 heartbeat 자동 재전송 + 안내 다이얼로그는 `safety_net`과 동일 경로(홈/대시보드 onResumed) |
 | **로컬 알림** — 일일 안전망(iOS)/전송 실패(`gs_deadman`/(잔존 `safety_net`)/`send_failed`) | **safety_home** | iOS·Android·모든 앱 상태 동일. 미전송 heartbeat 자동 재전송 + 안내 다이얼로그는 홈/대시보드 컨트롤러 onResumed가 처리. (Android 일일 로컬 안전망 알림은 폐지 — `subject_safety_net` 서버 푸시로 이관, `safety_net` payload 핸들링은 잔존 기기용으로 유지) |
 
-**안전망 알림 탭 안내 다이얼로그 — "탭 이전 전송 여부"로 문구 분기 (`FcmService.consumeSafetyNetDialogIfPending`):**
+**안전망 알림 탭 → 상태 카드 강조 (`FcmService.consumeSafetyNetHighlightIfPending` → `SafetyCardHighlight` → `CheckStateCard`, 2026-12-01 변경):**
+
+⚠️ **다이얼로그는 없앴다(사용자 결정) — 되살리지 말 것.** 안부 홈으로 가는 알림(Android `subject_safety_net`·v2 영수증/원본·`safety_net`(영수증)·`send_failed`, iOS `heartbeat_push`·`offline_fallback`·잔존 `gs_deadman`)을 탭하면, 전송 처리 뒤 홈의 **안부 확인 상태 카드**를 한 번 강조한다 — 화면 전환 0.4초 뒤 2.5px 테두리가 켜지고, **정상 계열**(이미 보냄·방금 보냄·예약시각 전 대기 = `isReportedToday || isScheduleInFuture`)은 Teal 테두리 + 튀어오름, **실패**(보내야 했는데 실패)는 빨강 테두리 + 좌우 흔들림, 약 1.6초 뒤 테두리가 꺼져 원래 모습. 실패 안내는 기존 "전송 실패" 로컬 알림이 맡는다. "애니메이션 제거" 설정과 무관하게 같은 동작. 평소 진입에는 움직이지 않는다(요청은 15초 안에 한 번만 소비). 강조 도중 뒤로 가기·백그라운드·스와이프 킬 대비(컨트롤러를 `super.dispose()`보다 먼저 정리, 시작 타이머 취소, 백그라운드 시 즉시 원래 모습)는 `check_state_card.dart` 주석·`test/widget/check_state_card_highlight_test.dart`. 아래는 **옛 다이얼로그 시절 기록**이다(`safety_net_dialog_*` 키는 현재 미사용).
+
+**(옛) 안전망 알림 탭 안내 다이얼로그 — "탭 이전 전송 여부"로 문구 분기 (`FcmService.consumeSafetyNetDialogIfPending`):**
 
 안전망 알림(Android `subject_safety_net`·잔존 `safety_net`·`send_failed`, iOS `gs_deadman`)을 탭하면 홈/대시보드 컨트롤러가 안내 다이얼로그를 1회 띄운다. 이때 **사용자가 알림을 탭하기 *전에* 이미 다른 경로(앱 실행·포그라운드 복귀·WorkManager periodic/one-off)로 오늘 heartbeat가 전송돼 있었는지**에 따라 문구를 분기한다 — 탭 시점에 전송된 게 아닌데도 "방금 전달됨"으로 안내하면 사용자가 혼란스럽기 때문.
 

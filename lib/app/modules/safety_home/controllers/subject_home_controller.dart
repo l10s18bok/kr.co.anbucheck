@@ -59,14 +59,15 @@ class SubjectHomeController extends SafetyHomeBaseController {
     await _sendAndConsumeSafetyNetDialog();
   }
 
-  /// 안전망 알림 탭 진입 공통 처리 — 미전송이면 자동 전송한 뒤 안내 다이얼로그를 띄운다.
+  /// 안전망 알림 탭 진입 공통 처리 — 미전송이면 자동 전송한 뒤 상태 카드 강조를 요청한다(다이얼로그 없음).
   /// 탭 이전 전송 여부(alreadyReported/reportedTime)는 탭 시점에 FcmService가
   /// [FcmService.pendingAlreadyReported]/[FcmService.pendingReportedTime]에 미리 캡처해두므로
-  /// 여기서 별도 캡처 없이 [consumeSafetyNetDialogIfPending]에서 직접 사용한다.
+  /// (예전 다이얼로그 문구 분기용 — 지금은 카드 강조라 쓰지 않지만 캡처는 무해해 유지)
   Future<void> _sendAndConsumeSafetyNetDialog() async {
     await _reloadHeartbeatState();
     await _checkAndSendHeartbeat();
-    await FcmService.consumeSafetyNetDialogIfPending(delivered: isReportedToday);
+    FcmService.consumeSafetyNetHighlightIfPending(
+        ok: isReportedToday || isScheduleInFuture);
   }
 
   @override
