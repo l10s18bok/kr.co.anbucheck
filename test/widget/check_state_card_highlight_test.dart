@@ -110,6 +110,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  Color? ringColor(WidgetTester tester) {
+    for (final e in find
+        .descendant(of: find.byType(CheckStateCard), matching: find.byType(DecoratedBox))
+        .evaluate()) {
+      final w = e.widget as DecoratedBox;
+      if (w.position != DecorationPosition.foreground) continue;
+      final border = (w.decoration as BoxDecoration).border as Border;
+      return border.top.color.withValues(alpha: 1);
+    }
+    return null;
+  }
+
+  testWidgets('실패 요청은 빨강, 정상 요청은 Teal 테두리 — 카드가 먼저 떠 있어도', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pump(const Duration(seconds: 1)); // 정상 상태로 한 번 그려진 뒤
+    SafetyCardHighlight.post(ok: false);
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(ringColor(tester), const Color(0xFFC62828));
+    await tester.pump(const Duration(seconds: 2));
+    SafetyCardHighlight.post(ok: true);
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(ringColor(tester), const Color(0xFF00685E));
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('카드가 이미 떠 있을 때 온 요청도 재생한다(S 모드: 전송 뒤 요청)', (tester) async {
     await tester.pumpWidget(app());
     await tester.pump();

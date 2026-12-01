@@ -200,17 +200,18 @@ class _CheckStateCardState extends State<CheckStateCard>
       ),
     );
 
-    // 강조 색 — 정상은 '보고 완료' 액센트(Teal), 실패는 경고 빨강.
-    final ringColor = _ok
-        ? (isDark ? const Color(0xFF4DB6AC) : const Color(0xFF00685E))
-        : (isDark ? const Color(0xFFEF5350) : const Color(0xFFC62828));
-
     return AnimatedBuilder(
       animation: _ctrl,
       child: card,
       builder: (context, child) {
         final t = _ctrl.value;
         if (!_ctrl.isAnimating || t == 0) return child!;
+        // 강조 색 — 정상은 '보고 완료' 액센트(Teal), 실패는 경고 빨강.
+        // ⚠️ 이 builder 안에서 정한다. 바깥 build에서 정하면 요청이 온 뒤 카드가 다시 build되지 않아
+        // 지난 값(정상=Teal)이 남는다(2026-12-01 에뮬레이터: 실패인데 흔들림 + Teal 테두리).
+        final ringColor = _ok
+            ? (isDark ? const Color(0xFF4DB6AC) : const Color(0xFF00685E))
+            : (isDark ? const Color(0xFFEF5350) : const Color(0xFFC62828));
         // 테두리: 0~12% 켜짐 → 유지 → 80~100% 꺼짐
         final ring = t < 0.12 ? t / 0.12 : (t > 0.8 ? (1 - t) / 0.2 : 1.0);
         // 움직임 구간: 테두리가 켜진 뒤 시작
