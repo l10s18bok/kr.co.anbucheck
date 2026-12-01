@@ -28,6 +28,15 @@ final class NotificationService: UNNotificationServiceExtension {
     /// 바꾸면 거짓말이 된다(오늘 안부는 아직 안 나갔고, 폴백이 +45분 뒤에 그렇다고 알린다).
     private var recoveryMode = false
 
+    /// 오늘 정시 안부가 서버에 들어갔고 `markSent`까지 끝났는가.
+    /// 그 뒤의 부가 작업(지난 걸음수 채우기)이 예산을 넘겨도 **표시 결과를 바꾸지 않기
+    /// 위해** 예산 타이머가 이 값을 본다 — 안부는 이미 나갔으므로 "전달 완료"가 사실이다.
+    private var heartbeatSent = false
+
+    /// 뒤늦게 배달된 경고(`alert_caution/warning/urgent`)에 얹힌 실행인가.
+    /// 이미 늦은 경고를 더 늦추지 않도록 여러 날 채우기를 건너뛴다(어제 하루치는 기존대로).
+    private var lateAlertRun = false
+
     private var contentHandler: ((UNNotificationContent) -> Void)?
     private var original: UNNotificationContent?
     private var mutable: UNMutableNotificationContent?
@@ -41,6 +50,13 @@ final class NotificationService: UNNotificationServiceExtension {
     private static let overallBudget: TimeInterval = 20.0  // iOS 상한 30초보다 여유
     private static let netTimeout: TimeInterval = 10.0
     private static let stepTimeout: TimeInterval = 3.0
+
+    /// 여러 날 채우기(`backfillOlderDays`) — 어제부터 최대 며칠, POST 최소 시간, 예산 여유.
+    private static let olderBackfillDays = 6
+    private static let minBackfillPost: TimeInterval = 2.0
+    private static let budgetMargin: TimeInterval = 1.0
+    /// 서버 `StepsBackfillDayIn.steps` 상한과 같은 값.
+    private static let maxDailySteps = 200_000
 
     override func didReceive(
         _ request: UNNotificationRequest,
@@ -120,11 +136,15 @@ final class NotificationService: UNNotificationServiceExtension {
         }
         self.mutable = body
         self.piggyback = isPiggyback
+        self.lateAlertRun = isLateAlert
 
         // 예산 초과 시에도 반드시 무언가를 배달한다(안 하면 iOS가 원본을 띄운다 —
         // 그 경우도 안전하지만, 여기서 명시적으로 끝내 로그를 남긴다).
+        // ⚠️ 오늘 안부가 이미 나간 뒤(지난 걸음수 채우기 중)에 예산이 끝나면 **성공으로**
+        // 끝낸다. 부가 작업이 늦어졌다고 "전달 완료" 표시가 원본으로 바뀌면 안 된다.
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.overallBudget) { [weak self] in
-            self?.finish(success: false, note: "budget")
+            guard let self = self else { return }
+            self.finish(success: self.heartbeatSent, note: self.heartbeatSent ? "sent-budget" : "budget")
         }
 
         guard let store = HeartbeatStore.load() else {
@@ -213,19 +233,25 @@ final class NotificationService: UNNotificationServiceExtension {
                 // 어제 이전에 이미 떠 있던 폴백도 지운다 — 오늘 안부가 나갔으니 사실이 아니다.
                 HeartbeatStore.clearPastDeliveredOfflineFallbacks()
                 HeartbeatStore.rearmOfflineFallback(hour: store.hour, minute: store.minute)
+                // ⚠️ 여기부터는 부가 작업이다. 이 표시 이후 예산이 끝나도 성공으로 배달된다.
+                self.heartbeatSent = true
 
-                // ★ 오늘 안부가 나간 **뒤에만** 어제 걸음수를 채운다.
-                // ⚠️ `store`는 값 복사본이라 `markSent` 뒤에도 `yesterdayMissed`가
+                // ★ 오늘 안부가 나간 **뒤에만** 지난 걸음수를 채운다.
+                // ⚠️ `store`는 값 복사본이라 `markSent` 뒤에도 `yesterdayMissed`·`lastSentDate`가
                 //    전송 이전 상태를 그대로 들고 있다(App Group을 다시 읽지 않는다).
                 // ⚠️ 예산이 절반 넘게 지났으면 건너뛴다 — 알림 배달이 우선이다.
                 //    건너뛰어도 다음 날 같은 판정이 다시 돌아 기회가 남는다.
+                // 순서: ① 어제 하루치(기존, 지난 경고 해소 포함) → ② 2일 이상 비었으면 나머지 날.
+                //    ②가 먼저면 어제 기록이 `steps_`와 `<어제>_HH:mm` 두 건으로 생길 수 있다.
                 let elapsed = Date().timeIntervalSince(self.startedAt)
                 guard store.yesterdayMissed, elapsed < Self.overallBudget / 2 else {
                     self.finish(success: true, note: "sent")
                     return
                 }
                 self.backfillYesterday(store: store) {
-                    self.finish(success: true, note: "sent")
+                    self.backfillOlderDays(store: store) {
+                        self.finish(success: true, note: "sent")
+                    }
                 }
             }
         }
@@ -379,9 +405,9 @@ final class NotificationService: UNNotificationServiceExtension {
     /// 발생하는 순간 앱도 확장도 돌지 않아 **저장할 주체가 없기** 때문이다.
     /// 대신 `CMPedometer`가 최근 7일을 소급 조회할 수 있으므로 **사후에 만들어** 부친다.
     ///
-    /// ⚠️ **어제 하루만 채운다.** 안드로이드 보류 큐도 1건만 보관해 마지막 실패일
-    /// 하나만 복구하므로, 이게 두 플랫폼을 같게 만드는 지점이다. 더 채우려면 POST가
-    /// 날짜 수만큼 늘어 확장 예산(20초)을 위협하고, 서버 쪽 경고 해소도 그만큼 반복된다.
+    /// ⚠️ **이 함수는 어제 하루만 채운다** — `/heartbeat`로 날짜마다 POST하면 확장
+    /// 예산(20초)을 위협하고 서버 쪽 경고 해소도 반복되기 때문이다. 그보다 이전 날은
+    /// [backfillOlderDays]가 `steps-backfill` 한 번으로 묶어 채운다(2026-12-01).
     ///
     /// ⚠️ **정시 전송이 성공한 뒤에만 부른다.** 오늘 안부가 본질이고 어제 걸음수는
     /// 부가 정보다 — 예산이 모자라면 버려야 하는 쪽은 후자다.
@@ -413,6 +439,138 @@ final class NotificationService: UNNotificationServiceExtension {
                 done()
             }
         }
+    }
+
+    /// 2일 이상 비었던 날들의 걸음수를 `steps-backfill` **한 번**으로 채운다 (2026-12-01).
+    ///
+    /// 앱 포그라운드 채우기(PRD-FrontEnd §2.2.4)와 같은 엔드포인트다. 대상자는 앱을 열지
+    /// 않는 것이 정상 사용 패턴이라, 며칠 비었다가 돌아온 날 이 확장이 사실상 유일한 기회다.
+    /// 어느 날을 채울지는 **서버가 정한다** — 이미 값이 있는 날(방금 채운 어제 포함)은 건너뛴다.
+    ///
+    /// ⚠️ 오늘 정시 안부가 성공하고 `markSent`가 끝난 **뒤에만** 부른다(호출부). 여기서
+    ///    실패하거나 예산이 끝나도 안부와 알림 표시는 바뀌지 않는다(`heartbeatSent`).
+    /// ⚠️ 뒤늦게 온 경고에 얹힌 실행이면 건너뛴다 — 이미 늦은 경고를 더 늦추지 않는다.
+    /// ⚠️ 남은 예산이 모자라면 건너뛰고 다시 시도하지 않는다 — 앱을 열면 포그라운드 채우기가 메운다.
+    /// ⚠️ 0보는 그대로, 조회에 실패한(마감 안에 못 받은) 날은 뺀다 — "모름"을 0으로 만들지 않는다.
+    private func backfillOlderDays(store: HeartbeatStore, done: @escaping () -> Void) {
+        guard store.hasMultiDayGap, !lateAlertRun else { done(); return }
+        let remaining = Self.overallBudget - Date().timeIntervalSince(startedAt)
+        guard remaining >= Self.stepTimeout + Self.minBackfillPost + Self.budgetMargin else {
+            HeartbeatStore.log("nse steps-backfill-skip budget")
+            done()
+            return
+        }
+
+        // 대상 날: 마지막 전송일 다음 날 ~ 어제, 최대 6일(CMPedometer 7일 보관보다 하루 적게 —
+        // 경계의 부분 데이터 회피, 앱 포그라운드 채우기와 같은 값).
+        // `store.lastSentDate`는 전송 이전 값이다(값 복사본).
+        let cal = Calendar.current
+        let todayStart = cal.startOfDay(for: Date())
+        var ranges: [(key: String, from: Date, to: Date)] = []
+        for i in 1...Self.olderBackfillDays {
+            guard let s = cal.date(byAdding: .day, value: -i, to: todayStart),
+                  let e = cal.date(byAdding: .day, value: 1, to: s)
+            else { break }
+            let key = HeartbeatStore.dayFormatter.string(from: s)
+            if key <= store.lastSentDate { break }
+            ranges.append((key, s, e))
+        }
+        guard !ranges.isEmpty, CMPedometer.isStepCountingAvailable() else {
+            done()
+            return
+        }
+
+        collectDailySteps(ranges) { days in
+            guard !days.isEmpty else {
+                HeartbeatStore.log("nse steps-backfill-skip n=0/\(ranges.count)")
+                done()
+                return
+            }
+            let left = Self.overallBudget - Date().timeIntervalSince(self.startedAt) - Self.budgetMargin
+            guard left >= Self.minBackfillPost else {
+                HeartbeatStore.log("nse steps-backfill-skip budget")
+                done()
+                return
+            }
+            self.sendStepsBackfill(store: store, days: days, timeout: min(Self.netTimeout, left)) { result in
+                HeartbeatStore.log("nse steps-backfill \(result) n=\(days.count)/\(ranges.count)")
+                done()
+            }
+        }
+    }
+
+    /// 날짜별 걸음수를 **동시에** 조회하고 마감(`stepTimeout`) 하나로 묶는다.
+    /// 날마다 차례로 돌리면 최악에 6×3초가 들어 예산을 넘는다.
+    /// 마감 안에 답이 없거나 실패한 날은 결과에서 빠진다. 결과는 날짜 내림차순(입력 순서).
+    private func collectDailySteps(
+        _ ranges: [(key: String, from: Date, to: Date)],
+        _ done: @escaping ([(date: String, steps: Int)]) -> Void
+    ) {
+        let lock = NSLock()
+        var results: [String: Int] = [:]
+        var pending = ranges.count
+        var finished = false
+
+        // ⚠️ lock을 잡은 상태에서만 부른다.
+        func finishOnce() {
+            guard !finished else { return }
+            finished = true
+            let snapshot = ranges.compactMap { r in results[r.key].map { (date: r.key, steps: $0) } }
+            DispatchQueue.global().async { done(snapshot) }
+        }
+
+        DispatchQueue.global().asyncAfter(deadline: .now() + Self.stepTimeout) {
+            lock.lock(); finishOnce(); lock.unlock()
+        }
+        for r in ranges {
+            pedometer.queryPedometerData(from: r.from, to: r.to) { data, _ in
+                lock.lock()
+                if !finished, let n = data?.numberOfSteps.intValue { results[r.key] = n }
+                pending -= 1
+                if pending == 0 { finishOnce() }
+                lock.unlock()
+            }
+        }
+    }
+
+    /// `POST /api/v1/devices/me/steps-backfill` — 앱 포그라운드 채우기와 같은 계약.
+    /// 안부 보고가 아니다 — 서버는 `last_seen`·경고·보호자 Push를 건드리지 않는다.
+    /// 서버 허용 범위(0~200000) 밖의 값은 **보내지 않는다**(하나라도 있으면 요청 전체가 422).
+    private func sendStepsBackfill(
+        store: HeartbeatStore,
+        days: [(date: String, steps: Int)],
+        timeout: TimeInterval,
+        done: @escaping (String) -> Void
+    ) {
+        let valid = days.filter { (0...Self.maxDailySteps).contains($0.steps) }
+        guard !valid.isEmpty,
+              let url = URL(string: store.apiBase + "/api/v1/devices/me/steps-backfill")
+        else { done("skip"); return }
+
+        let payload: [String: Any] = [
+            "days": valid.map { ["date": $0.date, "steps": $0.steps] },
+        ]
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer " + store.deviceToken, forHTTPHeaderField: "Authorization")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = timeout
+        cfg.timeoutIntervalForResource = timeout
+
+        URLSession(configuration: cfg).dataTask(with: req) { data, resp, _ in
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
+            guard (200...299).contains(code) else {
+                done("failed code=\(code)")
+                return
+            }
+            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+            let filled = (json?["filled"] as? [Any])?.count
+            done("ok filled=\(filled.map(String.init) ?? "?")")
+        }.resume()
     }
 
     // MARK: - 전송
