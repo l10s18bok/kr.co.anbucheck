@@ -925,18 +925,44 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
                 children: [
                   if (widget.activityLabel != null)
                     Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: _LabelValueText(
-                              text: widget.activityLabel!,
-                              labelColor: AppColors.textSecondary,
-                              valueColor: AppColors.isDark ? Colors.white : null,
-                            ),
-                          ),
-                          if (widget.onActivityHelp != null)
-                            _ActivityHelpButton(onTap: widget.onActivityHelp!),
-                        ],
+                      // ⚠️ 이 줄은 **항상 한 줄**이다(두 줄로 접히면 카드 안 그래프가 낮아지고 모양이 어색하다 — 사용자 결정 2026-12-03).
+                      // "?" 좌우 여백은 자리가 있을 때만 넉넉히(한국어 등), 모자라면 좁힌다(독일어·태국어 "운동 필요" +
+                      // 달력 버튼). 그래도 모자라면 라벨 글자를 살짝 줄인다 — 말줄임은 값(등급)이 잘려서 쓰지 않는다.
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final label = _LabelValueText(
+                            text: widget.activityLabel!,
+                            labelColor: AppColors.textSecondary,
+                            valueColor: AppColors.isDark ? Colors.white : null,
+                            singleLine: true,
+                          );
+                          if (widget.onActivityHelp == null) {
+                            return Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: FittedBox(fit: BoxFit.scaleDown, child: label),
+                            );
+                          }
+                          final tp = TextPainter(
+                            text: label.span(),
+                            textDirection: Directionality.of(context),
+                            textScaler: MediaQuery.textScalerOf(context),
+                            maxLines: 1,
+                          )..layout();
+                          final roomy = tp.width + _ActivityHelpButton.widthFor(_ActivityHelpButton.roomyPad) <=
+                              constraints.maxWidth;
+                          tp.dispose();
+                          return Row(
+                            children: [
+                              Flexible(
+                                child: FittedBox(fit: BoxFit.scaleDown, child: label),
+                              ),
+                              _ActivityHelpButton(
+                                onTap: widget.onActivityHelp!,
+                                hPad: roomy ? _ActivityHelpButton.roomyPad : _ActivityHelpButton.tightPad,
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     )
                   else
@@ -1573,38 +1599,49 @@ class _LabelValueText extends StatelessWidget {
   /// 값 뒤에 라벨 굵기로 덧붙이는 설명(예: "(30일간의 평균 활동량)") — 값과 같은 굵기로 묻히지 않게 따로 받는다.
   final String? note;
 
+  /// 줄바꿈 없이 한 줄로 그린다(카드 활동량 줄 — 폭은 바깥 FittedBox가 맞춘다).
+  final bool singleLine;
+
   const _LabelValueText({
     required this.text,
     required this.labelColor,
     this.valueColor,
     this.note,
+    this.singleLine = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    return Text.rich(
+      span(),
+      maxLines: singleLine ? 1 : null,
+      softWrap: !singleLine,
+    );
+  }
+
+  /// 화면에 그릴 글자 — 폭을 미리 재는 쪽(카드 "?" 여백 판단)도 같은 것을 쓴다.
+  TextSpan span() {
     final idx = text.indexOf(RegExp(r'[:：]'));
     final labelStyle = AppTextTheme.bodySmall(color: labelColor);
     if (idx < 0) {
-      return Text(note == null ? text : '$text$note', style: labelStyle);
+      return TextSpan(text: note == null ? text : '$text$note', style: labelStyle);
     }
     final head = text.substring(0, idx + 1);
     final tail = text.substring(idx + 1);
     final leading = tail.length - tail.trimLeft().length;
-    return Text.rich(
-      TextSpan(
-        style: labelStyle,
-        children: [
-          TextSpan(text: head + tail.substring(0, leading)),
-          TextSpan(
-            text: tail.substring(leading),
-            style: AppTextTheme.bodySmall(
-              color: valueColor ?? labelColor,
-              fw: FontWeight.w700,
-            ),
+    return TextSpan(
+      style: labelStyle,
+      children: [
+        TextSpan(text: head + tail.substring(0, leading)),
+        TextSpan(
+          text: tail.substring(leading),
+          style: AppTextTheme.bodySmall(
+            color: valueColor ?? labelColor,
+            fw: FontWeight.w700,
           ),
-          if (note != null) TextSpan(text: note),
-        ],
-      ),
+        ),
+        if (note != null) TextSpan(text: note),
+      ],
     );
   }
 }
@@ -1616,7 +1653,17 @@ class _LabelValueText extends StatelessWidget {
 class _ActivityHelpButton extends StatelessWidget {
   final VoidCallback onTap;
 
-  const _ActivityHelpButton({required this.onTap});
+  /// 좌우 여백 — 자리가 있으면 [roomyPad](터치 여유), 라벨이 한 줄에 안 들어가면 [tightPad].
+  final double hPad;
+
+  const _ActivityHelpButton({required this.onTap, required this.hPad});
+
+  static double get roomyPad => 14.w;
+  static double get tightPad => 4.w;
+  static double get iconSize => 18.w;
+
+  /// 이 여백일 때 버튼이 차지하는 폭.
+  static double widthFor(double hPad) => iconSize + hPad * 2;
 
   @override
   Widget build(BuildContext context) {
@@ -1624,10 +1671,10 @@ class _ActivityHelpButton extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.w),
+        padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 6.w),
         child: Icon(
           Icons.help_outline_rounded,
-          size: 18.w,
+          size: iconSize,
           // 라벨 회색과 구분되는 보호자 테마 남색(다크는 밝은 남색)
           color: AppColors.isDark ? const Color(0xFF9FA8FF) : const Color(0xFF4355B9),
         ),
