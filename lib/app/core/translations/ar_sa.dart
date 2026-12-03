@@ -189,6 +189,8 @@ abstract class ArSa {
     'guardian_activity_active': 'مرتفع',
     'guardian_activity_needs_exercise': 'منخفض',
     'guardian_activity_collecting': 'جارٍ جمع البيانات',
+    'guardian_activity_avg_7d': 'متوسط النشاط خلال آخر 7 أيام.',
+    'guardian_activity_avg_30d': '(متوسط آخر 30 يومًا)',
     'guardian_error_load_step_history': 'تعذّر تحميل سجل الخطوات',
     'guardian_my_steps': 'خطواتي',
     'guardian_chart_y_axis_steps': 'الخطوات',

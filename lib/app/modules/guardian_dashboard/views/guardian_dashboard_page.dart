@@ -438,6 +438,12 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                     borderColor: statusColor,
                     backgroundColor: bgColor,
                     activityLabel: subject.activityLabelFor(steps),
+                    // 라벨 옆 "?" — 등급이 실제로 나올 때만(경고 카드는 이 줄이 없고, 가림·수집 중은 평균이 없다)
+                    onActivityHelp: isNormal &&
+                            !subject.masked &&
+                            activityTierFromSteps(steps) != ActivityTier.collecting
+                        ? _showActivityHelpDialog
+                        : null,
                     lastCheck: subject.lastCheck,
                     showChart: isNormal,
                     showActionButtons: !isNormal,
@@ -477,6 +483,7 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                           subtitle: subject.masked
                               ? 'guardian_activity_prefix'.tr
                               : activityLabelFromSteps(monthly),
+                          subtitleNote: subject.masked ? null : activityAverageNote30d(monthly),
                           steps: monthly,
                           localTime: subject.isDifferentTimezone,
                         );
@@ -640,6 +647,9 @@ class _SubjectCard extends StatefulWidget {
   final Color borderColor;
   final Color backgroundColor;
   final String? activityLabel;
+
+  /// 활동량 라벨 옆 "?" 탭 → "7일간의 평균 활동량" 안내. null이면 "?"를 그리지 않는다.
+  final VoidCallback? onActivityHelp;
   final String lastCheck;
   final bool showChart;
   final bool showActionButtons;
@@ -683,6 +693,7 @@ class _SubjectCard extends StatefulWidget {
     required this.borderColor,
     required this.backgroundColor,
     this.activityLabel,
+    this.onActivityHelp,
     required this.lastCheck,
     this.showChart = false,
     this.showActionButtons = false,
@@ -906,20 +917,33 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
             // 정상: 활동량 라벨 + 달력 토글 + 걸음수 막대 차트
             if (widget.showChart) ...[
               SizedBox(height: 0.h),
-              Row(
+              // 줄 높이를 달력 버튼(22.w + 4.w×2)에 맞춰 고정 — "?"·달력이 있는 카드와 없는 카드(수집 중·비공개)를
+              // 넘길 때 라벨과 애니메이션 위치가 위아래로 흔들리지 않게
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: 30.w),
+                child: Row(
                 children: [
                   if (widget.activityLabel != null)
                     Expanded(
-                      child: _LabelValueText(
-                        text: widget.activityLabel!,
-                        labelColor: AppColors.textSecondary,
-                        valueColor: AppColors.isDark ? Colors.white : null,
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: _LabelValueText(
+                              text: widget.activityLabel!,
+                              labelColor: AppColors.textSecondary,
+                              valueColor: AppColors.isDark ? Colors.white : null,
+                            ),
+                          ),
+                          if (widget.onActivityHelp != null)
+                            _ActivityHelpButton(onTap: widget.onActivityHelp!),
+                        ],
                       ),
                     )
                   else
                     const Spacer(),
                   _buildFullChartButton(),
                 ],
+                ),
               ),
               Expanded(
                 child: widget.shareSteps
@@ -1387,6 +1411,7 @@ Future<void> _showStepsChartDialog(
   BuildContext context, {
   required String title,
   required String subtitle,
+  String? subtitleNote,
   required List<int?> steps,
   bool localTime = false,
 }) {
@@ -1397,7 +1422,13 @@ Future<void> _showStepsChartDialog(
     barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 300),
     pageBuilder: (_, _, _) =>
-        _StepsChartDialog(title: title, subtitle: subtitle, steps: steps, localTime: localTime),
+        _StepsChartDialog(
+          title: title,
+          subtitle: subtitle,
+          subtitleNote: subtitleNote,
+          steps: steps,
+          localTime: localTime,
+        ),
     transitionBuilder: (_, anim, _, child) {
       final scale = CurvedAnimation(
         parent: anim,
@@ -1442,6 +1473,7 @@ Future<void> _openMyStepsChart(
       title: 'guardian_my_steps'.tr,
       // 본인 카드에는 경고 등급 개념이 없으므로 걸음수만으로 활동량 라벨을 만든다.
       subtitle: activityLabelFromSteps(steps),
+      subtitleNote: activityAverageNote30d(steps),
       steps: steps,
     );
   } finally {
@@ -1459,6 +1491,9 @@ class _StepsChartDialog extends StatelessWidget {
   /// 제목 아래 한 줄 — 활동량 라벨.
   final String subtitle;
 
+  /// 라벨 뒤에 보통 굵기로 붙는 설명 — "(30일간의 평균 활동량)". null이면 없음.
+  final String? subtitleNote;
+
   /// 30일 걸음수 배열.
   final List<int?> steps;
 
@@ -1468,6 +1503,7 @@ class _StepsChartDialog extends StatelessWidget {
   const _StepsChartDialog({
     required this.title,
     required this.subtitle,
+    this.subtitleNote,
     required this.steps,
     this.localTime = false,
   });
@@ -1504,6 +1540,7 @@ class _StepsChartDialog extends StatelessWidget {
             // "활동량 : 값" — 값만 bold, 다크 모드에서는 형광 핑크
             _LabelValueText(
               text: subtitle,
+              note: subtitleNote,
               labelColor: AppColors.textSecondary,
               valueColor: AppColors.isDark ? const Color(0xFFFF8AE8) : null,
             ),
@@ -1533,17 +1570,23 @@ class _LabelValueText extends StatelessWidget {
   final Color labelColor;
   final Color? valueColor;
 
+  /// 값 뒤에 라벨 굵기로 덧붙이는 설명(예: "(30일간의 평균 활동량)") — 값과 같은 굵기로 묻히지 않게 따로 받는다.
+  final String? note;
+
   const _LabelValueText({
     required this.text,
     required this.labelColor,
     this.valueColor,
+    this.note,
   });
 
   @override
   Widget build(BuildContext context) {
     final idx = text.indexOf(RegExp(r'[:：]'));
     final labelStyle = AppTextTheme.bodySmall(color: labelColor);
-    if (idx < 0) return Text(text, style: labelStyle);
+    if (idx < 0) {
+      return Text(note == null ? text : '$text$note', style: labelStyle);
+    }
     final head = text.substring(0, idx + 1);
     final tail = text.substring(idx + 1);
     final leading = tail.length - tail.trimLeft().length;
@@ -1559,10 +1602,60 @@ class _LabelValueText extends StatelessWidget {
               fw: FontWeight.w700,
             ),
           ),
+          if (note != null) TextSpan(text: note),
         ],
       ),
     );
   }
+}
+
+/// 활동량 라벨 옆 "?" — 탭하면 [_showActivityHelpDialog].
+///
+/// ⚠️ 세로는 옆 달력 버튼(22.w + 4.w×2)을 넘기지 않는다 — 카드 높이가 200.h 고정이라 더 크면
+/// 아래 차트·애니메이션이 줄어든다. 터치 여유는 좌우 패딩으로만 준다.
+class _ActivityHelpButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _ActivityHelpButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.w),
+        child: Icon(
+          Icons.help_outline_rounded,
+          size: 18.w,
+          // 라벨 회색과 구분되는 보호자 테마 남색(다크는 밝은 남색)
+          color: AppColors.isDark ? const Color(0xFF9FA8FF) : const Color(0xFF4355B9),
+        ),
+      ),
+    );
+  }
+}
+
+/// "?" 탭 → 카드 활동량이 무엇을 뜻하는지(7일 평균) 알려 주는 다이얼로그.
+Future<void> _showActivityHelpDialog() {
+  return AppDialog.show<void>(
+    GlassAlertDialog(
+      title: Text(
+        'guardian_activity_prefix'.tr,
+        style: AppTextTheme.headlineSmall(fw: FontWeight.w700, color: GlassColors.title),
+      ),
+      content: Text(
+        'guardian_activity_avg_7d'.tr,
+        style: AppTextTheme.bodyMedium(color: GlassColors.body),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Get.back<void>(),
+          child: Text('common_confirm'.tr),
+        ),
+      ],
+    ),
+  );
 }
 
 /// 등급별 인원 카운터의 항목 하나 — 색 점 + "등급: N".

@@ -177,6 +177,8 @@ abstract class EnUs {
     'guardian_activity_active': 'Active',
     'guardian_activity_needs_exercise': 'Could move more',
     'guardian_activity_collecting': 'Collecting data',
+    'guardian_activity_avg_7d': 'Average activity over the last 7 days.',
+    'guardian_activity_avg_30d': '(30-day average)',
     'guardian_error_load_step_history': 'Couldn\'t load step history',
     'guardian_my_steps': 'My steps',
     'guardian_chart_y_axis_steps': 'Steps',

@@ -177,6 +177,8 @@ abstract class NlNl {
     'guardian_activity_active': 'Actief',
     'guardian_activity_needs_exercise': 'Weinig actief',
     'guardian_activity_collecting': 'Gegevens worden verzameld',
+    'guardian_activity_avg_7d': 'Gemiddelde activiteit over de afgelopen 7 dagen.',
+    'guardian_activity_avg_30d': '(gemiddelde over 30 dagen)',
     'guardian_error_load_step_history': 'Stappengeschiedenis kon niet worden geladen',
     'guardian_my_steps': 'Mijn stappen',
     'guardian_chart_y_axis_steps': 'Stappen',

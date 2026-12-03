@@ -190,6 +190,8 @@ abstract class KoKr {
     'guardian_activity_active': '활동적',
     'guardian_activity_needs_exercise': '운동 필요',
     'guardian_activity_collecting': '데이터 수집 중',
+    'guardian_activity_avg_7d': '7일간의 평균 활동량입니다.',
+    'guardian_activity_avg_30d': '(30일간의 평균 활동량)',
     'guardian_error_load_step_history': '걸음수 이력을 불러올 수 없습니다',
     'guardian_my_steps': '내 걸음수',
     'guardian_chart_y_axis_steps': '걸음수',

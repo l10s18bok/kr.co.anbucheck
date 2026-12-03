@@ -177,6 +177,8 @@ abstract class ZhTw {
     'guardian_activity_active': '活躍',
     'guardian_activity_needs_exercise': '需要多活動',
     'guardian_activity_collecting': '正在收集資料',
+    'guardian_activity_avg_7d': '過去7天的平均活動量。',
+    'guardian_activity_avg_30d': '（30天平均活動量）',
     'guardian_error_load_step_history': '無法載入步數紀錄',
     'guardian_my_steps': '我的步數',
     'guardian_chart_y_axis_steps': '步數',

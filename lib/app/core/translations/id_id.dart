@@ -177,6 +177,8 @@ abstract class IdId {
     'guardian_activity_active': 'Aktif',
     'guardian_activity_needs_exercise': 'Kurang gerak',
     'guardian_activity_collecting': 'Mengumpulkan data',
+    'guardian_activity_avg_7d': 'Rata-rata aktivitas selama 7 hari terakhir.',
+    'guardian_activity_avg_30d': '(rata-rata 30 hari)',
     'guardian_error_load_step_history': 'Riwayat langkah tidak dapat dimuat',
     'guardian_my_steps': 'Langkah saya',
     'guardian_chart_y_axis_steps': 'Langkah',

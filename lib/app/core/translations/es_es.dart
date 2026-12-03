@@ -177,6 +177,8 @@ abstract class EsEs {
     'guardian_activity_active': 'Activa',
     'guardian_activity_needs_exercise': 'Poca actividad',
     'guardian_activity_collecting': 'Recopilando datos',
+    'guardian_activity_avg_7d': 'Actividad media de los últimos 7 días.',
+    'guardian_activity_avg_30d': '(media de 30 días)',
     'guardian_error_load_step_history': 'No se pudo cargar el historial de pasos',
     'guardian_my_steps': 'Mis pasos',
     'guardian_chart_y_axis_steps': 'Pasos',

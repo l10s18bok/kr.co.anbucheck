@@ -177,6 +177,8 @@ abstract class RuRu {
     'guardian_activity_active': 'Высокая',
     'guardian_activity_needs_exercise': 'Низкая',
     'guardian_activity_collecting': 'Сбор данных',
+    'guardian_activity_avg_7d': 'Средняя активность за последние 7 дней.',
+    'guardian_activity_avg_30d': '(в среднем за 30 дней)',
     'guardian_error_load_step_history': 'Не удалось загрузить историю шагов',
     'guardian_my_steps': 'Мои шаги',
     'guardian_chart_y_axis_steps': 'Шаги',

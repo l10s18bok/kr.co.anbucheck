@@ -177,6 +177,8 @@ abstract class HiIn {
     'guardian_activity_active': 'अच्छी',
     'guardian_activity_needs_exercise': 'कम',
     'guardian_activity_collecting': 'डेटा जुटाया जा रहा है',
+    'guardian_activity_avg_7d': 'पिछले 7 दिनों की औसत गतिविधि।',
+    'guardian_activity_avg_30d': '(30 दिनों का औसत)',
     'guardian_error_load_step_history': 'क़दमों का इतिहास लोड नहीं हो सका',
     'guardian_my_steps': 'मेरे क़दम',
     'guardian_chart_y_axis_steps': 'क़दम',

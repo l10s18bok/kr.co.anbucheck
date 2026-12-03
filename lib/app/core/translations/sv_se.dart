@@ -177,6 +177,8 @@ abstract class SvSe {
     'guardian_activity_active': 'Aktiv',
     'guardian_activity_needs_exercise': 'Låg aktivitet',
     'guardian_activity_collecting': 'Samlar in data',
+    'guardian_activity_avg_7d': 'Genomsnittlig aktivitet de senaste 7 dagarna.',
+    'guardian_activity_avg_30d': '(genomsnitt för 30 dagar)',
     'guardian_error_load_step_history': 'Det gick inte att läsa in steghistoriken',
     'guardian_my_steps': 'Mina steg',
     'guardian_chart_y_axis_steps': 'Steg',

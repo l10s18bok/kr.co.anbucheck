@@ -177,6 +177,8 @@ abstract class FrFr {
     'guardian_activity_active': 'Active',
     'guardian_activity_needs_exercise': 'Peu active',
     'guardian_activity_collecting': 'Collecte des données',
+    'guardian_activity_avg_7d': 'Activité moyenne sur les 7 derniers jours.',
+    'guardian_activity_avg_30d': '(moyenne sur 30 jours)',
     'guardian_error_load_step_history': 'Impossible de charger l\'historique des pas',
     'guardian_my_steps': 'Mes pas',
     'guardian_chart_y_axis_steps': 'Pas',

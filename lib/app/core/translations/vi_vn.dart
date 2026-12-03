@@ -177,6 +177,8 @@ abstract class ViVn {
     'guardian_activity_active': 'Năng động',
     'guardian_activity_needs_exercise': 'Nên vận động thêm',
     'guardian_activity_collecting': 'Đang thu thập dữ liệu',
+    'guardian_activity_avg_7d': 'Mức hoạt động trung bình trong 7 ngày qua.',
+    'guardian_activity_avg_30d': '(trung bình 30 ngày)',
     'guardian_error_load_step_history': 'Không tải được lịch sử số bước',
     'guardian_my_steps': 'Số bước của tôi',
     'guardian_chart_y_axis_steps': 'Số bước',

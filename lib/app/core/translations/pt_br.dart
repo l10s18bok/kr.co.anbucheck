@@ -177,6 +177,8 @@ abstract class PtBr {
     'guardian_activity_active': 'Ativa',
     'guardian_activity_needs_exercise': 'Pouca atividade',
     'guardian_activity_collecting': 'Coletando dados',
+    'guardian_activity_avg_7d': 'Atividade média dos últimos 7 dias.',
+    'guardian_activity_avg_30d': '(média de 30 dias)',
     'guardian_error_load_step_history': 'Não foi possível carregar o histórico de passos',
     'guardian_my_steps': 'Meus passos',
     'guardian_chart_y_axis_steps': 'Passos',

@@ -839,3 +839,12 @@ String activityLabelFromSteps(List<int?> steps) {
   };
   return '$prefix${key.tr}';
 }
+
+/// 30일 활동량 라벨 뒤에 붙는 "(30일간의 평균 활동량)" — 수집 중이면 평균이 없으므로 null.
+/// 괄호는 번역 값이 갖고(ja·zh 전각), 앞 공백만 여기서 정한다 — 한국어·일본어·중국어는 붙여 쓴다.
+String? activityAverageNote30d(List<int?> steps) {
+  if (activityTierFromSteps(steps) == ActivityTier.collecting) return null;
+  final lang = Get.locale?.languageCode;
+  final spaced = !(lang == 'ko' || lang == 'ja' || lang == 'zh');
+  return '${spaced ? ' ' : ''}${'guardian_activity_avg_30d'.tr}';
+}

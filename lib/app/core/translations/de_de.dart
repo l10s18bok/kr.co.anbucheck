@@ -178,6 +178,8 @@ abstract class DeDe {
     'guardian_activity_active': 'Aktiv',
     'guardian_activity_needs_exercise': 'Mehr Bewegung wäre gut',
     'guardian_activity_collecting': 'Daten werden gesammelt',
+    'guardian_activity_avg_7d': 'Durchschnittliche Aktivität der letzten 7 Tage.',
+    'guardian_activity_avg_30d': '(Durchschnitt der letzten 30 Tage)',
     'guardian_error_load_step_history': 'Schrittverlauf konnte nicht geladen werden',
     'guardian_my_steps': 'Meine Schritte',
     'guardian_chart_y_axis_steps': 'Schritte',

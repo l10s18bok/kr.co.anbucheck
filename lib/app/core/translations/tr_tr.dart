@@ -177,6 +177,8 @@ abstract class TrTr {
     'guardian_activity_active': 'Hareketli',
     'guardian_activity_needs_exercise': 'Az hareketli',
     'guardian_activity_collecting': 'Veriler toplanıyor',
+    'guardian_activity_avg_7d': 'Son 7 günün ortalama etkinliği.',
+    'guardian_activity_avg_30d': '(30 günlük ortalama)',
     'guardian_error_load_step_history': 'Adım geçmişi yüklenemedi',
     'guardian_my_steps': 'Adımlarım',
     'guardian_chart_y_axis_steps': 'Adım',

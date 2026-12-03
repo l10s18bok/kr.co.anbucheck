@@ -177,6 +177,8 @@ abstract class ThTh {
     'guardian_activity_active': 'สูง',
     'guardian_activity_needs_exercise': 'ควรขยับมากขึ้น',
     'guardian_activity_collecting': 'กำลังเก็บข้อมูล',
+    'guardian_activity_avg_7d': 'ระดับการเคลื่อนไหวเฉลี่ยใน 7 วันที่ผ่านมา',
+    'guardian_activity_avg_30d': '(เฉลี่ย 30 วัน)',
     'guardian_error_load_step_history': 'โหลดประวัติจำนวนก้าวไม่ได้',
     'guardian_my_steps': 'จำนวนก้าวของฉัน',
     'guardian_chart_y_axis_steps': 'จำนวนก้าว',

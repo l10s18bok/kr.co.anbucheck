@@ -177,6 +177,8 @@ abstract class PlPl {
     'guardian_activity_active': 'Wysoka',
     'guardian_activity_needs_exercise': 'Niska',
     'guardian_activity_collecting': 'Zbieranie danych',
+    'guardian_activity_avg_7d': 'Średnia aktywność z ostatnich 7 dni.',
+    'guardian_activity_avg_30d': '(średnia z 30 dni)',
     'guardian_error_load_step_history': 'Nie udało się wczytać historii kroków',
     'guardian_my_steps': 'Moje kroki',
     'guardian_chart_y_axis_steps': 'Kroki',

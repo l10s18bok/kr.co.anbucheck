@@ -178,6 +178,8 @@ abstract class ItIt {
     'guardian_activity_active': 'Attiva',
     'guardian_activity_needs_exercise': 'Poca attività',
     'guardian_activity_collecting': 'Raccolta dati in corso',
+    'guardian_activity_avg_7d': 'Attività media degli ultimi 7 giorni.',
+    'guardian_activity_avg_30d': '(media di 30 giorni)',
     'guardian_error_load_step_history': 'Impossibile caricare lo storico dei passi',
     'guardian_my_steps': 'I miei passi',
     'guardian_chart_y_axis_steps': 'Passi',

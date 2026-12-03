@@ -177,6 +177,8 @@ abstract class ZhCn {
     'guardian_activity_active': '活跃',
     'guardian_activity_needs_exercise': '需要多活动',
     'guardian_activity_collecting': '正在收集数据',
+    'guardian_activity_avg_7d': '过去7天的平均活动量。',
+    'guardian_activity_avg_30d': '（30天平均活动量）',
     'guardian_error_load_step_history': '无法加载步数记录',
     'guardian_my_steps': '我的步数',
     'guardian_chart_y_axis_steps': '步数',

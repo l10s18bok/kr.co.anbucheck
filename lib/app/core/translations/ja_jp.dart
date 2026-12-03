@@ -177,6 +177,8 @@ abstract class JaJp {
     'guardian_activity_active': '活発',
     'guardian_activity_needs_exercise': '運動不足ぎみ',
     'guardian_activity_collecting': 'データ収集中',
+    'guardian_activity_avg_7d': '過去7日間の平均活動量です。',
+    'guardian_activity_avg_30d': '（30日間の平均活動量）',
     'guardian_error_load_step_history': '歩数の履歴を読み込めません',
     'guardian_my_steps': '自分の歩数',
     'guardian_chart_y_axis_steps': '歩数',
