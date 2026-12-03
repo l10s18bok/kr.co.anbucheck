@@ -559,6 +559,13 @@ DB 접속 수단이 없다). 발생 경로는 코드로 확정했고, 이 기기
   - 보호자 Push(`auto_report`·`alert_resolved`): 서버가 걸음수를 빼고 `활동량 : 활동적`을 붙인다(유효 3일 미만이면 붙이지 않음)
 - **활동량 등급 규칙은 앱과 서버가 같다** — 유효한 날(null 제외, 0 포함) 3일 미만 → 수집 중 / 평균 ≥6000 → 아주 활동적 / ≥3000 → 활동적 / 그 외 운동 필요. 앱 `activityTierFromSteps`(`guardian_dashboard_controller.dart`)와 서버 `services/activity_level.py`. ⚠️ 한쪽만 바꾸면 같은 날 푸시와 카드가 어긋난다 — 바꿀 땐 두 곳을 함께.
 - **구버전 보호자 앱**(1.3.7 이하)은 `share_steps`를 몰라서 비공개 대상자도 그래프·걸음수 카드가 그대로 보인다(서버가 걸음수를 계속 내려 주므로). 별도 코드로 막지 않고, **스토어 출시 확인 후 서버 `min_version`을 올려** 업데이트를 강제하는 것으로 정리한다(2026-12-03 결정). Push 본문은 서버가 만들므로 구버전 앱에도 이미 등급 문구로 간다.
+- **iOS 시트 글자 스타일**: `showGlassSheet`(`glass_dialog.dart`)는 내용을 `DefaultTextStyle(CupertinoTheme.of(context).textTheme.textStyle)`로 감싼다. `showCupertinoModalPopup` 아래에는 기본 글자 스타일이 없어, `CupertinoButton` 밖의 `Text`(안내 문구·이 카드의 제목/설명)가 Flutter의 오류 표시 스타일인 **노란 이중 밑줄**로 그려졌다(2026-12-04 `33bca92`). ⚠️ 이 감싸기를 빼지 말 것.
+- **다국어 표시 확인 (2026-12-04)**: iOS 시뮬레이터·Android 에뮬레이터 × 20개 언어 × 켬/끔 상태를 모두 캡처해 확인했다 — 넘침·잘림 없음(Android 로그 `overflowed` 0건), 제목은 길면 2줄, 설명은 iOS 최대 3줄·Android 최대 4줄(스페인어·네덜란드어·포르투갈어·러시아어 등), Android는 시각 선택 다이얼로그와 카드가 세로 화면에 스크롤 없이 들어간다, 아랍어는 좌우가 정상으로 뒤집힌다. 방법: 대시보드 컨트롤러 `onInit`에 창을 자동으로 여는 임시 코드(`shareSteps` 값을 로컬에서만 true→false로 바꿈, 서버 저장 호출 없음)를 넣고 언어를 바꿔 실행(iOS `-AppleLanguages`, Android `cmd locale set-app-locales`) — 확인 뒤 되돌렸다.
+- **확인 중 발견한 기존 문제 (이번 변경 전부터 있던 것, 1.3.8 출시 후 고칠지 판단)**:
+  1. **iOS 시트에 광고 배너가 비친다** — 화면 아래의 AdMob 배너(UIKit 플랫폼 뷰)는 글래스 시트의 흐림(BackdropFilter)이 먹지 않아, 시트가 배너 위에 겹치면 밝은 사각형("박스 뒤의 박스")으로 보인다. 배너가 어디 깔리느냐에 따라 보였다 안 보였다 한다(대시보드에서 아랍어·중국어 간체에서 재현, 안전 코드 화면에서는 걸음수 카드 뒤에 보였다). 광고를 못 받은 상태면 안 보인다.
+  2. **시각 선택기 자체 문구가 모든 언어에서 영어** — Android 다이얼로그의 `Cancel`/`OK`, 12시간제 언어(한국어·영어·중국어 번체·아랍어·힌디어)의 AM/PM, iOS 휠의 AM/PM. 원인: `lib/app.dart`의 `GetMaterialApp`에 `localizationsDelegates`·`supportedLocales`(flutter_localizations)가 없다. 넣으면 앱 전체의 Material/Cupertino 기본 문구가 함께 바뀌므로 넓게 다시 확인해야 한다. 우리 번역 문구(안내·카드·iOS 취소/확인)는 정상.
+  3. **일본어(iOS) 설명 끝 "す。"만 다음 줄로 떨어진다** — 켬/끔 모두. 문구를 조금 줄이면 해결.
+  4. **한국어(Android) 끔 설명이 "활 / 동적"처럼 단어 중간에서 줄이 바뀐다** — Flutter가 한글을 음절 단위로 줄바꿈하기 때문(앱 전반의 현상).
 
 **기기 등록 시 서버 전달:**
 ```json
