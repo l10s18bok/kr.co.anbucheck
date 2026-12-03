@@ -452,7 +452,9 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                     localTime: subject.isDifferentTimezone,
                     // 걸음수 비공개 대상자: 그래프 대신 활동량 애니메이션, 30일 그래프도 열지 않는다.
                     shareSteps: subject.shareSteps,
-                    activityTier: activityTierFromSteps(steps),
+                    // 구독 만료(가림) 카드는 등급과 무관하게 발자국만 — 가려진 0으로 판정한 기지개가 실제 판정처럼 보이지 않게
+                    activityTier: subject.masked ? ActivityTier.collecting : activityTierFromSteps(steps),
+                    activityStill: subject.masked, // 만료 카드는 발자국을 정지 그림으로
                     onOpenFullChart: !subject.shareSteps ? null : () async {
                       // 중복 오픈 방지 — 로드 대기 중/다이얼로그 열린 동안 재탭 무시.
                       // 데이터 로드가 느릴 때 두 번 탭하면 다이얼로그가 2개 뜨던 문제 차단.
@@ -471,7 +473,10 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                           title: subject.alias,
                           // 카드 등급(주의·경고·긴급)과 무관하게 30일 걸음수로 활동량을 보여준다 — 카드는 "안전 확인이
                           // 필요합니다"여도 이 차트는 정상일 때와 같은 활동량 라벨이어야 한다.
-                          subtitle: activityLabelFromSteps(monthly),
+                          // 구독 만료(가림)면 30일도 0으로 채워져 있으므로 등급 없이 "활동량"만
+                          subtitle: subject.masked
+                              ? 'guardian_activity_prefix'.tr
+                              : activityLabelFromSteps(monthly),
                           steps: monthly,
                           localTime: subject.isDifferentTimezone,
                         );
@@ -535,11 +540,16 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                             // 넓은 화면은 카드 폭을 고정(한 칸 = _kFixedCardSlotWidth)하고 옆 카드가 이어서 보이는
                             // 스트립으로 — viewportFraction을 칸 폭/가용 폭으로 둔다. 폰은 기존 0.92.
                             controller: PageController(
+                              // 탭을 옮겼다 돌아오면 이 화면은 새로 만들어지지만 현재 카드 인덱스는
+                              // 컨트롤러에 남아 있다 — 그 카드에서 시작해야 보이는 카드와 "현재 카드"가
+                              // 일치한다(아니면 첫 카드 애니메이션이 멈춤). 화면이 살아 있는 동안의
+                              // 재빌드는 Scrollable이 기존 위치를 이어받으므로 이 값을 쓰지 않는다.
+                              initialPage: controller.cardStartIndex.clamp(0, items.length - 1),
                               viewportFraction: wide
                                   ? (_kFixedCardSlotWidth / constraints.maxWidth).clamp(0.1, 1.0)
                                   : (items.length > 1 ? 0.92 : 1.0),
                             ),
-                            onPageChanged: (i) => controller.currentCardIndex.value = i,
+                            onPageChanged: controller.onCardPageChanged,
                             // 넓은 화면은 여러 장이 동시에 보이므로 모두 활성(차트 진입 애니메이션)
                             itemBuilder: (_, i) => buildCard(i, forceActive: wide),
                           ),
@@ -661,6 +671,8 @@ class _SubjectCard extends StatefulWidget {
   /// 애니메이션과 "걸음수 비공개" 안내를 그린다(라벨은 그대로 — 활동량 판정은 같다).
   final bool shareSteps;
   final ActivityTier activityTier;
+  /// 활동량 애니메이션을 정지 그림으로 그린다(구독 만료로 가린 카드).
+  final bool activityStill;
 
   const _SubjectCard({
     super.key,
@@ -685,6 +697,7 @@ class _SubjectCard extends StatefulWidget {
     this.onOpenFullChart,
     this.shareSteps = true,
     this.activityTier = ActivityTier.collecting,
+    this.activityStill = false,
   });
 
   @override
@@ -920,6 +933,7 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
                     : _PrivateStepsArea(
                         tier: widget.activityTier,
                         active: widget.isActive,
+                        still: widget.activityStill,
                       ),
               ),
             ],
@@ -949,7 +963,8 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
             ],
 
             // 정상: 마지막 확인 시간 (차트 아래)
-            if (!widget.showActionButtons) ...[
+            // lastCheck가 비면(구독 만료로 가림) 줄 자체를 그리지 않는다
+            if (!widget.showActionButtons && widget.lastCheck.isNotEmpty) ...[
               SizedBox(height: 0.h),
               _LabelValueText(
                 text: widget.lastCheck,
@@ -1025,12 +1040,14 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
                   ),
                 ],
               ),
+              if (widget.lastCheck.isNotEmpty) ...[
               SizedBox(height: 8.h),
               _LabelValueText(
                 text: widget.lastCheck,
                 labelColor: AppColors.textTertiary,
                 valueColor: _lastCheckValueColor,
               ),
+              ],
             ],
           ],
         ),
@@ -1047,7 +1064,9 @@ class _PrivateStepsArea extends StatelessWidget {
   final ActivityTier tier;
   final bool active;
 
-  const _PrivateStepsArea({required this.tier, required this.active});
+  final bool still;
+
+  const _PrivateStepsArea({required this.tier, required this.active, this.still = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1055,7 +1074,7 @@ class _PrivateStepsArea extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Expanded(child: ActivityTierAnimation(tier: tier, active: active)),
+        Expanded(child: ActivityTierAnimation(tier: tier, active: active, still: still)),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [

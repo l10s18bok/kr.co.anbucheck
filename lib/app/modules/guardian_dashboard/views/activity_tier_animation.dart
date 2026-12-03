@@ -17,12 +17,15 @@ import 'package:anbucheck/app/modules/guardian_dashboard/controllers/guardian_da
 /// 자리에서 공개·비공개 대상자가 섞여 보여도 한 화면처럼 보이게.
 ///
 /// [active]가 false(슬라이드에서 보이지 않는 카드)면 멈춘다. 시스템 '애니메이션 줄이기'가 켜져
-/// 있으면 대표 자세 한 장면만 그린다.
+/// 있거나 [still]이면 대표 장면 한 장만 그린다.
 class ActivityTierAnimation extends StatefulWidget {
   final ActivityTier tier;
   final bool active;
 
-  const ActivityTierAnimation({super.key, required this.tier, this.active = true});
+  /// true면 움직이지 않고 대표 장면 한 장만 그린다(구독 만료로 가린 카드 — 2026-12-03).
+  final bool still;
+
+  const ActivityTierAnimation({super.key, required this.tier, this.active = true, this.still = false});
 
   @override
   State<ActivityTierAnimation> createState() => _ActivityTierAnimationState();
@@ -58,13 +61,14 @@ class _ActivityTierAnimationState extends State<ActivityTierAnimation>
   void didUpdateWidget(ActivityTierAnimation old) {
     super.didUpdateWidget(old);
     if (old.tier != widget.tier) _ctrl.duration = _periodOf(widget.tier);
-    if (old.tier != widget.tier || old.active != widget.active) _sync();
+    if (old.tier != widget.tier || old.active != widget.active || old.still != widget.still) _sync();
   }
 
   void _sync() {
-    if (_reduceMotion) {
+    if (_reduceMotion || widget.still) {
       _ctrl.stop();
-      _ctrl.value = 0.3; // 팔다리가 벌어진 대표 자세
+      // 대표 장면: 사람은 팔다리가 벌어진 자세(0.3), 발자국은 6개가 모두 찍힌 순간(0.75 — 0.82부터 사라짐)
+      _ctrl.value = widget.tier == ActivityTier.collecting ? 0.75 : 0.3;
     } else if (widget.active) {
       if (!_ctrl.isAnimating) _ctrl.repeat();
     } else {

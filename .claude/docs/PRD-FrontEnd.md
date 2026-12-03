@@ -2626,7 +2626,7 @@ iOS는 BGTaskScheduler의 불안정성 때문에 백그라운드 예약 실행�
 
 | 화면 | 만료 시 처리 |
 |------|------|
-| **대시보드(홈)** | `/subjects`는 정상 호출. `_mapSubjects`가 **표시값만 치환** — `alertLevel→'normal'`(긴급/주의/경고로 안 바뀜), `weeklySteps→[0×7]`, `daysInactive→0`. 이름·배터리·마지막확인은 실제값 유지. 30일 상세 차트(`loadMonthlyStepsIfNeeded`)도 서버 호출 없이 `[0×30]`. 상단에 **만료 안내 카드**(`guardian_subscription_expired` + [설정으로 이동]) 표시 |
+| **대시보드(홈)** | `/subjects`는 정상 호출. `_mapSubjects`가 **표시값만 치환** — `alertLevel→'normal'`(긴급/주의/경고로 안 바뀜), `weeklySteps→[0×7]`, `daysInactive→0`, 마지막 확인→숨김(줄을 그리지 않음), 걸음수 비공개 카드→등급과 무관하게 "수집 중" 발자국 정지 그림, 활동량 문구→"활동량"만(등급 없음, 30일 차트 부제 포함)(2026-12-03). 이름·배터리는 실제값 유지. 30일 상세 차트(`loadMonthlyStepsIfNeeded`)도 서버 호출 없이 `[0×30]`. 상단에 **만료 안내 카드**(`guardian_subscription_expired` + [설정으로 이동]) 표시 |
 | **알림** | `load()`가 `/notifications` 호출 차단 + 목록 비움 → 기존 빈 상태(`_EmptyState`) |
 | **연결 관리 / 설정 / 알림 설정** | ✅ 그대로 접근 가능 (설정에 [구독하기] 진입점이 있어야 결제 가능) |
 | **G+S 안전코드 페이지(`safety_home`)** | ✅ 영향 없음 — **`guardianCount > 0`만으로 게이팅(구독 무관)**. 아래 별도 항목 참조 |

@@ -37,7 +37,21 @@ class GuardianDashboardController extends BaseController
   final subjects = <SubjectStatus>[].obs;
 
   /// 현재 카드 슬라이드 인덱스
+  ///
+  /// ⚠️ 이 컨트롤러는 permanent라 탭을 옮겨도 살아 있지만, 대시보드 화면(PageView)은 탭을 옮길
+  /// 때마다 새로 만들어진다. 그래서 화면이 새로 만들어질 때 PageView는 이 값에서 시작해야 한다
+  /// (page의 `initialPage`). 0부터 시작하면 화면엔 첫 카드가 보이는데 이 값은 예전 카드를 가리켜,
+  /// 첫 카드의 활동량 애니메이션·막대 진입 연출이 멈춘 채로 보인다(2026-12-03 수정).
   final currentCardIndex = 0.obs;
+
+  /// [currentCardIndex]와 같은 값의 **비반응형** 사본 — PageView `initialPage`용.
+  /// Obx 안에서 `.value`를 읽으면 카드를 넘길 때마다 카드 목록 전체가 다시 빌드되므로 따로 둔다.
+  int cardStartIndex = 0;
+
+  void onCardPageChanged(int i) {
+    cardStartIndex = i;
+    currentCardIndex.value = i;
+  }
 
   /// 30일 걸음수 캐시 (invite_code → 30일 배열). 차트 다이얼로그에서 사용.
   final monthlyStepsCache = <String, List<int?>>{}.obs;
@@ -375,12 +389,14 @@ class GuardianDashboardController extends BaseController
           // info(배터리 부족 등 참고용)는 안전확인이 필요한 등급이 아니므로 normal로 취급 —
           // 라벨("안전 확인이 필요합니다")·정렬 우선순위가 정상 카드와 같아진다.
           alertLevel: (locked || s.status == 'info') ? 'normal' : s.status,
-          lastCheck: _formatLastSeen(s.lastSeen),
+          // 만료 시 마지막 확인도 가린다(빈 문자열 → 카드가 그 줄을 그리지 않음, 2026-12-03)
+          lastCheck: locked ? '' : _formatLastSeen(s.lastSeen),
           daysInactive: locked ? 0 : s.alertDaysInactive,
           batteryLevel: s.batteryLevel,
           weeklySteps: locked ? List<int?>.filled(7, 0) : s.weeklySteps,
           isDifferentTimezone: s.isDifferentTimezone,
           shareSteps: s.shareSteps,
+          masked: locked,
         )).toList()
       ..sort((a, b) {
         final ai = alertOrder.indexOf(a.alertLevel);
@@ -392,6 +408,10 @@ class GuardianDashboardController extends BaseController
         final buo = userOrder[b.inviteCode] ?? 1 << 30;
         return auo.compareTo(buo);
       });
+    // 대상자가 줄어 인덱스가 범위를 벗어나면 마지막 카드로 맞춘다 — 벗어난 채면 어느 카드도
+    // "현재 카드"가 아니어서 애니메이션이 모두 멈춘다.
+    final maxIndex = subjects.isEmpty ? 0 : subjects.length - 1;
+    if (currentCardIndex.value > maxIndex) onCardPageChanged(maxIndex);
   }
 
   /// 차트 다이얼로그 오픈 전 30일 데이터 확보.
@@ -745,6 +765,9 @@ class SubjectStatus {
   /// 대상자가 걸음수를 보여 주는가. false면 카드가 그래프 대신 활동량 애니메이션을 그리고
   /// 30일 그래프·걸음수 알림 카드를 숨긴다(표시만 — weeklySteps는 라벨 계산에 그대로 쓴다).
   final bool shareSteps;
+  /// 구독 만료로 표시값을 가린 카드인가. 걸음수 비공개 카드는 가려진 0으로 등급을 매기면 "운동 필요"
+  /// 기지개가 실제 판정처럼 보이므로, 이때는 등급과 무관하게 "수집 중" 발자국만 그린다.
+  final bool masked;
 
   const SubjectStatus({
     required this.guardianId,
@@ -759,6 +782,7 @@ class SubjectStatus {
     this.weeklySteps = const [],
     this.isDifferentTimezone = false,
     this.shareSteps = true,
+    this.masked = false,
   });
 
   bool get isNormal => alertLevel == 'normal';
@@ -778,6 +802,8 @@ class SubjectStatus {
   ///   - 그 외       → "운동 필요"
   String activityLabelFor(List<int?> steps) {
     if (!isNormal) return 'guardian_safety_needed'.tr;
+    // 구독 만료로 가린 카드: 가려진 0으로 판정하면 "운동 필요"가 실제 판정처럼 보이므로 "활동량"만 남긴다
+    if (masked) return 'guardian_activity_prefix'.tr;
     return activityLabelFromSteps(steps);
   }
 }
