@@ -25,6 +25,7 @@ class TokenLocalDatasource {
   static const _keyLastRecoveryDate = 'last_recovery_date';
   static const _keyLastStepBackfillDate = 'last_step_backfill_date';
   static const _keyPendingBuy = 'pending_buy';
+  static const _keyShareSteps = 'share_steps';
 
   // iOS Keychain: 재설치 후에도 device_id 복원용 (identifierForVendor는 vendor 앱
   // 전부 삭제 후 재설치 시 변경되므로, Keychain 백업이 없으면 계정 복원이 불가능)
@@ -295,6 +296,19 @@ class TokenLocalDatasource {
     await prefs.setBool(_keyIsAlsoSubject, value);
   }
 
+  // ── 걸음수 공개 여부 (서버 users.share_steps의 캐시) ───────────
+  /// null = 아직 서버 값을 받은 적 없음(업데이트 직후 등). 시각 설정 창의 스위치는 null이면
+  /// 서버에서 읽어 온 뒤에 보여 준다 — 모르는 값을 기본값으로 그려 사용자를 속이지 않게.
+  Future<bool?> getShareSteps() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyShareSteps);
+  }
+
+  Future<void> saveShareSteps(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyShareSteps, value);
+  }
+
   // ── 전체 삭제 ─────────────────────────────────────────────
   /// 탈퇴·모드 변경 등 "계정 초기화" 시 호출. device_id 관련 SharedPreferences
   /// 키 전체를 제거한다. iOS Keychain의 device_id는 "같은 기기 식별" 용도로
@@ -322,6 +336,7 @@ class TokenLocalDatasource {
     await prefs.remove(_keyLastRecoveryDate);
     await prefs.remove(_keySubscriptionPlan);
     await prefs.remove(_keyPendingBuy);
+    await prefs.remove(_keyShareSteps);
     await prefs.setBool(_keySubscriptionActive, false);
   }
 

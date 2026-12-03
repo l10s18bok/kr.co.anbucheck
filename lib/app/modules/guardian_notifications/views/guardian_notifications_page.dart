@@ -47,7 +47,7 @@ class GuardianNotificationsPage
           // 숨길 때도 Visibility(maintainSize)로 자리를 남겨, 알림이 들어오거나
           // 전부 지워질 때 우측 새로고침 아이콘이 좌우로 튀지 않게 한다.
           Obx(() => Visibility(
-            visible: controller.notifications.isNotEmpty,
+            visible: controller.visibleNotifications.isNotEmpty,
             maintainSize: true,
             maintainAnimation: true,
             maintainState: true,
@@ -77,7 +77,7 @@ class GuardianNotificationsPage
       body: Obx(() {
         // 구독 만료 시에는 로드가 컨트롤러에서 차단되어(통신 차단) 목록이 비고,
         // 아래 빈 상태(_EmptyState)가 표시된다.
-        final items = controller.notifications;
+        final items = controller.visibleNotifications;
 
         // 헤더("오늘 받은 알림" + 자정 삭제 안내 + 등급 안내 [?])는 알림 유무와
         // 무관하게 항상 표시한다 — 알림이 없을 때도 "왜 비어 있는지"(자정 자동 삭제)와

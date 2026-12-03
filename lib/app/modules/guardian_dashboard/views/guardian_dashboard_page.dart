@@ -21,6 +21,7 @@ import 'package:anbucheck/app/core/utils/label_separator.dart';
 import 'package:anbucheck/app/core/utils/layout_breakpoints.dart';
 import 'package:anbucheck/app/core/services/fold_state_service.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
+import 'package:anbucheck/app/modules/guardian_dashboard/views/activity_tier_animation.dart';
 
 /// 보호자 대시보드 — 시안 _5 기준
 /// 폴더블을 접은 상태인가. 서비스가 없거나(테스트 등) 폰이면 false.
@@ -449,7 +450,10 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                     batteryLevel: isNormal ? subject.batteryLevel : null,
                     steps: steps,
                     localTime: subject.isDifferentTimezone,
-                    onOpenFullChart: () async {
+                    // 걸음수 비공개 대상자: 그래프 대신 활동량 애니메이션, 30일 그래프도 열지 않는다.
+                    shareSteps: subject.shareSteps,
+                    activityTier: activityTierFromSteps(steps),
+                    onOpenFullChart: !subject.shareSteps ? null : () async {
                       // 중복 오픈 방지 — 로드 대기 중/다이얼로그 열린 동안 재탭 무시.
                       // 데이터 로드가 느릴 때 두 번 탭하면 다이얼로그가 2개 뜨던 문제 차단.
                       if (controller.isChartDialogBusy) return;
@@ -653,6 +657,11 @@ class _SubjectCard extends StatefulWidget {
   /// Hero 태그 구성용 (다이얼로그와 매칭).
   final String inviteCode;
 
+  /// 대상자가 걸음수를 보여 주는가. false면 정상 카드의 막대 차트 자리에 [activityTier]
+  /// 애니메이션과 "걸음수 비공개" 안내를 그린다(라벨은 그대로 — 활동량 판정은 같다).
+  final bool shareSteps;
+  final ActivityTier activityTier;
+
   const _SubjectCard({
     super.key,
     required this.inviteCode,
@@ -674,6 +683,8 @@ class _SubjectCard extends StatefulWidget {
     this.steps = const [],
     this.localTime = false,
     this.onOpenFullChart,
+    this.shareSteps = true,
+    this.activityTier = ActivityTier.collecting,
   });
 
   @override
@@ -898,13 +909,18 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
                 ],
               ),
               Expanded(
-                child: _StepsBarChart(
-                  steps: widget.steps,
-                  isShowing30Days: false,
-                  localTime: widget.localTime,
-                  animate: true,
-                  active: widget.isActive,
-                ),
+                child: widget.shareSteps
+                    ? _StepsBarChart(
+                        steps: widget.steps,
+                        isShowing30Days: false,
+                        localTime: widget.localTime,
+                        animate: true,
+                        active: widget.isActive,
+                      )
+                    : _PrivateStepsArea(
+                        tier: widget.activityTier,
+                        active: widget.isActive,
+                      ),
               ),
             ],
 
@@ -1019,6 +1035,43 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 걸음수 비공개 대상자 카드의 차트 자리 — 활동량 애니메이션 + 아래 줄 끝에 "🔒 걸음수 비공개".
+///
+/// 안내를 애니메이션 위에 겹치면 땅 점선과 부딪혀(실기기 확인) 아래 한 줄로 따로 둔다.
+/// 번역이 긴 언어(태국어·독일어)를 위해 한 줄 말줄임으로 자른다.
+class _PrivateStepsArea extends StatelessWidget {
+  final ActivityTier tier;
+  final bool active;
+
+  const _PrivateStepsArea({required this.tier, required this.active});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = AppColors.isDark ? Colors.white.withValues(alpha: 0.7) : AppColors.textTertiary;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(child: ActivityTierAnimation(tier: tier, active: active)),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.lock_outline_rounded, size: 12.w, color: color),
+            SizedBox(width: 3.w),
+            Flexible(
+              child: Text(
+                'guardian_steps_private'.tr,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextTheme.labelSmall(color: color),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

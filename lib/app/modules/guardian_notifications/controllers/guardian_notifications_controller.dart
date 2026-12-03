@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/core/base/base_controller.dart';
 import 'package:anbucheck/app/core/services/subscription_service.dart';
+import 'package:anbucheck/app/core/services/guardian_subject_service.dart';
 import 'package:anbucheck/app/domain/entities/notification_entity.dart';
 import 'package:anbucheck/app/domain/usecases/delete_all_notifications_usecase.dart';
 import 'package:anbucheck/app/domain/usecases/get_notifications_usecase.dart';
@@ -18,6 +19,25 @@ class GuardianNotificationsController extends BaseController {
       this._getNotifications, this._deleteAllNotifications);
 
   final notifications = <NotificationEntity>[].obs;
+
+  /// 화면에 그릴 목록 — 걸음수 비공개 대상자의 '활동 정보'(message_key=steps) 카드를 뺀다.
+  ///
+  /// 서버는 비공개여도 이 카드를 계속 저장한다(표시만 바꾸는 기능, 다시 공개하면 지난 카드도 보인다).
+  /// 공개 여부는 대시보드와 같은 `/subjects` 캐시(GuardianSubjectService)에서 읽는다. 그 캐시가 아직
+  /// 없거나 대상자를 모르면 숨기지 않는다 — 서버 기본값(공개)과 같은 쪽으로 둔다.
+  /// Obx 안에서 읽으면 알림 목록과 대상자 목록 양쪽 변화에 다시 그려진다.
+  List<NotificationEntity> get visibleNotifications {
+    if (!Get.isRegistered<GuardianSubjectService>()) return notifications;
+    final hidden = Get.find<GuardianSubjectService>()
+        .subjects
+        .where((s) => !s.shareSteps)
+        .map((s) => s.inviteCode)
+        .toSet();
+    if (hidden.isEmpty) return notifications;
+    return notifications
+        .where((n) => !(n.messageKey == 'steps' && hidden.contains(n.inviteCode)))
+        .toList();
+  }
 
   final _sub = Get.find<SubscriptionService>();
 

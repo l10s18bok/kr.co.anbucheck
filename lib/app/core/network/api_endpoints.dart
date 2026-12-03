@@ -135,6 +135,9 @@ class ApiEndpoints {
   /// - 대상자·보호자 모두 사용 가능
   static const String devicesMe = '/api/v1/devices/me';
 
+  /// PUT /api/v1/devices/me/share-steps — 걸음수 공개 설정(표시만 바꿈)
+  static const String devicesMeShareSteps = '/api/v1/devices/me/share-steps';
+
   /// POST /api/v1/devices/me/steps  { steps_delta, days }
   /// - [내 걸음수] 버튼 전용: 지금까지의 당일 누적 걸음수를 올리고 30일 이력을 받는다
   /// - ⚠️ **안부 보고(heartbeat)가 아니다** — 서버가 last_seen을 갱신하지 않고

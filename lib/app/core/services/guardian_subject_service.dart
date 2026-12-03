@@ -73,6 +73,8 @@ class GuardianSubjectService extends GetxService {
           batteryLevel: s['battery_level'] as int?,
           weeklySteps: weeklySteps,
           utcOffsetMinutes: s['utc_offset_minutes'] as int?,
+          // 구버전 서버(필드 없음)는 공개로 본다 — 서버 기본값과 같다.
+          shareSteps: s['share_steps'] as bool? ?? true,
         );
       }).toList();
 
@@ -186,6 +188,7 @@ class GuardianSubjectService extends GetxService {
       batteryLevel: s.batteryLevel,
       weeklySteps: s.weeklySteps,
       utcOffsetMinutes: s.utcOffsetMinutes,
+      shareSteps: s.shareSteps,
     );
   }
 
@@ -272,6 +275,10 @@ class SubjectItem {
   /// 걸음수 날짜를 나눈 대상자 시간대의 지금 UTC 시차(분). 구버전 서버면 null.
   /// 보호자 기기 시차와 다르면 차트 라벨에 '현지 기준'을 붙인다.
   final int? utcOffsetMinutes;
+  /// 대상자가 걸음수를 보호자에게 보여 주는가(서버 users.share_steps).
+  /// false면 카드가 그래프 대신 활동량 라벨+애니메이션을 그리고, 걸음수 알림 카드를 숨긴다.
+  /// ⚠️ 표시만 바꾼다 — weeklySteps는 그대로 온다(활동량 라벨 계산용).
+  final bool shareSteps;
 
   const SubjectItem({
     required this.guardianId,
@@ -288,6 +295,7 @@ class SubjectItem {
     this.batteryLevel,
     this.weeklySteps = const [],
     this.utcOffsetMinutes,
+    this.shareSteps = true,
   });
 
   /// 대상자 시간대가 이 기기와 시차가 달라 걸음수 막대의 날짜가 보호자 날짜와 어긋나는가.
@@ -320,6 +328,7 @@ class SubjectItem {
       batteryLevel: batteryLevel,
       weeklySteps: weeklySteps ?? this.weeklySteps,
       utcOffsetMinutes: utcOffsetMinutes,
+      shareSteps: shareSteps,
     );
   }
 }

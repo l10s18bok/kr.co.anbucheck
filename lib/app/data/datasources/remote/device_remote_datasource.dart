@@ -101,6 +101,20 @@ class DeviceRemoteDatasource {
     return Map<String, dynamic>.from(result.body as Map);
   }
 
+  /// PUT /api/v1/devices/me/share-steps — 보호자에게 걸음수를 보여 줄지(시각 설정 창의 스위치).
+  /// ⚠️ 표시만 바꾼다(서버 Push 본문·보호자 앱 카드). 예약시각·heartbeat와 무관 — 이 호출 뒤에
+  /// 예약 재설정·lastScheduledKey 초기화를 하지 말 것.
+  Future<void> updateShareSteps(String deviceToken, bool shareSteps) async {
+    final result = await ApiClientFactory.instance.put<dynamic>(
+      ApiEndpoints.devicesMeShareSteps,
+      {'share_steps': shareSteps},
+      headers: _auth(deviceToken),
+    );
+    if (!result.isOk) {
+      throw Exception('걸음수 공개 설정 실패 (${result.statusCode})');
+    }
+  }
+
   /// GET /api/v1/subscription — 보호자 구독 상태 조회 (plan, expires_at, days_remaining)
   Future<Map<String, dynamic>> getSubscription(String deviceToken) async {
     final result = await ApiClientFactory.instance.get<dynamic>(

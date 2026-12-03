@@ -49,6 +49,13 @@ mixin HeartbeatScheduleMixin on GetxController {
   final heartbeatHour = 18.obs;
   final heartbeatMinute = 0.obs;
 
+  /// 보호자에게 걸음수를 보여 주는가(서버 users.share_steps). **null = 아직 모름**(업데이트 직후 등) —
+  /// 시각 설정 창은 null이면 서버에서 읽어 온 뒤에 스위치를 그린다(모르는 값을 기본값으로 보여 주지 않는다).
+  final shareSteps = RxnBool();
+
+  /// 스위치 저장 중 — 연타로 요청이 엇갈리지 않게 그동안 스위치를 잠근다.
+  final shareStepsSaving = false.obs;
+
   /// 로컬 저장된 스케줄 로드 (onInit / onResumed에서 호출)
   /// iOS 백그라운드 복귀 시 SharedPreferences 캐시가 디스크와 불일치할 수 있으므로
   /// reload() 후 읽기
@@ -56,6 +63,50 @@ mixin HeartbeatScheduleMixin on GetxController {
     await getReloadedPrefs();
     final (h, m) = await TokenLocalDatasource().getHeartbeatSchedule();
     applySchedule(h, m);
+    shareSteps.value = await TokenLocalDatasource().getShareSteps();
+  }
+
+  /// `GET /devices/me` 응답의 share_steps를 반영(+로컬 캐시). 필드가 없으면(구버전 서버) 그대로 둔다.
+  Future<void> applyShareStepsFromDevice(Map<String, dynamic> data) async {
+    final v = data['share_steps'];
+    if (v is! bool) return;
+    shareSteps.value = v;
+    await TokenLocalDatasource().saveShareSteps(v);
+  }
+
+  /// 시각 설정 창을 열 때 공개 여부를 아직 모르면 서버에서 읽어 온다(실패하면 스위치 대신 진행 표시 유지).
+  Future<void> _ensureShareStepsLoaded() async {
+    if (shareSteps.value != null) return;
+    try {
+      final token = await TokenLocalDatasource().getDeviceToken();
+      if (token == null) return;
+      await applyShareStepsFromDevice(await DeviceRemoteDatasource().getMyDevice(token));
+    } catch (e) {
+      debugPrint('[share-steps] 공개 여부 조회 실패: $e');
+    }
+  }
+
+  /// 스위치 변경 — 시각 확인/취소와 **무관하게 즉시** 서버에 저장한다.
+  ///
+  /// ⚠️ 표시만 바꾸는 설정이다. 여기서 예약 재설정·`lastScheduledKey` 초기화·heartbeat 전송을
+  /// 하지 말 것(`onHeartbeatTimeChanged`를 거치지 않는 이유). 실패하면 이전 값으로 되돌린다.
+  Future<void> setShareSteps(bool value) async {
+    if (shareStepsSaving.value || shareSteps.value == value) return;
+    final prev = shareSteps.value;
+    shareSteps.value = value;
+    shareStepsSaving.value = true;
+    try {
+      final token = await TokenLocalDatasource().getDeviceToken();
+      if (token == null) throw Exception('device token 없음');
+      await DeviceRemoteDatasource().updateShareSteps(token, value);
+      await TokenLocalDatasource().saveShareSteps(value);
+    } catch (e) {
+      debugPrint('[share-steps] 저장 실패: $e');
+      shareSteps.value = prev;
+      AppSnackbar.show('', 'share_steps_failed'.tr, duration: const Duration(seconds: 2));
+    } finally {
+      shareStepsSaving.value = false;
+    }
   }
 
   /// 시각 값을 UI에 반영 (API 호출 없이 표시만 갱신)
@@ -66,6 +117,8 @@ mixin HeartbeatScheduleMixin on GetxController {
   }
 
   Future<void> showTimePickerDialog() async {
+    // 기다리지 않는다 — 창은 바로 열고, 값이 오면 스위치 자리가 진행 표시에서 스위치로 바뀐다.
+    _ensureShareStepsLoaded();
     if (Platform.isIOS) {
       await _showCupertinoTimePicker();
     } else {
@@ -96,7 +149,27 @@ mixin HeartbeatScheduleMixin on GetxController {
       builder: (ctx, child) => MediaQuery(
         data: MediaQuery.of(ctx)
             .copyWith(alwaysUse24HourFormat: timeStyle == TimeStyle.h24),
-        child: child!,
+        // 시각 선택 다이얼로그 바로 아래에 걸음수 공개 카드를 붙인다. Material 시각 선택기에는
+        // 위젯을 끼울 자리가 없어 다이얼로그 밖에 같은 모양의 카드로 둔다. 가로 화면처럼 세로가
+        // 모자라면 둘이 함께 스크롤된다(다이얼로그 크기는 시각 선택기가 스스로 정한다).
+        child: Center(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                child!,
+                Padding(
+                  // TimePickerDialog의 기본 바깥 여백(가로 40)과 맞춰 폭을 다이얼로그와 비슷하게
+                  padding: const EdgeInsets.fromLTRB(40, 0, 40, 24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: _ShareStepsTile(controller: this, cupertino: false),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
     if (picked != null) await _updateTime(picked.hour, picked.minute);
@@ -108,11 +181,11 @@ mixin HeartbeatScheduleMixin on GetxController {
     var selectedTime = initialDate;
 
     await showGlassSheet<void>(
-      builder: (context) => SizedBox(
-        // Android의 helpText에 대응하는 안내 한 줄이 들어가므로 그만큼 높인다
-        // (Expanded로 휠이 줄어드는 대신 전체를 키워 휠 높이를 유지).
-        height: 336,
-        child: Column(
+      // 높이를 고정하지 않는다 — 아래 걸음수 공개 구역의 설명이 언어마다 1~3줄로 달라서다.
+      // 휠은 SizedBox로 높이를 고정해 예전(전체 336) 크기를 유지한다.
+      // 아래 안전 영역 여백은 GlassSheet가 이미 넣는다.
+      builder: (context) => Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -145,7 +218,8 @@ mixin HeartbeatScheduleMixin on GetxController {
                 ),
               ),
             ),
-            Expanded(
+            SizedBox(
+              height: 230,
               child: CupertinoDatePicker(
                 mode: CupertinoDatePickerMode.time,
                 use24hFormat: timeStyle == TimeStyle.h24,
@@ -167,9 +241,12 @@ mixin HeartbeatScheduleMixin on GetxController {
                 },
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: _ShareStepsTile(controller: this, cupertino: true),
+            ),
           ],
         ),
-      ),
     );
   }
 
@@ -299,5 +376,97 @@ mixin HeartbeatScheduleMixin on GetxController {
 
     final message = 'heartbeat_scheduled_today'.trParams({'time': heartbeatTime.value});
     AppSnackbar.show('', message);
+  }
+}
+
+
+/// 시각 설정 창 안의 "보호자에게 걸음수 보여주기" 구역 — 아이콘 · 제목/설명 · 스위치.
+///
+/// 설명은 현재 상태에 맞춰 바뀐다(켜짐: 보호자가 보는 것 / 꺼짐: 걸음수 대신 활동량만).
+/// 번역이 긴 언어를 위해 설명은 줄 수 제한 없이 감싸고, 스위치는 제목 줄 높이에 맞춘다.
+/// 공개 여부를 아직 모르면(null) 스위치 대신 작은 진행 표시를 그린다.
+class _ShareStepsTile extends StatelessWidget {
+  final HeartbeatScheduleMixin controller;
+  final bool cupertino;
+
+  const _ShareStepsTile({required this.controller, required this.cupertino});
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Obx(() {
+      final value = controller.shareSteps.value;
+      final saving = controller.shareStepsSaving.value;
+      final title = Text(
+        'share_steps_title'.tr,
+        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: GlassColors.title),
+      );
+      final desc = Text(
+        value == false ? 'share_steps_desc_off'.tr : 'share_steps_desc_on'.tr,
+        style: TextStyle(fontSize: 13, height: 1.35, color: GlassColors.body),
+      );
+      final Widget trailing;
+      if (value == null) {
+        trailing = SizedBox(
+          width: 51,
+          child: Center(
+            child: cupertino
+                ? const CupertinoActivityIndicator()
+                : const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+          ),
+        );
+      } else {
+        final onChanged = saving ? null : controller.setShareSteps;
+        trailing = cupertino
+            ? CupertinoSwitch(value: value, activeTrackColor: primary, onChanged: onChanged)
+            : Switch(value: value, onChanged: onChanged);
+      }
+
+      final content = Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(Icons.directions_walk_rounded, size: 22, color: primary),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Semantics(
+                container: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [title, const SizedBox(height: 3), desc],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            trailing,
+          ],
+        ),
+      );
+
+      // iOS 시트: 시트 배경 위에 한 톤 진한 면(구분선 없이 톤으로 나눈다).
+      if (cupertino) {
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: CupertinoColors.tertiarySystemFill.resolveFrom(context),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: content,
+        );
+      }
+      // Android: 시각 선택 다이얼로그와 같은 면색·큰 모서리·글래스 테두리의 카드.
+      final theme = Theme.of(context);
+      return Material(
+        color: theme.timePickerTheme.backgroundColor ?? theme.colorScheme.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: BorderSide(color: GlassColors.border, width: GlassColors.borderWidth),
+        ),
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4), child: content),
+      );
+    });
   }
 }

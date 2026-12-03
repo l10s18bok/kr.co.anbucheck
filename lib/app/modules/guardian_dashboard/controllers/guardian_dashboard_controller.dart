@@ -296,6 +296,8 @@ class GuardianDashboardController extends BaseController
       await _sub.set(subscriptionActive);
       guardianCount.value = count;
       applySchedule(hour, minute);
+      // G+S 본인의 걸음수 공개 여부(시각 설정 창의 스위치) — 표시용 캐시. 예약과 무관하다.
+      await applyShareStepsFromDevice(data);
       if (Platform.isAndroid) {
         await HeartbeatWorkerService.schedule(hour, minute);
       } else {
@@ -378,6 +380,7 @@ class GuardianDashboardController extends BaseController
           batteryLevel: s.batteryLevel,
           weeklySteps: locked ? List<int?>.filled(7, 0) : s.weeklySteps,
           isDifferentTimezone: s.isDifferentTimezone,
+          shareSteps: s.shareSteps,
         )).toList()
       ..sort((a, b) {
         final ai = alertOrder.indexOf(a.alertLevel);
@@ -739,6 +742,9 @@ class SubjectStatus {
   final List<int?> weeklySteps;
   /// 대상자 시간대가 이 기기와 시차가 달라 막대 날짜가 보호자 날짜와 어긋남 → 차트 라벨에 '현지 기준'.
   final bool isDifferentTimezone;
+  /// 대상자가 걸음수를 보여 주는가. false면 카드가 그래프 대신 활동량 애니메이션을 그리고
+  /// 30일 그래프·걸음수 알림 카드를 숨긴다(표시만 — weeklySteps는 라벨 계산에 그대로 쓴다).
+  final bool shareSteps;
 
   const SubjectStatus({
     required this.guardianId,
@@ -752,6 +758,7 @@ class SubjectStatus {
     this.batteryLevel,
     this.weeklySteps = const [],
     this.isDifferentTimezone = false,
+    this.shareSteps = true,
   });
 
   bool get isNormal => alertLevel == 'normal';
@@ -775,17 +782,34 @@ class SubjectStatus {
   }
 }
 
+/// 활동량 등급 — 라벨 문구와 걸음수 비공개 카드의 애니메이션이 같은 판정을 쓴다.
+enum ActivityTier { collecting, needsExercise, active, veryActive }
+
+/// 걸음수 배열(7일 또는 30일) → 활동량 등급.
+///
+/// ⚠️ **서버와 같은 규칙이어야 한다** — 서버 `services/activity_level.py`가 걸음수 비공개 대상자의
+/// 보호자 Push에 같은 판정("활동량 : 활동적")을 붙인다. 기준(유효 3일·6000·3000)을 한쪽만 바꾸면
+/// 같은 날 푸시와 카드가 어긋난다 — 바꿀 땐 두 곳을 함께.
+/// null(가입 전 날)은 제외, 0(기록 없는 날)은 유효값으로 센다.
+ActivityTier activityTierFromSteps(List<int?> steps) {
+  final valid = steps.whereType<int>().toList();
+  if (valid.length < 3) return ActivityTier.collecting;
+  final avg = valid.reduce((a, b) => a + b) / valid.length;
+  if (avg >= 6000) return ActivityTier.veryActive;
+  if (avg >= 3000) return ActivityTier.active;
+  return ActivityTier.needsExercise;
+}
+
 /// 경고 등급과 무관하게 걸음수 배열만으로 활동량 라벨 산출.
 /// [SubjectStatus.activityLabelFor]와 [내 걸음수] 다이얼로그가 공유한다 —
 /// 본인에게는 대상자 카드 같은 경고 등급 개념이 없어 등급 분기 없이 이 함수만 쓴다.
 String activityLabelFromSteps(List<int?> steps) {
   final prefix = '${'guardian_activity_prefix'.tr}${labelSeparator(koSpaced: true)}';
-  final valid = steps.whereType<int>().toList();
-  if (valid.length < 3) {
-    return '$prefix${'guardian_activity_collecting'.tr}';
-  }
-  final avg = valid.reduce((a, b) => a + b) / valid.length;
-  if (avg >= 6000) return '$prefix${'guardian_activity_very_active'.tr}';
-  if (avg >= 3000) return '$prefix${'guardian_activity_active'.tr}';
-  return '$prefix${'guardian_activity_needs_exercise'.tr}';
+  final key = switch (activityTierFromSteps(steps)) {
+    ActivityTier.collecting => 'guardian_activity_collecting',
+    ActivityTier.veryActive => 'guardian_activity_very_active',
+    ActivityTier.active => 'guardian_activity_active',
+    ActivityTier.needsExercise => 'guardian_activity_needs_exercise',
+  };
+  return '$prefix${key.tr}';
 }

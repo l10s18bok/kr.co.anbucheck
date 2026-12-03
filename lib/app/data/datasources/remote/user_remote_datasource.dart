@@ -52,7 +52,8 @@ class UserRemoteDatasource {
   Future<Map<String, dynamic>> enableSubject(String deviceToken) async {
     final result = await ApiClientFactory.instance.post<dynamic>(
       '${ApiEndpoints.users}/enable-subject',
-      {},
+      // 새로 G+S가 되는 보호자도 신규 대상자 — 걸음수 비공개로 시작(이미 활성화된 경우 서버가 무시).
+      {'share_steps': false},
       headers: {'Authorization': 'Bearer $deviceToken'},
     );
     if (!result.isOk) {
@@ -116,6 +117,10 @@ class UserRemoteDatasource {
           // 알림이 2개 뜬다(대상이 고령 사용자라 그 혼란은 이 앱이 없애려는 문제다).
           'supports_push_heartbeat': Platform.isIOS || Platform.isAndroid,
         },
+        // 신규 대상자는 걸음수 비공개로 시작한다(사용자 결정 2026-12-03). 서버는 **신규 가입에만**
+        // 적용하고 같은 기기 재가입은 사용자가 정한 값을 유지한다. DB 기본값은 true라 이 필드가 없는
+        // 구버전 앱의 신규 가입은 공개다(스위치가 없는 앱이 비공개로 묶이지 않게).
+        'share_steps': false,
       },
     );
     if (!result.isOk) {

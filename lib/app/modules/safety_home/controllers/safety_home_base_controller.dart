@@ -464,6 +464,7 @@ abstract class SafetyHomeBaseController extends BaseController
       final minute = cached['heartbeat_minute'] as int? ?? 0;
       guardianCount.value = cached['guardian_count'] as int? ?? 0;
       applySchedule(hour, minute);
+      await applyShareStepsFromDevice(cached);
       if (Platform.isAndroid) {
         await HeartbeatWorkerService.schedule(hour, minute);
       }
@@ -491,6 +492,8 @@ abstract class SafetyHomeBaseController extends BaseController
 
       await tokenDs.saveHeartbeatSchedule(hour, minute);
       applySchedule(hour, minute);
+      // 걸음수 공개 여부(시각 설정 창의 스위치) — 표시용 캐시. 예약과 무관하다.
+      await applyShareStepsFromDevice(data);
       if (Platform.isAndroid) {
         await HeartbeatWorkerService.schedule(hour, minute);
       }
