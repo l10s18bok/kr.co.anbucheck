@@ -432,7 +432,15 @@ Future<T?> showGlassSheet<T>({required WidgetBuilder builder}) {
           data: CupertinoThemeData(
             brightness: AppColors.isDark ? Brightness.dark : Brightness.light,
           ),
-          child: GlassSheet(child: Builder(builder: builder)),
+          // ⚠️ Cupertino 팝업 경로에는 기본 글자 스타일이 없어, 시트 안 `Text`가 앱 기본 오류 스타일
+          // (노란 이중 밑줄)을 물려받는다(시각 설정 창의 안내 문구·걸음수 공개 구역에서 확인, 2026-12-03).
+          // Cupertino 테마 글자 스타일을 기본값으로 깔아 둔다 — 각 Text가 지정한 크기·색은 그대로 우선한다.
+          child: Builder(
+            builder: (themed) => DefaultTextStyle(
+              style: CupertinoTheme.of(themed).textTheme.textStyle,
+              child: GlassSheet(child: Builder(builder: builder)),
+            ),
+          ),
         ),
       ),
     ),
