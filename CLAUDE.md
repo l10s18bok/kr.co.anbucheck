@@ -77,7 +77,7 @@ G+S 진입·컨트롤러 역할, 구독 게이팅·무료체험 종료 알림, �
 
 홈·FAQ·사용설명·비공개 테스트 안내 페이지는 **별도 저장소 `../averic-lab`**(GitHub Pages)에서 관리한다. 이 repo가 아니다 — 페이지 구조·빌드·배포는 전부 `averic-lab/CLAUDE.md`에 있다.
 
-⚠️ **이 저장소에서 알아야 할 것은 번역 키 계약 하나뿐이다.** 그 페이지들이 `lib/app/core/translations/*.dart`를 읽어 만들어지므로, 현재 **101개 키**를 **이름 변경·삭제하면 페이지 빌드가 실패**한다(`extract_strings.py`가 exit 1). 문구만 바꾸는 것은 안전하며, averic-lab에서 `extract_strings.py`를 재실행하면 20개 언어에 반영된다.
+⚠️ **이 저장소에서 알아야 할 것은 번역 키 계약 하나뿐이다.** 그 페이지들이 `lib/app/core/translations/*.dart`를 읽어 만들어지므로, 현재 **104개 키**를 **이름 변경·삭제하면 페이지 빌드가 실패**한다(`extract_strings.py`가 exit 1). 문구만 바꾸는 것은 안전하며, averic-lab에서 `extract_strings.py`를 재실행하면 20개 언어에 반영된다.
 
 - 어떤 키인지는 `averic-lab/_faq-build/extract_strings.py`의 `KEYS`가 **유일한 권위**다(용도별 주석 포함). 여기에 목록을 복사해 두지 않는다 — 두 곳이 조용히 어긋나고 매 세션 토큰만 먹는다.
 - ⚠️ 이 키들의 값에 **`@`로 시작하는 자리표시자를 새로 넣지 말 것** — 페이지가 채우지 못해 사용자에게 `@days` 같은 문자열이 그대로 보인다. `extract_strings.py`가 이를 검사해 실패시킨다.

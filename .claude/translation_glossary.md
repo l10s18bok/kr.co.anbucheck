@@ -111,7 +111,7 @@ manual_report·auto_report·battery_low·emergency), `push_alert_cleared_body` �
 
 - iOS 권한 팝업: `ios/Runner/{lang}.lproj/InfoPlist.strings` (2026-10-05 함께 재검수)
 - 번역 캐시 부재 시 영어 대체 문구: `local_alarm_service.dart`, `HeartbeatStore.swift`, `NotificationService.swift`
-- 홈페이지: averic-lab `_faq-build`(앱 키 101개 + `copy/*.json` 원고), `i18n/translations.json`
+- 홈페이지: averic-lab `_faq-build`(앱 키 104개 + `copy/*.json` 원고), `i18n/translations.json`
 - 쇼츠: averic-lab `_shorts-build/gen.py` — 서버 `push_auto_report_title`·`push_emergency_title`, 앱 `APP_KEYS`
 
 ## 8. 검색 근거 (2026-10-05)
