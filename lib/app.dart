@@ -8,6 +8,7 @@ import 'package:anbucheck/app/core/services/fold_state_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:anbucheck/app/core/services/theme_service.dart';
 import 'package:anbucheck/app/core/theme/app_theme.dart';
 import 'package:anbucheck/app/core/translations/app_translations.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
@@ -84,6 +85,8 @@ class App extends StatelessWidget {
           fallbackLocale: const Locale('en', 'US'),
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
+          // 시스템 다크 모드가 아니라 앱 스위치(ThemeService)를 따른다 — 이유는 ThemeService 주석.
+          themeMode: Get.find<ThemeService>().themeMode,
           initialRoute: AppRoutes.splash,
           getPages: AppPages.pages,
           builder: (context, child) {
