@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
@@ -30,9 +28,10 @@ class ScheduleRowButton extends StatelessWidget {
     required this.onTap,
   });
 
-  String get _label => Platform.isIOS
-      ? 'heartbeat_schedule_change_title_ios'.tr
-      : 'heartbeat_schedule_change'.tr;
+  /// 이 버튼이 여는 설정 두 가지(안부 시간·걸음수 공개)를 명사로만 나열한다.
+  /// 동사·"보호자에게"를 빼야 다국어에서도 한 줄에 들어간다. 구분자 `·`는
+  /// 번역 문구 안에 있다(언어별 순서·띄어쓰기를 번역 쪽에서 맞춘다).
+  String get _label => 'schedule_row_subtitle'.tr;
 
   @override
   Widget build(BuildContext context) {
@@ -98,22 +97,21 @@ class ScheduleRowButton extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _label,
+                        'heartbeat_daily_time'.trParams({
+                          'time': heartbeatTime,
+                        }),
                         style: SolidActionButton.labelStyle(accent),
-                        // 라벨 2줄 — 프랑스어 `Modifier l'heure de confirmation`처럼
-                        // 목적어가 잘려 무슨 시간인지 알 수 없게 되는 것을 막는다.
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       SizedBox(height: 2.h),
                       Text(
-                        'heartbeat_daily_time'.trParams({
-                          'time': heartbeatTime,
-                        }),
+                        _label,
                         style: SolidActionButton.descriptionStyle(
                           accent.withValues(alpha: 0.8),
                         ),
-                        maxLines: 1,
+                        // 2줄 허용 — 긴 언어에서 두 번째 항목이 잘리지 않게 한다.
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],

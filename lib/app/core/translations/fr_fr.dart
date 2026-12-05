@@ -347,6 +347,7 @@ abstract class FrFr {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'Changer l\'heure',
     'heartbeat_schedule_change_title_ios': 'Changer l\'heure des nouvelles',
+    'schedule_row_subtitle': 'Heure · Affichage des pas',
     'heartbeat_daily_time': 'Tous les jours à @time',
     'heartbeat_scheduled_today': 'Vos nouvelles sont envoyées à vos aidants chaque jour vers @time.',
     'heartbeat_change_failed_title': 'Impossible de changer l\'heure',

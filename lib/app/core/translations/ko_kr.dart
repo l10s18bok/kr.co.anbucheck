@@ -362,6 +362,7 @@ abstract class KoKr {
     // ── Heartbeat 관련 ──
     'heartbeat_schedule_change': '안부 시간 변경',
     'heartbeat_schedule_change_title_ios': '안부 시간 변경',
+    'schedule_row_subtitle': '안부 시간 · 걸음수 공개',
     'heartbeat_daily_time': '매일 @time',
     'heartbeat_scheduled_today': '매일 @time 무렵 보호자에게 안부가 전달됩니다.',
     'heartbeat_change_failed_title': '시각 변경 실패',

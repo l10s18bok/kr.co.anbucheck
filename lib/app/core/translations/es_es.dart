@@ -347,6 +347,7 @@ abstract class EsEs {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'Cambiar la hora',
     'heartbeat_schedule_change_title_ios': 'Cambiar la hora del aviso',
+    'schedule_row_subtitle': 'Hora · Mostrar pasos',
     'heartbeat_daily_time': 'Todos los días a las @time',
     'heartbeat_scheduled_today': 'Su aviso se enviará a sus cuidadores cada día hacia las @time.',
     'heartbeat_change_failed_title': 'No se pudo cambiar la hora',

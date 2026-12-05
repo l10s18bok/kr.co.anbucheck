@@ -359,6 +359,7 @@ abstract class ArSa {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'تغيير الموعد',
     'heartbeat_schedule_change_title_ios': 'تغيير موعد رسالة الاطمئنان',
+    'schedule_row_subtitle': 'الموعد · إظهار الخطوات',
     'heartbeat_daily_time': 'يوميًا الساعة @time',
     'heartbeat_scheduled_today': 'تصل رسالة اطمئنانك إلى المرافقين كل يوم قرابة الساعة @time.',
     'heartbeat_change_failed_title': 'تعذّر تغيير الموعد',

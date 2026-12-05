@@ -347,6 +347,7 @@ abstract class ThTh {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'เปลี่ยนเวลา',
     'heartbeat_schedule_change_title_ios': 'เปลี่ยนเวลาแจ้งว่าสบายดี',
+    'schedule_row_subtitle': 'เวลา · แสดงจำนวนก้าว',
     'heartbeat_daily_time': 'ทุกวันเวลา @time',
     'heartbeat_scheduled_today': 'ระบบจะแจ้งผู้ดูแลว่าคุณสบายดีทุกวันประมาณ @time',
     'heartbeat_change_failed_title': 'เปลี่ยนเวลาไม่สำเร็จ',

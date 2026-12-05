@@ -349,6 +349,7 @@ abstract class DeDe {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'Uhrzeit ändern',
     'heartbeat_schedule_change_title_ios': 'Uhrzeit des Lebenszeichens ändern',
+    'schedule_row_subtitle': 'Uhrzeit · Schritte anzeigen',
     'heartbeat_daily_time': 'Täglich um @time',
     'heartbeat_scheduled_today': 'Ihr Lebenszeichen wird täglich gegen @time an Ihre Kontaktpersonen gesendet.',
     'heartbeat_change_failed_title': 'Uhrzeit konnte nicht geändert werden',

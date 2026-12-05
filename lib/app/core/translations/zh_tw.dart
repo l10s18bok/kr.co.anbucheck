@@ -347,6 +347,7 @@ abstract class ZhTw {
     // ── Heartbeat 相關 ──
     'heartbeat_schedule_change': '修改報平安時間',
     'heartbeat_schedule_change_title_ios': '修改報平安時間',
+    'schedule_row_subtitle': '報平安時間 · 步數顯示',
     'heartbeat_daily_time': '每天 @time',
     'heartbeat_scheduled_today': '每天 @time 前後，平安訊息會傳送給守護者。',
     'heartbeat_change_failed_title': '時間修改失敗',

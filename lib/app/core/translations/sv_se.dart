@@ -347,6 +347,7 @@ abstract class SvSe {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'Ändra tid',
     'heartbeat_schedule_change_title_ios': 'Ändra tid för incheckningen',
+    'schedule_row_subtitle': 'Tid · Stegdelning',
     'heartbeat_daily_time': 'Varje dag kl. @time',
     'heartbeat_scheduled_today': 'Din incheckning skickas till dina kontaktpersoner varje dag runt kl. @time.',
     'heartbeat_change_failed_title': 'Det gick inte att ändra tiden',

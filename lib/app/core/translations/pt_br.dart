@@ -347,6 +347,7 @@ abstract class PtBr {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'Mudar horário',
     'heartbeat_schedule_change_title_ios': 'Mudar o horário do check-in',
+    'schedule_row_subtitle': 'Horário · Mostrar passos',
     'heartbeat_daily_time': 'Todo dia às @time',
     'heartbeat_scheduled_today': 'Seu check-in chega aos cuidadores todo dia por volta das @time.',
     'heartbeat_change_failed_title': 'Não foi possível mudar o horário',

@@ -347,6 +347,7 @@ abstract class ZhCn {
     // ── Heartbeat 相关 ──
     'heartbeat_schedule_change': '修改报平安时间',
     'heartbeat_schedule_change_title_ios': '修改报平安时间',
+    'schedule_row_subtitle': '报平安时间 · 步数显示',
     'heartbeat_daily_time': '每天 @time',
     'heartbeat_scheduled_today': '每天 @time 前后，平安信息会发送给守护者。',
     'heartbeat_change_failed_title': '时间修改失败',

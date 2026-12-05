@@ -347,6 +347,7 @@ abstract class HiIn {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'समय बदलें',
     'heartbeat_schedule_change_title_ios': 'खैरियत का समय बदलें',
+    'schedule_row_subtitle': 'समय · क़दम दिखाना',
     'heartbeat_daily_time': 'रोज़ @time',
     'heartbeat_scheduled_today': 'आपकी खैरियत हर दिन लगभग @time बजे देखभाल करने वालों तक पहुँचती है।',
     'heartbeat_change_failed_title': 'समय नहीं बदला जा सका',

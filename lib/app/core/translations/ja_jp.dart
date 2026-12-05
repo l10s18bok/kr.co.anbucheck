@@ -347,6 +347,7 @@ abstract class JaJp {
     // ── Heartbeat関連 ──
     'heartbeat_schedule_change': '安否の時刻を変更',
     'heartbeat_schedule_change_title_ios': '安否の時刻を変更',
+    'schedule_row_subtitle': '安否確認の時刻・歩数の公開',
     'heartbeat_daily_time': '毎日 @time',
     'heartbeat_scheduled_today': '毎日@timeごろ、見守る方に安否が届きます。',
     'heartbeat_change_failed_title': '時刻を変更できませんでした',

@@ -347,6 +347,7 @@ abstract class IdId {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'Ubah jam',
     'heartbeat_schedule_change_title_ios': 'Ubah jam kirim kabar',
+    'schedule_row_subtitle': 'Jam · Berbagi langkah',
     'heartbeat_daily_time': 'Setiap hari pukul @time',
     'heartbeat_scheduled_today': 'Kabar Anda dikirim ke pendamping setiap hari sekitar pukul @time.',
     'heartbeat_change_failed_title': 'Jam gagal diubah',

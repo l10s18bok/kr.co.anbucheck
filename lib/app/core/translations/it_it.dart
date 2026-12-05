@@ -349,6 +349,7 @@ abstract class ItIt {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'Cambia orario',
     'heartbeat_schedule_change_title_ios': 'Cambia l\'orario del check-in',
+    'schedule_row_subtitle': 'Orario · Condivisione dei passi',
     'heartbeat_daily_time': 'Ogni giorno alle @time',
     'heartbeat_scheduled_today': 'Il Suo check-in arriva ai caregiver ogni giorno verso le @time.',
     'heartbeat_change_failed_title': 'Impossibile cambiare l\'orario',

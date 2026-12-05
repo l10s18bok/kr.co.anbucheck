@@ -347,6 +347,7 @@ abstract class ViVn {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'Đổi giờ',
     'heartbeat_schedule_change_title_ios': 'Đổi giờ báo bình an',
+    'schedule_row_subtitle': 'Giờ · Hiển thị số bước',
     'heartbeat_daily_time': 'Mỗi ngày lúc @time',
     'heartbeat_scheduled_today': 'Tin bình an của bạn được gửi đến người chăm sóc mỗi ngày vào khoảng @time.',
     'heartbeat_change_failed_title': 'Không đổi được giờ',
