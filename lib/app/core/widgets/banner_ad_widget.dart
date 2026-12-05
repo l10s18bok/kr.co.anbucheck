@@ -8,6 +8,7 @@ import 'package:get/get.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:anbucheck/app/core/config/ad_config.dart';
 import 'package:anbucheck/app/core/services/ad_service.dart';
+import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 
 /// 공통 배너 광고 위젯
@@ -294,10 +295,25 @@ class _BannerAdWidgetState extends State<BannerAdWidget>
     }
     _syncFallbackShown(false);
 
-    return SizedBox(
+    final ad = SizedBox(
       width: double.infinity,
       height: _bannerAd!.size.height.toDouble(),
       child: Center(child: AdWidget(ad: _bannerAd!)),
+    );
+    if (!Platform.isIOS) return ad;
+
+    // iOS: 글래스(다이얼로그·시트·스낵바 배경)가 떠 있는 동안 배너를 숨긴다 — 배너는 UIKit 플랫폼
+    // 뷰라 글래스의 흐림이 먹지 않아 반투명 시트 너머로 또렷한 사각형이 비친다(GlassBackdrop.openCount).
+    // Offstage로 숨기면 AdWidget·플랫폼 뷰가 해제되지 않아 닫으면 같은 광고가 그대로 돌아온다.
+    // 바깥 SizedBox가 자리를 유지하므로 화면이 출렁이지 않는다. Android는 배너도 함께 흐려져 그대로 둔다.
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassBackdrop.openCount,
+      builder: (_, open, child) => SizedBox(
+        width: double.infinity,
+        height: _bannerAd!.size.height.toDouble(),
+        child: Offstage(offstage: open > 0, child: child),
+      ),
+      child: ad,
     );
   }
 }

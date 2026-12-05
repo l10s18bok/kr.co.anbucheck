@@ -12,8 +12,52 @@ import 'package:anbucheck/app/core/theme/app_colors.dart';
 /// 디자인 시스템의 "플로팅 요소에 Glassmorphism". 다이얼로그 라우트의 barrierColor는 투명으로 두고
 /// 이 위젯이 블러 층을 깐다 — 블러 층은 터치를 가로채지 않아(IgnorePointer) 바깥 탭으로 닫히는
 /// 기존 동작(barrierDismissible)은 그대로다. 라우트의 페이드 전환에 같이 실려 부드럽게 나타난다.
-class GlassBackdrop extends StatelessWidget {
+class GlassBackdrop extends StatefulWidget {
   const GlassBackdrop({super.key, required this.child});
+
+  final Widget child;
+
+  /// 지금 화면에 떠 있는 글래스 배경 수(다이얼로그·시트·스낵바 배경).
+  ///
+  /// iOS 배너 광고(AdMob)는 UIKit 플랫폼 뷰라 BackdropFilter 흐림이 먹지 않는다. 그래서 글래스가
+  /// 배너 위에 겹치면 반투명 시트 너머로 배너 자리가 또렷한 사각형("박스 뒤의 박스")으로 비친다.
+  /// [BannerAdWidget]이 이 값을 보고 0보다 크면 배너를 잠깐 숨긴다(자리는 유지).
+  /// 글래스를 띄우는 곳이 여러 군데라 띄우는 함수가 아니라 이 위젯의 생성·해제로 센다.
+  static final ValueNotifier<int> openCount = ValueNotifier<int>(0);
+
+  @override
+  State<GlassBackdrop> createState() => _GlassBackdropState();
+}
+
+class _GlassBackdropState extends State<GlassBackdrop> {
+  // initState·dispose는 프레임을 그리는 도중이라 여기서 바로 바꾸면 배너가 그 프레임 안에서
+  // 다시 그려지려다 "빌드 중 setState" 오류가 난다 — 이번 프레임이 끝난 뒤에 반영한다.
+  void _adjust(int delta) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final next = GlassBackdrop.openCount.value + delta;
+      GlassBackdrop.openCount.value = next < 0 ? 0 : next;
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _adjust(1);
+  }
+
+  @override
+  void dispose() {
+    _adjust(-1);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _GlassBackdropLayer(child: widget.child);
+}
+
+class _GlassBackdropLayer extends StatelessWidget {
+  const _GlassBackdropLayer({required this.child});
 
   final Widget child;
 
