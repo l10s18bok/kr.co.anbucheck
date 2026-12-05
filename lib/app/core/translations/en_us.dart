@@ -199,7 +199,7 @@ abstract class EnUs {
     // ── Guardian Add Subject ──
     'add_subject_title': 'Connect a loved one',
     'add_subject_guide_title': 'Enter the unique code and a nickname for the person you want to connect.',
-    'add_subject_guide_subtitle': 'Once connected, you can see their daily wellness check and step count.',
+    'add_subject_guide_subtitle': 'Once connected, you can see their daily wellness check and activity.',
     'add_subject_code_label': 'Unique code (7 characters)',
     'add_subject_code_info': 'The unique code is shown in your loved one\'s app.',
     'add_subject_alias_label': 'Nickname',

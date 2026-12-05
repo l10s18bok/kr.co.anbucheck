@@ -199,7 +199,7 @@ abstract class HiIn {
     // ── अभिभावक संरक्षित व्यक्ति जोड़ें ──
     'add_subject_title': 'प्रियजन जोड़ें',
     'add_subject_guide_title': 'जिस व्यक्ति से जुड़ना है, उसका यूनिक कोड और एक नाम डालें।',
-    'add_subject_guide_subtitle': 'जुड़ने के बाद आप हर दिन उनकी खैरियत की सूचना और क़दमों की गिनती देख सकते हैं।',
+    'add_subject_guide_subtitle': 'जुड़ने के बाद आप हर दिन उनकी खैरियत की सूचना और गतिविधि देख सकते हैं।',
     'add_subject_code_label': 'यूनिक कोड (7 अक्षर)',
     'add_subject_code_info': 'यूनिक कोड आपके प्रियजन के ऐप में दिखता है।',
     'add_subject_alias_label': 'नाम',

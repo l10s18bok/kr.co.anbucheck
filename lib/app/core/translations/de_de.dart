@@ -200,7 +200,7 @@ abstract class DeDe {
     // ── Schutzperson hinzufügen ──
     'add_subject_title': 'Person verbinden',
     'add_subject_guide_title': 'Geben Sie den Code und einen Namen der Person ein, mit der Sie sich verbinden möchten.',
-    'add_subject_guide_subtitle': 'Nach dem Verbinden sehen Sie das tägliche Lebenszeichen und die Schrittzahl der Person.',
+    'add_subject_guide_subtitle': 'Nach dem Verbinden sehen Sie das tägliche Lebenszeichen und die Aktivität der Person.',
     'add_subject_code_label': 'Code (7 Zeichen)',
     'add_subject_code_info': 'Den Code findet die Person in ihrer eigenen App.',
     'add_subject_alias_label': 'Name für diese Person',

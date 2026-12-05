@@ -199,7 +199,7 @@ abstract class IdId {
     // ── Pelindung Tambah Orang yang Dilindungi ──
     'add_subject_title': 'Tambah orang tersayang',
     'add_subject_guide_title': 'Masukkan kode unik dan nama panggilan orang yang ingin Anda hubungkan.',
-    'add_subject_guide_subtitle': 'Setelah terhubung, setiap hari Anda bisa melihat kabar dan jumlah langkahnya.',
+    'add_subject_guide_subtitle': 'Setelah terhubung, setiap hari Anda bisa melihat kabar dan tingkat aktivitasnya.',
     'add_subject_code_label': 'Kode unik (7 karakter)',
     'add_subject_code_info': 'Kode unik ada di aplikasi orang tersayang Anda.',
     'add_subject_alias_label': 'Nama panggilan',

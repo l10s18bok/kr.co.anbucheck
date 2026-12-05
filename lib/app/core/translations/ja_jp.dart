@@ -199,7 +199,7 @@ abstract class JaJp {
     // ── 見守られる方の追加 ──
     'add_subject_title': '見守られる方とつながる',
     'add_subject_guide_title': 'つながりたい見守られる方の固有コードと呼び名を入力してください。',
-    'add_subject_guide_subtitle': 'つながると、見守られる方の毎日の安否と歩数を確認できます。',
+    'add_subject_guide_subtitle': 'つながると、見守られる方の毎日の安否と活動量を確認できます。',
     'add_subject_code_label': '固有コード（7桁）',
     'add_subject_code_info': '固有コードは見守られる方のアプリで確認できます。',
     'add_subject_alias_label': '見守られる方の呼び名',

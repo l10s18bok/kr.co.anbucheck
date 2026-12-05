@@ -199,7 +199,7 @@ abstract class EsEs {
     // ── Agregar persona protegida ──
     'add_subject_title': 'Añadir un ser querido',
     'add_subject_guide_title': 'Escriba el código único y un apodo de la persona que quiere añadir.',
-    'add_subject_guide_subtitle': 'Una vez conectados, verá cada día su aviso y sus pasos.',
+    'add_subject_guide_subtitle': 'Una vez conectados, verá cada día su aviso y su actividad.',
     'add_subject_code_label': 'Código único (7 caracteres)',
     'add_subject_code_info': 'El código único aparece en la aplicación de su ser querido.',
     'add_subject_alias_label': 'Apodo',

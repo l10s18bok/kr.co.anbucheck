@@ -199,7 +199,7 @@ abstract class FrFr {
     // ── Ajouter une personne protégée ──
     'add_subject_title': 'Ajouter un proche',
     'add_subject_guide_title': 'Saisissez le code unique et un surnom pour le proche à ajouter.',
-    'add_subject_guide_subtitle': 'Une fois connecté, vous voyez chaque jour ses nouvelles et son nombre de pas.',
+    'add_subject_guide_subtitle': 'Une fois connecté, vous voyez chaque jour ses nouvelles et son activité.',
     'add_subject_code_label': 'Code unique (7 caractères)',
     'add_subject_code_info': 'Le code unique s\'affiche dans l\'application de votre proche.',
     'add_subject_alias_label': 'Surnom',

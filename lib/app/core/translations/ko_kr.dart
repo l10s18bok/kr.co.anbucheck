@@ -212,7 +212,7 @@ abstract class KoKr {
     // ── 보호자 대상자 추가 ──
     'add_subject_title': '보호 대상자 연결',
     'add_subject_guide_title': '연결할 보호 대상자의 고유 코드와 별칭을 입력해주세요.',
-    'add_subject_guide_subtitle': '연결하면 보호 대상자의 매일 안부와 걸음수를 확인할 수 있습니다.',
+    'add_subject_guide_subtitle': '연결하면 보호 대상자의 매일 안부와 활동량을 확인할 수 있습니다.',
     'add_subject_code_label': '고유 코드 (7자리)',
     'add_subject_code_info': '고유 코드는 보호 대상자 앱에서 확인할 수 있습니다.',
     'add_subject_alias_label': '보호 대상자 별칭',

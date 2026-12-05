@@ -199,7 +199,7 @@ abstract class TrTr {
     // ── Korunan Kişi Ekleme ──
     'add_subject_title': 'Yakın ekle',
     'add_subject_guide_title': 'Bağlanmak istediğiniz kişinin benzersiz kodunu ve bir takma ad girin.',
-    'add_subject_guide_subtitle': 'Bağlandıktan sonra her gün o kişiden gelen haberi ve adım sayısını görebilirsiniz.',
+    'add_subject_guide_subtitle': 'Bağlandıktan sonra her gün o kişiden gelen haberi ve etkinlik düzeyini görebilirsiniz.',
     'add_subject_code_label': 'Benzersiz kod (7 karakter)',
     'add_subject_code_info': 'Benzersiz kod, yakınınızın uygulamasında görünür.',
     'add_subject_alias_label': 'Takma ad',

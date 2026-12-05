@@ -200,7 +200,7 @@ abstract class ItIt {
     // ── Aggiunta assistito ──
     'add_subject_title': 'Aggiungi una persona cara',
     'add_subject_guide_title': 'Inserisca il codice univoco e un soprannome della persona da collegare.',
-    'add_subject_guide_subtitle': 'Una volta collegati, vedrà ogni giorno il suo check-in e i suoi passi.',
+    'add_subject_guide_subtitle': 'Una volta collegati, vedrà ogni giorno il suo check-in e la sua attività.',
     'add_subject_code_label': 'Codice univoco (7 caratteri)',
     'add_subject_code_info': 'Il codice univoco è visibile nell\'app della persona cara.',
     'add_subject_alias_label': 'Soprannome',

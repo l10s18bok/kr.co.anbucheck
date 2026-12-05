@@ -199,7 +199,7 @@ abstract class ViVn {
     // ── Them nguoi duoc bao ve ──
     'add_subject_title': 'Thêm người thân',
     'add_subject_guide_title': 'Nhập mã riêng và tên gọi của người bạn muốn kết nối.',
-    'add_subject_guide_subtitle': 'Sau khi kết nối, mỗi ngày bạn sẽ thấy tin bình an và số bước của người đó.',
+    'add_subject_guide_subtitle': 'Sau khi kết nối, mỗi ngày bạn sẽ thấy tin bình an và mức hoạt động của người đó.',
     'add_subject_code_label': 'Mã riêng (7 ký tự)',
     'add_subject_code_info': 'Mã riêng hiển thị trong ứng dụng của người thân.',
     'add_subject_alias_label': 'Tên gọi',

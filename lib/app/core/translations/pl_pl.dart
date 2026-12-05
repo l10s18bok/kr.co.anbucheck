@@ -199,7 +199,7 @@ abstract class PlPl {
     // ── Dodawanie podopiecznego ──
     'add_subject_title': 'Dodaj podopiecznego',
     'add_subject_guide_title': 'Wpisz unikalny kod i nazwę osoby, którą chcesz połączyć.',
-    'add_subject_guide_subtitle': 'Po połączeniu codziennie zobaczysz jej znak życia i liczbę kroków.',
+    'add_subject_guide_subtitle': 'Po połączeniu codziennie zobaczysz jej znak życia i aktywność.',
     'add_subject_code_label': 'Unikalny kod (7 znaków)',
     'add_subject_code_info': 'Unikalny kod jest widoczny w aplikacji podopiecznego.',
     'add_subject_alias_label': 'Nazwa podopiecznego',

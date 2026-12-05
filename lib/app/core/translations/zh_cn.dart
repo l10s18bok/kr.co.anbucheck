@@ -199,7 +199,7 @@ abstract class ZhCn {
     // ── 守护者添加被守护者 ──
     'add_subject_title': '连接被守护者',
     'add_subject_guide_title': '请输入要连接的被守护者的专属码和备注名。',
-    'add_subject_guide_subtitle': '连接后，可以查看被守护者每天的平安信息和步数。',
+    'add_subject_guide_subtitle': '连接后，可以查看被守护者每天的平安信息和活动量。',
     'add_subject_code_label': '专属码（7位）',
     'add_subject_code_info': '专属码可在被守护者的应用中查看。',
     'add_subject_alias_label': '被守护者备注名',

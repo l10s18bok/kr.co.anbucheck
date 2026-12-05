@@ -199,7 +199,7 @@ abstract class ZhTw {
     // ── 守護者新增被守護者 ──
     'add_subject_title': '連結被守護者',
     'add_subject_guide_title': '請輸入要連結的被守護者的專屬碼和備註名。',
-    'add_subject_guide_subtitle': '連結後，可以查看被守護者每天的平安訊息和步數。',
+    'add_subject_guide_subtitle': '連結後，可以查看被守護者每天的平安訊息和活動量。',
     'add_subject_code_label': '專屬碼（7碼）',
     'add_subject_code_info': '專屬碼可在被守護者的App中查看。',
     'add_subject_alias_label': '被守護者備註名',

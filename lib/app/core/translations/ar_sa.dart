@@ -211,7 +211,7 @@ abstract class ArSa {
     // ── إضافة شخص محمي ──
     'add_subject_title': 'إضافة شخص محمي',
     'add_subject_guide_title': 'أدخل الرمز الفريد واسمًا مختصرًا للشخص الذي تريد ربطه.',
-    'add_subject_guide_subtitle': 'بعد الربط، ترى كل يوم رسالة اطمئنانه وعدد خطواته.',
+    'add_subject_guide_subtitle': 'بعد الربط، ترى كل يوم رسالة اطمئنانه ومستوى نشاطه.',
     'add_subject_code_label': 'الرمز الفريد (7 خانات)',
     'add_subject_code_info': 'يظهر الرمز الفريد في تطبيق الشخص المحمي.',
     'add_subject_alias_label': 'اسم مختصر',

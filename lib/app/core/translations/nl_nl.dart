@@ -199,7 +199,7 @@ abstract class NlNl {
     // ── Beschermeling toevoegen ──
     'add_subject_title': 'Naaste toevoegen',
     'add_subject_guide_title': 'Voer de unieke code en een bijnaam in van de persoon die u wilt verbinden.',
-    'add_subject_guide_subtitle': 'Na het verbinden ziet u elke dag de check-in en het aantal stappen.',
+    'add_subject_guide_subtitle': 'Na het verbinden ziet u elke dag de check-in en de activiteit.',
     'add_subject_code_label': 'Unieke code (7 tekens)',
     'add_subject_code_info': 'De unieke code staat in de app van uw naaste.',
     'add_subject_alias_label': 'Bijnaam',

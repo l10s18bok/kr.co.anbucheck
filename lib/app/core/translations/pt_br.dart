@@ -199,7 +199,7 @@ abstract class PtBr {
     // ── Adicionar protegido ──
     'add_subject_title': 'Adicionar ente querido',
     'add_subject_guide_title': 'Digite o código único e um apelido da pessoa que você quer conectar.',
-    'add_subject_guide_subtitle': 'Depois de conectar, você vê todo dia o check-in e os passos dessa pessoa.',
+    'add_subject_guide_subtitle': 'Depois de conectar, você vê todo dia o check-in e a atividade dessa pessoa.',
     'add_subject_code_label': 'Código único (7 caracteres)',
     'add_subject_code_info': 'O código único aparece no app do seu ente querido.',
     'add_subject_alias_label': 'Apelido',

@@ -199,7 +199,7 @@ abstract class SvSe {
     // ── Lagg till skyddsperson ──
     'add_subject_title': 'Lägg till närstående',
     'add_subject_guide_title': 'Ange den unika koden och ett smeknamn för personen du vill koppla ihop dig med.',
-    'add_subject_guide_subtitle': 'När ni är ihopkopplade ser du varje dag personens incheckning och antal steg.',
+    'add_subject_guide_subtitle': 'När ni är ihopkopplade ser du varje dag personens incheckning och aktivitet.',
     'add_subject_code_label': 'Unik kod (7 tecken)',
     'add_subject_code_info': 'Den unika koden finns i din närståendes app.',
     'add_subject_alias_label': 'Smeknamn',
