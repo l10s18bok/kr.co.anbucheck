@@ -109,15 +109,25 @@ class SplashController extends BaseController {
 
           // 구독 만료/Grace Period(`subscription_*`)는 여기서 라우팅하지 않는다 —
           // kill 런치 시 기본 진입점인 대시보드에 머물러 구독 만료 배너([구독하기])가
-          // 그대로 노출된다(기존 동작 유지). 그 외 모든 푸시는 알림 목록으로.
+          // 그대로 노출된다(기존 동작 유지). 그 외 푸시는 알림 목록으로 — 단 어제 보낸 알림이고
+          // 오늘 목록이 비어 있을 것이면 대시보드에 머문다(아래).
           const guardianAlertTypes = {
             'alert', 'alert_urgent', 'alert_warning', 'alert_caution',
             'alert_emergency', 'alert_resolved', 'alert_cleared',
             'auto_report', 'manual_report', 'alert_info',
           };
+          final pendingSentAt = FcmService.pendingLaunchFcmSentAt;
+          FcmService.pendingLaunchFcmSentAt = null;
           if (guardianAlertTypes.contains(pendingFcm)) {
             // 펼친 폴더블이면 대시보드를 유지한 채 오른쪽 pane에, 아니면 기존처럼 push.
-            AppNav.pushFromLaunch(AppRoutes.guardianNotifications);
+            // 어제 보낸 알림이고 오늘 목록이 비어 있을 것이면 대시보드에 머문다 —
+            // 판단은 대시보드가 원래 하는 /subjects 조회에 합류해 그 응답으로만 한다.
+            FcmService.shouldOpenNotificationList(pendingSentAt).then((open) {
+              // 기다리는 사이 사용자가 대시보드를 떠났으면 그 화면을 덮지 않는다.
+              if (open && Get.currentRoute == AppRoutes.guardianDashboard) {
+                AppNav.pushFromLaunch(AppRoutes.guardianNotifications);
+              }
+            });
           } else if (pendingFcm == 'subject_safety_net') {
             // G+S 대상자 본인 안부유도 푸시(서버, Android)로 kill 런치된 경우 —
             // gs_deadman/safety_net 로컬 알림과 동일하게 dashboard를 base로 두고

@@ -34,10 +34,57 @@ class GuardianSubjectService extends GetxService {
       _lastFetched != null &&
       DateTime.now().difference(_lastFetched!) < _cacheDuration;
 
-  /// 대상자 목록 로드 (캐시 유효 시 API 미호출)
-  Future<void> load({bool force = false}) async {
-    if (!force && isFresh) return;
+  /// 진행 중인 조회. force가 아닌 호출은 새로 보내지 않고 이것을 함께 기다린다.
+  Future<void>? _inflight;
 
+  /// 대상자 목록 로드 (캐시 유효 시 API 미호출)
+  ///
+  /// force가 아니면 이미 진행 중인 조회에 합류한다 — 알림 탭 판단([hasTodayNotificationsHint])이
+  /// 대시보드 첫 조회와 겹쳐도 `/subjects`가 두 번 나가지 않게 하기 위함.
+  /// force 호출(푸시 수신 직후 갱신 등)은 기존대로 항상 새로 조회한다.
+  Future<void> load({bool force = false}) {
+    if (!force && isFresh) return Future.value();
+    final running = _inflight;
+    if (!force && running != null) return running;
+    final f = _fetch();
+    _inflight = f;
+    // whenComplete가 만드는 파생 future는 쓰지 않는다 — 오류는 반환한 f로 호출부가 받는다.
+    f.whenComplete(() {
+      if (identical(_inflight, f)) _inflight = null;
+    }).ignore();
+    return f;
+  }
+
+  /// 오늘 알림 목록에 카드가 하나라도 있을 것인가 — 서버 알림 목록을 따로 조회하지 않고
+  /// 대상자 목록(`/subjects`)만으로 추정한다. 보호자가 **어제 온** 알림을 오늘 탭했을 때
+  /// 빈 알림 페이지로 보내지 않기 위해 쓴다.
+  ///
+  /// 근거(서버): 정상 안부마다 그날 목록에 '안부 확인' 카드가 저장되고(last_seen 갱신),
+  /// 긴급·미수신 경고는 진행 중 경고(status ≠ normal)를 만든다. 서버 목록은 기기 시간 0시
+  /// 이후만 돌려주므로 last_seen도 기기 시간 날짜로 비교한다.
+  ///
+  /// 조회에 실패하면(캐시가 신선하지 않으면) true — 오늘 긴급 알림을 가리는 것보다
+  /// 빈 화면을 보여 주는 쪽이 안전하다.
+  Future<bool> hasTodayNotificationsHint() async {
+    try {
+      await load().timeout(const Duration(seconds: 8));
+    } catch (_) {}
+    if (!isFresh) return true;
+    final now = DateTime.now();
+    for (final s in subjects) {
+      if (!s.isNormal) return true;
+      final seen = DateTime.tryParse(s.lastSeen ?? '')?.toLocal();
+      if (seen != null &&
+          seen.year == now.year &&
+          seen.month == now.month &&
+          seen.day == now.day) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> _fetch() async {
     final deviceToken = await _tokenDs.getDeviceToken();
     if (deviceToken == null) return;
 
