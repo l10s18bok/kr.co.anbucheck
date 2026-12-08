@@ -339,8 +339,11 @@ class SplitPaneState {
       case AppRoutes.guardianConnectionManagement:
       case AppRoutes.guardianAddSubject:
         return 1;
-      case AppRoutes.guardianNotifications:
       case AppRoutes.guardianEmergencyMap:
+        // 연결관리 카드에서 연 저장 위치는 연결 탭에 머문다.
+        final a = s.arguments;
+        return (a is Map && a['isSaved'] == true) ? 1 : 2;
+      case AppRoutes.guardianNotifications:
         return 2;
       case AppRoutes.guardianSettings:
         return 3;

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:anbucheck/app/core/services/subscription_service.dart';
 import 'package:anbucheck/app/data/datasources/local/nickname_local_datasource.dart';
+import 'package:anbucheck/app/data/datasources/local/saved_location_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/subject_order_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/subject_phone_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
@@ -16,6 +17,7 @@ class GuardianSubjectService extends GetxService {
   final _nicknameDs = NicknameLocalDatasource();
   final _phoneDs = SubjectPhoneLocalDatasource();
   final _orderDs = SubjectOrderLocalDatasource();
+  final _locationDs = SavedLocationLocalDatasource();
   final _subjectDs = SubjectRemoteDatasource();
 
   /// 보호자가 지정한 invite_code 표시 순서 인덱스 (정렬 키)
@@ -90,6 +92,10 @@ class GuardianSubjectService extends GetxService {
 
     isLoading.value = true;
     try {
+      // 정리 대상은 요청 **전에** 있던 코드만 — 요청 중 대상자 추가 화면이 막 저장한 연락처를
+      // 이전 목록 기준으로 지우지 않게 한다.
+      final phoneCodesBefore = (await _phoneDs.getAll()).keys.toSet();
+      final locationCodesBefore = (await _locationDs.getAll()).keys.toSet();
       final data = await _subjectDs.getSubjects(deviceToken);
       final nicknames = await _nicknameDs.getAll();
       final phones = await _phoneDs.getAll();
@@ -141,6 +147,14 @@ class GuardianSubjectService extends GetxService {
 
       subjects.value = loaded;
       _rebuildOrderIndex();
+
+      // 서버 목록에서 사라진 대상자(다른 기기·서버에서 해제 등)의 연락처·저장 위치 정리.
+      // 응답에 목록이 실제로 있을 때만 — 형식이 어긋난 응답으로 전부 지우지 않게.
+      if (data['subjects'] is List) {
+        final current = loaded.map((s) => s.inviteCode).toSet();
+        await _phoneDs.removeAll(phoneCodesBefore.difference(current));
+        await _locationDs.removeAll(locationCodesBefore.difference(current));
+      }
 
       maxSubjects.value = data['max_subjects'] as int? ?? 5;
       canAddMore.value = data['can_add_more'] as bool? ?? true;

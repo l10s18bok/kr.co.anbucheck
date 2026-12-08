@@ -8,7 +8,8 @@ import 'package:anbucheck/app/core/theme/app_colors.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 import 'package:anbucheck/app/modules/guardian_emergency_map/controllers/guardian_emergency_map_controller.dart';
 
-class GuardianEmergencyMapPage extends GetWidget<GuardianEmergencyMapController> {
+class GuardianEmergencyMapPage
+    extends GetWidget<GuardianEmergencyMapController> {
   const GuardianEmergencyMapPage({super.key});
 
   @override
@@ -16,9 +17,13 @@ class GuardianEmergencyMapPage extends GetWidget<GuardianEmergencyMapController>
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: Text(controller.isShare.value
-            ? 'location_share_map_title'.tr
-            : 'emergency_map_title'.tr),
+        title: Text(
+          controller.isSaved.value
+              ? 'saved_location_map_title'.tr
+              : controller.isShare.value
+              ? 'location_share_map_title'.tr
+              : 'emergency_map_title'.tr,
+        ),
         backgroundColor: AppColors.guardianPrimary,
         foregroundColor: AppColors.guardianOnPrimary,
         leading: IconButton(
@@ -85,6 +90,35 @@ class _BottomInfoCard extends StatelessWidget {
         final name = controller.displayName;
         final acc = controller.accuracy.value;
         final captured = controller.capturedAt.value;
+        final saved = controller.savedHere.value;
+        // 이 위치 저장 — 마지막 정보 줄(정확도, 없으면 수집 시각)의 오른쪽 끝에 둔다.
+        // 대상자별 마지막 1건, 연결관리 카드의 위치 아이콘에서 다시 본다.
+        final Widget? saveButton = controller.canSave
+            ? TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.guardianPrimary,
+                  disabledForegroundColor: AppColors.textSecondary,
+                  // 테마 기본 크기(가로 무한·높이 64)를 쓰면 줄 안에 못 들어간다.
+                  minimumSize: Size(0, 36.h),
+                  padding: EdgeInsets.symmetric(horizontal: 8.w),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: saved ? null : controller.saveLocation,
+                icon: Icon(
+                  saved
+                      ? Icons.bookmark_added_rounded
+                      : Icons.bookmark_add_outlined,
+                  size: 18.w,
+                ),
+                label: Text(
+                  saved
+                      ? 'saved_location_saved_state'.tr
+                      : 'saved_location_save_button'.tr,
+                  style: AppTextTheme.bodyMedium(fw: FontWeight.w600),
+                ),
+              )
+            : null;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -98,12 +132,14 @@ class _BottomInfoCard extends StatelessWidget {
             _infoRow(
               label: 'emergency_map_captured_at_label'.tr,
               value: _formatCaptured(captured),
+              trailing: acc == null ? saveButton : null,
             ),
             if (acc != null) ...[
               SizedBox(height: 6.h),
               _infoRow(
                 label: 'emergency_map_accuracy_label'.tr,
                 value: '±${acc.toStringAsFixed(0)}m',
+                trailing: saveButton,
               ),
             ],
             SizedBox(height: 16.h),
@@ -126,9 +162,15 @@ class _BottomInfoCard extends StatelessWidget {
     );
   }
 
-  Widget _infoRow({required String label, required String value}) {
+  Widget _infoRow({
+    required String label,
+    required String value,
+    Widget? trailing,
+  }) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: trailing == null
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       children: [
         SizedBox(
           width: 80.w,
@@ -146,6 +188,7 @@ class _BottomInfoCard extends StatelessWidget {
             ),
           ),
         ),
+        if (trailing != null) trailing,
       ],
     );
   }
@@ -182,7 +225,8 @@ class _ResumeSafeMap extends StatefulWidget {
   State<_ResumeSafeMap> createState() => _ResumeSafeMapState();
 }
 
-class _ResumeSafeMapState extends State<_ResumeSafeMap> with WidgetsBindingObserver {
+class _ResumeSafeMapState extends State<_ResumeSafeMap>
+    with WidgetsBindingObserver {
   int _generation = 0;
 
   @override

@@ -33,6 +33,18 @@ class SubjectPhoneLocalDatasource {
     await prefs.setString(_key, jsonEncode(all));
   }
 
+  /// 목록에서 사라진 대상자 정리용 — 주어진 코드만 지운다.
+  Future<void> removeAll(Iterable<String> inviteCodes) async {
+    final all = await getAll();
+    var changed = false;
+    for (final c in inviteCodes) {
+      if (all.remove(c) != null) changed = true;
+    }
+    if (!changed) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, jsonEncode(all));
+  }
+
   Future<void> clearAll() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_key);

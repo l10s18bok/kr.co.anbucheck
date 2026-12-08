@@ -23,7 +23,10 @@ class EmergencyLocation {
         'latitude': latitude,
         'longitude': longitude,
         if (accuracyMeters != null) 'accuracy_meters': accuracyMeters,
-        if (capturedAt != null) 'captured_at': capturedAt!.toIso8601String(),
+        // UTC(…Z)로 보낸다 — 로컬 시각을 오프셋 없이 보내면 서버가 UTC로 저장해
+        // 보호자 지도의 수집 시각이 시간대만큼 밀려 보였다(KST +9시간, 2026-12-08 발견).
+        if (capturedAt != null)
+          'captured_at': capturedAt!.toUtc().toIso8601String(),
       };
 }
 

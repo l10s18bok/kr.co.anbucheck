@@ -14,7 +14,9 @@ import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/data/datasources/local/heartbeat_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/heartbeat_lock_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/nickname_local_datasource.dart';
+import 'package:anbucheck/app/data/datasources/local/saved_location_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/subject_order_local_datasource.dart';
+import 'package:anbucheck/app/data/datasources/local/subject_phone_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/device_remote_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/user_remote_datasource.dart';
@@ -218,6 +220,9 @@ class GuardianSettingsController extends BaseController {
       try { await LocalAlarmService.cancelTrialEnded(); } catch (_) {}
       try { await NicknameLocalDatasource().clearAll(); } catch (_) {}
       try { await SubjectOrderLocalDatasource().clearAll(); } catch (_) {}
+      // 보호자 기기에만 둔 대상자 연락처·저장 위치도 계정과 함께 지운다.
+      try { await SubjectPhoneLocalDatasource().clearAll(); } catch (_) {}
+      try { await SavedLocationLocalDatasource().clearAll(); } catch (_) {}
 
       // 서비스 인메모리 캐시도 초기화 — permanent 등록이라 컨트롤러 해제되어도 유지됨
       try { _svc.clearCache(); } catch (_) {}

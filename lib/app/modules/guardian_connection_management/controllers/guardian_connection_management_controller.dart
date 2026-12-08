@@ -7,6 +7,7 @@ import 'package:anbucheck/app/core/base/base_controller.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/core/services/guardian_subject_service.dart';
 import 'package:anbucheck/app/data/datasources/local/nickname_local_datasource.dart';
+import 'package:anbucheck/app/data/datasources/local/saved_location_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/subject_phone_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/subject_remote_datasource.dart';
@@ -26,6 +27,7 @@ class GuardianConnectionManagementController extends BaseController {
   final _tokenDs = TokenLocalDatasource();
   final _nicknameDs = NicknameLocalDatasource();
   final _phoneDs = SubjectPhoneLocalDatasource();
+  final _locationDs = SavedLocationLocalDatasource();
   final _subjectDs = SubjectRemoteDatasource();
 
   @override
@@ -120,6 +122,7 @@ class GuardianConnectionManagementController extends BaseController {
       await _subjectDs.unlinkSubject(deviceToken, subject.guardianId);
       await _nicknameDs.remove(subject.code);
       await _phoneDs.remove(subject.code);
+      await _locationDs.remove(subject.code);
       _svc.removeByGuardianId(subject.guardianId);
       _subjects.removeAt(index);
       AppSnackbar.show('common_complete'.tr, 'connection_unlink_success'.tr);
@@ -128,6 +131,29 @@ class GuardianConnectionManagementController extends BaseController {
     } finally {
       isLoading = false;
     }
+  }
+
+  /// 카드의 위치 아이콘 — 알림 지도에서 "이 위치 저장"으로 남긴 마지막 위치를 연다.
+  /// 저장한 적이 없으면 어디서 저장하는지 안내만 한다.
+  Future<void> openSavedLocation(int index) async {
+    final subject = _subjects[index];
+    final saved = await _locationDs.get(subject.code);
+    if (saved == null) {
+      AppSnackbar.show('common_notice'.tr, 'saved_location_none'.tr);
+      return;
+    }
+    AppNav.toNamed(
+      AppRoutes.guardianEmergencyMap,
+      arguments: {
+        'lat': saved.lat,
+        'lng': saved.lng,
+        'accuracy': saved.accuracy,
+        'capturedAt': saved.capturedAt,
+        'subjectNickname': subject.alias,
+        'inviteCode': subject.code,
+        'isSaved': true,
+      },
+    );
   }
 
   dynamic _buildConfirmDialog(String alias) {
