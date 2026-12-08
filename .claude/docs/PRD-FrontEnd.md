@@ -1197,10 +1197,22 @@ Day 8+: 추가 알림 없음 (향후 정책 변경 가능)
 - ⚠️ **재전달 차단**: 최근 앱 목록에서 다시 열면 Android가 처음 launch intent를 extra째 다시 준다. v2 영수증 탭 타입은 `MainActivity`가 `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`면 무시하고(로컬 알림은 flutter_local_notifications가 이미 거른다), Dart 표시는 2분이 지나거나 화면이 끝내 준비되지 않으면 버린다 — 남은 표시가 나중에 탭 없이 위치를 보내지 않게
 - **처리 한 곳**: 진입점(콜드 스타트·백그라운드·포그라운드 × iOS·Android·v2)은 `LocationShareService.noteTap`으로 표시만 남기고, `consumePendingTap`이 1회 처리한다. 소비는 탭 처리 직후(앱이 이미 앞에 있을 때)와 홈 컨트롤러의 안부 재확인 직후(`_sendAndConsumeSafetyNetDialog`·`refreshAndForceSend`) 양쪽에서 시도하고 먼저 온 쪽이 처리한다. 전달 완료 표시가 미전송 표시보다 우선한다
 - ⚠️ **안부 경로와 섞지 않는다.** `HeartbeatService`를 부르지 않는다 — 오늘 보냈다는 표시·워커 예약·보류 큐를 건드리면 정시 안부가 소비된다(수동 안부가 그렇다). 서버 `POST /location-share`도 `last_seen`·경고·`suspicious_count`를 건드리지 않는다(건드리면 iOS 정각 트리거·v2 구제·미수신 체크가 그날 그 기기를 건너뛴다). 실패해도 보류 큐에 넣지 않는다 — 시간이 지난 위치는 의미가 없다
-- **위치 획득**: 긴급 버튼과 같은 `captureEmergencyLocation()`(포그라운드, 권한 요청 → lastKnown → getCurrent 10초). 못 얻으면 `location_share_no_location`, 연결 보호자 0명이면 `location_share_no_guardian`, 서버 실패면 `location_share_failed`, 성공이면 `location_share_sent`
+- **위치 획득**: 긴급 버튼과 같은 `captureEmergencyLocation()`(포그라운드, 권한 요청 → lastKnown → getCurrent 10초). 수집 시각 `captured_at`은 **UTC(`toUtc().toIso8601String()`, …Z)로 보낸다** — 1.3.8까지는 현지 시각을 오프셋 없이 보내 서버가 UTC로 저장했고 보호자 지도에 시간대만큼(KST +9시간) 늦게 보였다(2026-12-08 실측, 1.3.9 수정). 서버는 오프셋 없는 값을 버리므로 구버전 앱의 위치는 보호자 화면에 **수신 시각**으로 보인다(PRD-BackEnd §4.7). 못 얻으면 `location_share_no_location`, 연결 보호자 0명이면 `location_share_no_guardian`, 서버 실패면 `location_share_failed`, 성공이면 `location_share_sent`
 - **보호자 쪽**: Push type `location_share`(제목 "📍 현재 위치 공유", 본문 `push_location_share_body` = 앱 `noti_location_share_body`) → 탭하면 알림 목록. 목록 카드에 [🗺️ 위치 보기] → 긴급 지도 화면 재사용(`isShare: true`면 제목 `location_share_map_title`). 등급은 `info`(보호자 '정보' 스위치·방해 금지 시간을 따른다). 구독 만료 보호자에게는 Push가 가지 않는다(기존 정책). iOS 확장 허용목록에 `location_share` 추가(피기백 — 자주 오는 알림이 APNs 칸을 덮어도 그 보호자의 안부가 함께 나간다)
-- **보관**: 위치는 `notification_events`의 location_* 칸에 저장되어 긴급 위치와 같이 **기기 로컬 자정에 삭제**된다
+- **보관**: 위치는 `notification_events`의 location_* 칸에 저장되어 긴급 위치와 같이 **기기 로컬 자정에 삭제**된다. 단 보호자가 지도에서 [이 위치 저장]을 누르면 그 1건은 보호자 기기에 남는다(§2.5.4)
 - 기존 보호자 알림(오늘 안부 확인 완료·경고·정상 복귀)은 그대로다 — 위치를 보낸 날 보호자는 위치 공유 알림을 **추가로** 받는다
+
+### 2.5.4 보호자 "이 위치 저장" (2026-12-08, 1.3.9)
+
+서버의 위치는 자정에 지워지므로, 보호자가 대상자가 보낸 위치(긴급 도움 요청·안부 알림 탭 위치 공유)를 **나중에 다시 보고 싶을 때** 보호자 기기에 남겨 둔다.
+
+- **저장**: 알림 목록 [🗺️ 위치 보기] → 지도 화면(`guardian_emergency_map`) 하단 정보 칸의 **정확도 줄 오른쪽 끝**(정확도가 없으면 수집 시각 줄)에 [이 위치 저장](`saved_location_save_button`). 누르면 스낵바 `saved_location_saved_body`, 버튼은 [저장됨](`saved_location_saved_state`, 비활성)으로 바뀐다. 이미 저장된 그 위치(좌표+수집 시각이 같음)를 다시 열어도 [저장됨]으로 보인다. 초대 코드를 모르는 알림이면 버튼을 그리지 않는다
+- **대상자별 마지막 1건만** — `SavedLocationLocalDatasource`(SharedPreferences `subject_saved_locations`, `invite_code` → `{lat, lng, accuracy, captured_at(UTC)}`). 새로 저장하면 덮어쓴다. **서버에 보내지 않는다.** 따로 지우는 기능은 두지 않는다(사용자 결정)
+- **다시 보기**: 연결관리 대상자 카드의 위치 버튼(§9.6.2) → 같은 지도 화면을 `isSaved: true`로 연다 — 제목 `saved_location_map_title`("마지막으로 저장한 위치"), 저장 버튼 없음, 대상자 이름은 현재 별칭. 저장된 위치가 없으면 지도 대신 `saved_location_none` 안내만 띄운다. 넓은 화면(분할)에서는 `isSaved`면 오른쪽 pane이 **연결 탭**으로 강조된다(`SplitPaneState.tab`)
+- **구독 만료 보호자도 볼 수 있다**(사용자 결정) — 로컬 데이터라 구독 마스킹(§9.8) 대상이 아니다
+- **대상자의 동의 절차는 두지 않는다**(사용자 결정) — 대상자가 직접 보낸 위치를 받는 쪽이 보관하는 것이므로, 개인정보처리방침에 고지만 한다(2026-12-08, 제8조 기기 내 저장 + 12월 8일 추가 안내)
+- **정리**: 연결 해제(§3.7)·탈퇴·모드 변경 때 지우고, 서버 목록에서 사라진 대상자도 지운다(연락처와 같은 규칙, §9.6). Android는 `allowBackup=false`, iOS는 UserDefaults라 기기 백업에 포함될 수 있다(처리방침에 명시)
+- 홈페이지 FAQ "평소에도 위치를 보고 있나요?"가 이 동작을 설명한다 — 저장 개수·서버 미전송을 바꾸면 그 답과 처리방침도 같이 고친다
 
 ## 3. 오탐 방지 및 감지 정확도 향상
 
@@ -1744,6 +1756,7 @@ Authorization: Bearer <device_token> → 항상 유효
 **앱(클라이언트) 처리:**
 - 서버 DELETE `/api/v1/subjects/{guardian_id}/unlink` 호출
 - `NicknameLocalDatasource`에서 해당 `invite_code` 별칭 삭제
+- `SubjectPhoneLocalDatasource`(연락처)·`SavedLocationLocalDatasource`(저장한 위치, §2.5.4)에서 해당 `invite_code` 삭제
 - `GuardianSubjectService` 인메모리 캐시에서 제거
 
 **서버 처리:**
@@ -2495,7 +2508,26 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 - 입력은 **20자로 제한**(`LengthLimitingTextInputFormatter(20)`, 연결관리의 별칭 수정 다이얼로그도 동일). 서버가 저장 시 20자에서 절단하므로 입력단을 맞춰 사용자가 잘림을 나중에 발견하지 않게 한다. 글자수 카운터를 노출하지 않으려고 `maxLength` 대신 formatter를 쓴다
 - **저장 위치**: 로컬(`NicknameLocalDatasource`)이 원본이고, 서버에는 Push 본문 렌더링용 사본이 동기화된다(§9.6.1)
 - **연락처는 선택 입력이며 로컬 전용**(`SubjectPhoneLocalDatasource`, 서버에 올리지 않는다). 대시보드 주의 카드의 [전화] 버튼이 이 값을 쓴다 — 저장돼 있으면 `PhoneUtils.callDirectly`로 바로 걸고, **비어 있으면 `pickContactAndCall`로 시스템 연락처 선택 화면이 뜬다**(권한 불필요). 안내 문구(`add_subject_phone_info`)가 이 두 갈래를 그대로 설명하므로, 폴백 동작을 바꾸면 20개 언어 문구도 같이 고쳐야 한다. 라벨(`add_subject_phone_label`)이 "(선택)"을 달고 있으므로 안내 문구에 "선택 사항"을 다시 쓰지 말 것(중복)
+- **연락처·저장 위치 정리 규칙**(2026-12-08): 연결 해제(§3.7), 탈퇴(`guardian_settings_controller`), 모드 변경(`mode_select_controller`의 역할 전환 재등록) 때 `clearAll`/`remove`. 그리고 `GuardianSubjectService._fetch`가 서버 목록에서 사라진 대상자(다른 기기·대상자 탈퇴 등)의 값을 지운다 — ⚠️ **지울 대상은 요청 _전에_ 읽어 둔 키만**이다. 요청 중에 대상자 추가 화면이 막 저장한 연락처를 이전 목록 기준으로 지우지 않기 위해서다. 응답에 `subjects` 목록이 실제로 있을 때만 정리한다. 별칭(`nicknames`)은 서버 동기화 스냅샷과 얽혀 있어 이 정리에 넣지 않았다
 - 연결 완료 시 result=true 반환 → 대시보드에서 목록 즉시 갱신
+
+#### 9.6.2 연결관리 대상자 카드 (2026-12-08, 1.3.9)
+
+```
+┌──────────────────────────────────┐   ← 1px 테두리(outlineVariant) — 사용자 요청으로 디자인 시스템 예외
+│  ╭───╮   엄마                     │   별칭 15sp 굵게
+│  │ 👤 │   매일 오후 6:00            │   보고시각: 비활성 톤(textTertiary)
+│  ╰───╯                            │
+│ P3Q-8VBN        [✎] [📍] [🗑]     │   아이콘 버튼: 테두리, 오른쪽 정렬, 편집·위치·삭제 순서
+└──────────────────────────────────┘
+```
+
+- **왼쪽 열**: 사람 아이콘(강조색 `0xFF4355B9`, 바깥 원형 테두리)과 그 **아래** 안전코드(강조색·굵게·13sp). 열 폭을 고정(76w)해 코드 글자 폭이 달라도 카드마다 별칭 시작선이 같다. 사람 아이콘·코드 덩어리는 카드 높이의 가운데
+- **오른쪽 열**: 별칭(한 줄, 넘치면 말줄임) → 보고시각(`connection_heartbeat_schedule`, 기기가 연결된 대상자만) → 아이콘 줄(간격 12, 오른쪽 정렬)
+- **위치 버튼은 항상 보인다** — 저장한 위치가 없으면 `saved_location_none` 안내(기능을 찾을 수 있게). 탭할 때마다 로컬 저장소를 새로 읽으므로 지도에서 막 저장한 것도 바로 열린다
+- **카드 전체가 길게 눌러 순서 바꾸기 영역**(`ReorderableDelayedDragStartListener`). 아이콘 위에서 길게 눌러도 끌기가 시작된다(짧게 누르면 각 버튼 동작) — 확인 후 그대로 두기로 함
+- **옛 하단 띠 "안부 보고시간은 [보호 대상자] 앱에서만 변경 가능합니다"(`connection_time_change_note`)는 편집 창으로 옮겼다** — 연락처 안내(`add_subject_phone_info`) **위**에 같은 (i) 행으로, 기기가 연결된 대상자에게만. 라벨(`connection_subject_label`)만 굵게, 번역문의 `@label` 자리에 끼운다
+- ⚠️ 홈페이지 「최대 5명」 목업(averic-lab `i18n/template.html` `.kcard`)이 이 카드를 그대로 재현한다 — 배치를 바꾸면 그쪽도 같이 고친다. `connection_heartbeat_schedule`은 웹 키 계약 키라 이름을 바꾸지 말 것
 
 #### 9.6.1 별칭 서버 동기화 (Push의 "누구의 알림인지")
 
