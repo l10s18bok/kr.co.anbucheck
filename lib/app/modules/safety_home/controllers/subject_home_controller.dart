@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import 'package:anbucheck/app/core/services/fcm_service.dart';
 import 'package:anbucheck/app/core/services/heartbeat_service.dart';
 import 'package:anbucheck/app/core/services/heartbeat_worker_service.dart';
 import 'package:anbucheck/app/core/services/local_alarm_service.dart';
+import 'package:anbucheck/app/core/services/location_share_service.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/core/utils/time_utils.dart';
 import 'package:anbucheck/app/data/datasources/local/heartbeat_local_datasource.dart';
@@ -68,6 +70,8 @@ class SubjectHomeController extends SafetyHomeBaseController {
     await _checkAndSendHeartbeat();
     FcmService.consumeSafetyNetHighlightIfPending(
         ok: isReportedToday || isScheduleInFuture);
+    // 안부 알림 탭으로 들어왔으면 위치 공유(전달 완료 → 바로 / 미전송 → 물어본 뒤). 안부 재확인 뒤에 둔다.
+    unawaited(LocationShareService.consumePendingTap());
   }
 
   @override

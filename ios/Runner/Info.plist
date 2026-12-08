@@ -54,9 +54,9 @@
 		<key>NSMotionUsageDescription</key>
 		<string>걸음수를 감지하여 활동 여부를 확인하는 데 사용됩니다</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
-		<string>긴급 도움 요청 시 현재 위치를 보호자에게 전달하여 빠른 이동을 돕습니다. 평상시에는 위치를 수집하지 않습니다.</string>
+		<string>긴급 도움을 요청하거나 안부 알림을 터치해 위치를 보낼 때만 현재 위치를 보호자에게 전달합니다. 그 외에는 위치를 수집하지 않습니다.</string>
 		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-		<string>긴급 도움 요청 시 현재 위치를 보호자에게 전달하여 빠른 이동을 돕습니다. 이 앱은 백그라운드에서 위치를 추적하지 않습니다.</string>
+		<string>긴급 도움을 요청하거나 안부 알림을 터치해 위치를 보낼 때만 현재 위치를 보호자에게 전달합니다. 이 앱은 백그라운드에서 위치를 추적하지 않습니다.</string>
 		<key>UIBackgroundModes</key>
 		<array>
 			<string>remote-notification</string>

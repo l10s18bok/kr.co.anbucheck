@@ -1,6 +1,6 @@
 "CFBundleDisplayName" = "Anbu";
 "CFBundleName" = "Anbu";
 "NSMotionUsageDescription" = "用于统计步数，了解每天的活动情况。";
-"NSLocationWhenInUseUsageDescription" = "仅在您发出紧急求助时，把当前位置发送给守护者，方便他们尽快赶到。其他时候不会收集位置信息。";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "仅在您发出紧急求助时，才会把位置发送给守护者。本应用不会在后台追踪您的位置。";
+"NSLocationWhenInUseUsageDescription" = "仅在您发出紧急求助，或点按平安通知发送位置时，才会把当前位置发送给守护者。其他时候不会收集位置信息。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "仅在您发出紧急求助，或点按平安通知发送位置时，才会把位置发送给守护者。本应用不会在后台追踪您的位置。";
 "NSUserTrackingUsageDescription" = "用于展示更符合您兴趣的广告。拒绝后应用仍可正常使用。";

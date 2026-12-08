@@ -453,7 +453,10 @@ class _NotificationCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (item.messageKey == 'emergency' && item.hasLocation) ...[
+            // 지도 버튼 — 긴급 요청 위치 + 대상자가 안부 알림을 탭해 보낸 위치 공유(2026-12-07).
+            if ((item.messageKey == 'emergency' ||
+                    item.messageKey == 'location_share') &&
+                item.hasLocation) ...[
               SizedBox(height: 8.h),
               Align(
                 alignment: Alignment.centerLeft,
@@ -468,6 +471,8 @@ class _NotificationCard extends StatelessWidget {
                         'capturedAt': item.locationCapturedAt ?? item.receivedAt,
                         'subjectNickname': item.nickname ?? '',
                         'inviteCode': item.inviteCode ?? '',
+                        // 지도 제목 — 위치 공유는 '긴급 위치'가 아니다.
+                        'isShare': item.messageKey == 'location_share',
                       },
                     );
                   },
@@ -520,6 +525,7 @@ class _NotificationCard extends StatelessWidget {
                                   ? (p['note'] as String).trim()
                                   : 'noti_emergency_body'.tr,
       'resolved'            => 'noti_resolved_body'.tr,
+      'location_share'      => 'noti_location_share_body'.tr,
       'cleared_by_guardian' => 'noti_cleared_by_guardian_body'.tr,
       _                     => item.body,
     };
@@ -574,6 +580,7 @@ class _NotificationCard extends StatelessWidget {
 
   IconData get _icon {
     if (item.messageKey == 'steps') return Icons.directions_walk_rounded;
+    if (item.messageKey == 'location_share') return Icons.place_rounded;
     return switch (_displayLevel) {
       _DisplayLevel.urgent  => Icons.error_rounded,
       _DisplayLevel.warning => Icons.warning_amber_rounded,

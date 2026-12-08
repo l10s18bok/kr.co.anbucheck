@@ -32,6 +32,9 @@ final class NotificationService: UNNotificationServiceExtension {
     /// 그 뒤의 부가 작업(지난 걸음수 채우기)이 예산을 넘겨도 **표시 결과를 바꾸지 않기
     /// 위해** 예산 타이머가 이 값을 본다 — 안부는 이미 나갔으므로 "전달 완료"가 사실이다.
     private var heartbeatSent = false
+    /// 오늘 정시 트리거로 전송을 시도했다(잠금 획득 후). 실패로 끝나면 원본(미전송 문구)이 뜨므로
+    /// 오늘치 오프라인 폴백을 정리한다 — [finish] 참조.
+    private var todayTriggerRun = false
 
     /// 뒤늦게 배달된 경고(`alert_caution/warning/urgent`)에 얹힌 실행인가.
     /// 이미 늦은 경고를 더 늦추지 않도록 여러 날 채우기를 건너뛴다(어제 하루치는 기존대로).
@@ -104,6 +107,7 @@ final class NotificationService: UNNotificationServiceExtension {
             "battery_dead",
             "alert_resolved",   // 정상 복귀
             "alert_cleared",    // 보호자 경고 클리어
+            "location_share",   // 대상자 위치 공유(2026-12-07) — 긴급 아님. 자주 올 수 있어 APNs 칸을 덮는다
         ]
         // ★ 뒤늦게 배달된 경고 — 2026-09-16 추가.
         //
@@ -220,6 +224,7 @@ final class NotificationService: UNNotificationServiceExtension {
             return
         }
 
+        self.todayTriggerRun = isTrigger
         collectSteps { steps in
             self.diag += " steps=\(steps.map(String.init) ?? "?")"
             self.send(store: store, steps: steps) { ok in
@@ -350,15 +355,41 @@ final class NotificationService: UNNotificationServiceExtension {
         // ⚠️ 피기백은 **성공해도 원본을 그대로 배달한다.** 이 알림의 본래 용도(보호자
         // 리포트·배터리 안내 등)가 우선이고, 안부 전송은 그 뒤에 조용히 얹힌 것이다.
         guard success, !piggyback, !recoveryMode, let body = mutable else {
+            // ★ 미전송 알림은 하나만 (2026-12-08). 오늘 정시 트리거로 보내다 실패하면 원본("💗 안부 확인이
+            // 필요합니다 / 터치해 주세요")이 뜬다. 오늘치 오프라인 폴백(+45분, 같은 뜻)까지 뜨면 2개가 되므로
+            // 오늘치(예약·이미 뜬 것)를 지우고, 여러 날 쌓인 지난 폴백도 지운다 — 원본이 그 안내를 대신한다.
+            // ⚠️ 폴백을 없애는 것이 아니다: **푸시가 도착해 원본이 뜨는 날에만** 오늘치를 지운다. 푸시가 오지
+            // 않은 날(망 없음·APNs 칸 덮어쓰기)은 폴백이 그대로 유일한 안내다(CLAUDE.md iOS 확장 규칙).
+            // 원본은 collapse-id 한 칸이라 다음 날 트리거가 덮어쓴다. 다음 날 폴백은 그대로 예약돼 있다.
+            if !success && todayTriggerRun && !piggyback && !recoveryMode {
+                HeartbeatStore.clearTodayOfflineFallback()
+                HeartbeatStore.clearPastDeliveredOfflineFallbacks()
+            }
             handler(original ?? UNMutableNotificationContent())
             return
         }
 
         body.title = HeartbeatStore.text("nse_delivered_title", fallback: "✅ Wellness check sent")
-        body.body = HeartbeatStore.text(
+        let delivered = HeartbeatStore.text(
             "nse_delivered_body",
             fallback: "Today's wellness check has been sent to your guardians."
         )
+        // ★ 위치 공유 안내 + 전달 완료 표시 (2026-12-07). 탭하면 앱이 "전달 완료 알림"으로 알아보고 위치를
+        // 바로 보낸다(Dart `LocationShareService`). type은 `heartbeat_push` 그대로라 표시가 없으면 확장이 실패해
+        // 원본(탭 유도) 문구가 뜬 알림과 구분되지 않는다. 값은 문자열이어야 한다 — AppDelegate가 문자열 값만 넘긴다.
+        // ⚠️ **안내 문장이 캐시돼 있을 때만 표시를 단다**(fallback ""). 업데이트 뒤 앱을 아직 안 연 기기는 안내 없는
+        // 옛 문구라, 표시를 달면 아무 안내 없이 탭 한 번에 위치가 나간다 — 그때는 표시 없이(= 물어본 뒤 보내기).
+        let hint = HeartbeatStore.text("nse_delivered_location_hint", fallback: "")
+        if hint.isEmpty {
+            body.body = delivered
+        } else {
+            body.body = delivered + "\n" + hint
+            var info = body.userInfo
+            // 값 = 영수증을 띄운 기기 로컬 날짜. **오늘 영수증만** 바로 보내고, 어제 이전 영수증은
+            // 미전송 알림처럼 물어본 뒤 보낸다(2026-12-07 사용자 결정).
+            info["anbu_receipt"] = HeartbeatStore.today()
+            body.userInfo = info
+        }
         // 사용자가 **아무것도 하지 않아도 된다**는 것을 표시 강도로도 알린다.
         body.sound = nil
         if #available(iOS 15.0, *) {

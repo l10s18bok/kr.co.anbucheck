@@ -1,6 +1,6 @@
 "CFBundleDisplayName" = "Anbu";
 "CFBundleName" = "Anbu";
 "NSMotionUsageDescription" = "Used to count your steps and confirm your daily activity.";
-"NSLocationWhenInUseUsageDescription" = "Used only when you request emergency help, to share your current location with your guardians so they can reach you faster. Your location is not collected at any other time.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "Your location is shared with your guardians only when you request emergency help. This app does not track your location in the background.";
+"NSLocationWhenInUseUsageDescription" = "Your current location is shared with your guardians only when you request emergency help or tap a wellness check notification to share it. Your location is not collected at any other time.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Your location is shared with your guardians only when you request emergency help or tap a wellness check notification to share it. This app does not track your location in the background.";
 "NSUserTrackingUsageDescription" = "Used to show ads that better match your interests. The app works normally if you decline.";

@@ -45,6 +45,7 @@ class MainActivity : FlutterActivity() {
         setIntent(intent)
         val type = intent.getStringExtra(EXTRA_TAP_TYPE) ?: return
         intent.removeExtra(EXTRA_TAP_TYPE)
+        if (launchedFromHistory(intent)) return // 최근 앱에서 다시 연 것 — 탭이 아니다
         Log.i("AnbuFcmV2", "TAP onNewIntent type=$type dartReady=$dartReady")
         if (dartReady) {
             v2TapChannel?.invokeMethod("onTap", type) // 앱이 떠 있을 때 — 즉시 라우팅
@@ -52,6 +53,9 @@ class MainActivity : FlutterActivity() {
             pendingTap = type // Splash 중 — takeLaunchTap이 가져간다
         }
     }
+
+    private fun launchedFromHistory(intent: Intent): Boolean =
+        (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -61,7 +65,12 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     // 콜드 스타트 탭 — Dart가 init에서 한 번 읽어 간다(읽으면 소비). 이후 탭은 onTap으로.
                     "takeLaunchTap" -> {
-                        val type = pendingTap ?: intent?.getStringExtra(EXTRA_TAP_TYPE)
+                        // ⚠️ 최근 앱 목록에서 다시 열면 시스템이 **처음 launch intent를 extra째** 다시 준다
+                        // (removeExtra는 저장된 태스크 기록에 반영되지 않는다). 영수증 탭(`receipt`)은 위치를
+                        // 바로 보내므로, 그 재전달을 탭으로 읽으면 탭 없이 위치가 나간다 — 걸러 낸다.
+                        val fromIntent = intent?.takeUnless { launchedFromHistory(it) }
+                            ?.getStringExtra(EXTRA_TAP_TYPE)
+                        val type = pendingTap ?: fromIntent
                         pendingTap = null
                         intent?.removeExtra(EXTRA_TAP_TYPE)
                         dartReady = true

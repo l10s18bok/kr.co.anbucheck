@@ -1,6 +1,6 @@
 "CFBundleDisplayName" = "Anbu";
 "CFBundleName" = "Anbu";
 "NSMotionUsageDescription" = "Günlük hareketinizi görmek için adımlarınızı saymakta kullanılır.";
-"NSLocationWhenInUseUsageDescription" = "Yalnızca acil yardım istediğinizde, size daha hızlı ulaşabilmeleri için anlık konumunuzu koruyucularınıza göndermekte kullanılır. Başka hiçbir zaman konum toplanmaz.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "Konumunuz yalnızca acil yardım istediğinizde koruyucularınıza gönderilir. Bu uygulama konumunuzu arka planda takip etmez.";
+"NSLocationWhenInUseUsageDescription" = "Anlık konumunuz yalnızca acil yardım istediğinizde veya paylaşmak için bir haber bildirimine dokunduğunuzda koruyucularınıza gönderilir. Başka hiçbir zaman konum toplanmaz.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Konumunuz yalnızca acil yardım istediğinizde veya paylaşmak için bir haber bildirimine dokunduğunuzda koruyucularınıza gönderilir. Bu uygulama konumunuzu arka planda takip etmez.";
 "NSUserTrackingUsageDescription" = "İlgi alanlarınıza daha uygun reklamlar göstermek için kullanılır. Reddederseniz uygulama normal şekilde çalışır.";

@@ -141,7 +141,7 @@ import GoogleMaps
     // getFlutterVC()는 scene 기반 앱에서 런치 직후 nil일 수 있으므로,
     // 엔진 초기화 시점의 applicationRegistrar.messenger()로 등록한다.
     //
-    // ⚠️ **removeAllDeliveredNotifications만 호출한다.**
+    // ⚠️ **표시된(delivered) 알림만 지운다**(전달 영수증은 남긴다).
     //   removeAllPendingNotificationRequests를 절대 함께 부르지 말 것 —
     //   iOS 오프라인 폴백 알림(anbu_offline_<날짜>)은 pending으로 살아 있어야
     //   **망이 없는 날** 발화한다 — 그날 사용자에게 안부 전송을 알릴 유일한 수단이다
@@ -185,18 +185,47 @@ import GoogleMaps
         return
       }
 
+      // 전달 영수증 제거 — 대상자 역할이 끝났을 때 Dart `LocalAlarmService.cancel()`이 호출한다.
+      // 영수증은 clearDelivered에서 살아남으므로 따로 지워야 한다(남으면 탭해 위치 공유를 시도한다).
+      if call.method == "clearReceipts" {
+        let center = UNUserNotificationCenter.current()
+        center.getDeliveredNotifications { delivered in
+          let ids = delivered
+            .filter { $0.request.content.userInfo["anbu_receipt"] != nil }
+            .map { $0.request.identifier }
+          if !ids.isEmpty {
+            center.removeDeliveredNotifications(withIdentifiers: ids)
+          }
+          DispatchQueue.main.async { result(nil) }
+        }
+        return
+      }
+
       guard call.method == "clearDelivered" else {
         result(FlutterMethodNotImplemented)
         return
       }
+      // 전달 영수증(확장이 `anbu_receipt`를 넣은 알림)만 남기고 지운다 — 탭하면 현재 위치를
+      // 보호자에게 보내는 알림이라 앱을 열었다고 지우면 그 기회가 사라진다(2026-12-08, PRD §2.5.2·§2.5.3).
+      // 영수증은 서버 apns-collapse-id(`anbu_heartbeat_push`) 칸 하나라 남겨 둬도 쌓이지 않는다.
+      // 표시된(delivered) 알림만 대상 — pending은 건드리지 않는다(위 ⚠️).
       let center = UNUserNotificationCenter.current()
-      center.removeAllDeliveredNotifications()
-      if #available(iOS 16.0, *) {
-        center.setBadgeCount(0)
-      } else {
-        UIApplication.shared.applicationIconBadgeNumber = 0
+      center.getDeliveredNotifications { delivered in
+        let ids = delivered
+          .filter { $0.request.content.userInfo["anbu_receipt"] == nil }
+          .map { $0.request.identifier }
+        if !ids.isEmpty {
+          center.removeDeliveredNotifications(withIdentifiers: ids)
+        }
+        DispatchQueue.main.async {
+          if #available(iOS 16.0, *) {
+            center.setBadgeCount(0)
+          } else {
+            UIApplication.shared.applicationIconBadgeNumber = 0
+          }
+          result(nil)
+        }
       }
-      result(nil)
     }
     notificationChannel = channel
   }

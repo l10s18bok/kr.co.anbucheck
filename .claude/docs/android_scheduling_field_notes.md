@@ -6,6 +6,7 @@ heartbeat worker가 "예약시각에 왜 안 뛰는가"를 추적하며 실기�
 - 측정 기기: **삼성 SM-A325N (Galaxy A32)**, `minSdk 29 / targetSdk 36`, SIM 없음(WiFi 전용)
 - 앱: `kr.co.anbucheck.live`, Play 스토어 설치본, uid `u0a1227`
 - ⚠️ 기기 1대 표본이다. 값 자체는 다른 기기에서 다를 수 있으나 **메커니즘은 AOSP 공통**이다.
+- ⚠️ **2026-12-08부터 `send_failed` 알림 칸이 바뀌었다** — 아래 기록의 ID `0x53466169`가 아니라 미전송 칸(태그 `anbu_safety_net` + ID 0, 서버 `subject_safety_net` 푸시와 공유)에 뜬다. 로컬 실패 알림이 떴는지는 알림 ID가 아니라 `HeartbeatSend: FAIL … notify=true` 로그로 판정한다.
 
 ---
 

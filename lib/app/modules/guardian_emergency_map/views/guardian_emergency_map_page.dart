@@ -16,7 +16,9 @@ class GuardianEmergencyMapPage extends GetWidget<GuardianEmergencyMapController>
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: Text('emergency_map_title'.tr),
+        title: Text(controller.isShare.value
+            ? 'location_share_map_title'.tr
+            : 'emergency_map_title'.tr),
         backgroundColor: AppColors.guardianPrimary,
         foregroundColor: AppColors.guardianOnPrimary,
         leading: IconButton(

@@ -18,7 +18,7 @@ enum SharedStore {
   /// 확장은 GetX 번역을 쓸 수 없으므로, 앱이 포그라운드에서 캐시해 둔 값을 넘긴다
   /// (NotificationTextCache가 `flutter.noti_text_<키>`에 저장한다).
   private static let textKeys = [
-    "nse_delivered_title", "nse_delivered_body",
+    "nse_delivered_title", "nse_delivered_body", "nse_delivered_location_hint",
     "offline_alarm_title", "offline_alarm_body",
   ]
 

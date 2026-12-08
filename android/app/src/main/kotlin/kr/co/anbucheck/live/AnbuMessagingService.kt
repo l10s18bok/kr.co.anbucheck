@@ -8,6 +8,9 @@ import android.content.Context
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.google.firebase.messaging.NotificationResponse
 import com.google.firebase.messaging.RemoteMessage
 import io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService
@@ -22,7 +25,7 @@ import io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingService
  * | 결과 | 알림 |
  * |---|---|
  * | 보냄 / 이미 보냄 | 조용한 영수증(`anbu_receipt`, 저중요도) — 숨기지 않는다(D3) |
- * | 전송 실패 | 서버가 보낸 원본("안부를 아직 전하지 못했습니다")을 **즉시** 게시(D4) — Dart "전송 실패" 알림과 같은 칸 |
+ * | 전송 실패 | 서버가 보낸 원본("안부 확인이 필요합니다")을 **즉시** 게시(D4) — 미전송 칸(`anbu_safety_net`+ID 0) |
  * | 대상자 아님 / 어제 트리거 | `suppress()` — 사실이 아닌 경고를 띄우지 않는다(D4b) |
  *
  * ⚠️ `super.onNotificationReceived()`를 부르지 말 것 — SDK 기본 구현이 `UnimplementedException`을
@@ -75,11 +78,12 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
                 clearStaleAlerts()
                 NotificationResponse.create(RECEIPT_TAG, 0, receipt())
             }
-            // ⚠️ 실패 알림은 Dart "전송 실패" 알림과 **같은 칸**(tag 없음 + ID SEND_FAILED_ID)에 게시한다.
-            // 다른 칸(tag `anbu_safety_net`)에 두면 뒤이어 알람·워커도 실패했을 때 같은 뜻의 알림이
-            // 두 개 쌓였다(2026-11-28 에뮬레이터 실측). 같은 칸이면 Dart `notifySendFailed`가 조용히
-            // 덮어쓰고(onlyAlertOnce), 어느 경로가 성공하든 `cancelSendFailed`·[clearStaleAlerts]가 지운다.
-            V2HeartbeatSender.Outcome.FAILED -> NotificationResponse.create(null, SEND_FAILED_ID, original(n))
+            // ⚠️ 실패 알림은 **미전송 칸**(태그 `anbu_safety_net` + ID 0)에 게시한다 — 서버 +60분·+2h 미전송
+            // 푸시(FCM이 같은 태그로 ID 0에 게시)와 Dart "전송 실패" 알림(`notifySendFailed`)도 이 칸이라
+            // 무엇이 먼저 뜨든 서로 덮어써 **미전송 알림은 하나만** 남는다(2026-12-08). 칸을 나누면 같은 뜻의
+            // 알림이 2개 쌓인다(2026-11-28 v2↔워커, 12-08 전송 실패↔+60분 푸시). 성공하면 [clearStaleAlerts]·
+            // Dart `cancelSubjectSafetyNet`이 이 태그를 지운다.
+            V2HeartbeatSender.Outcome.FAILED -> NotificationResponse.create(SAFETY_NET_TAG, 0, original(n))
             V2HeartbeatSender.Outcome.SKIP_NOT_SUBJECT, V2HeartbeatSender.Outcome.SKIP_STALE,
             V2HeartbeatSender.Outcome.SKIP_EARLY ->
                 NotificationResponse.suppress()
@@ -111,15 +115,24 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
      */
     private fun receipt(): Notification {
         val title = cached("nse_delivered_title", "✅ Anbu")
-        val body = cached("nse_delivered_body", "")
+        val delivered = cached("nse_delivered_body", "")
+        // 위치 공유 안내(2026-12-07) — **캐시돼 있을 때만** 붙이고 그때만 영수증 탭 타입을 쓴다.
+        // 안내 없는 영수증을 탭해 위치가 바로 나가지 않게(업데이트 후 앱을 아직 안 연 기기 → 일반 탭 = 물어본 뒤 보내기).
+        val hint = cached("nse_delivered_location_hint", "")
+        val body = if (hint.isEmpty()) delivered else "$delivered\n$hint"
+        // 탭 타입에 영수증 날짜를 싣는다 — Dart가 오늘 영수증만 바로 보내고 어제 이전 것은 물어본다.
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val intent = if (hint.isEmpty()) launchIntent()
+            else launchIntent(TAP_TYPE_RECEIPT_PREFIX + today, TAP_REQUEST_CODE_RECEIPT)
         // 채널 이름은 설정 화면에 보인다 — 영수증 제목을 그대로 쓴다(별도 번역 키 없이 20개 언어).
         ensureChannel(RECEIPT_CHANNEL_ID, NotificationManager.IMPORTANCE_LOW, title)
         return Notification.Builder(this, RECEIPT_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body)) // 펼치면 안내 문장까지 보인다
             .setAutoCancel(true)
-            .setContentIntent(launchIntent())
+            .setContentIntent(intent)
             .build()
     }
 
@@ -127,7 +140,7 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
     private fun clearStaleAlerts() {
         val nm = getSystemService(NotificationManager::class.java) ?: return
         try {
-            nm.cancel(SEND_FAILED_ID)
+            nm.cancel(LEGACY_SEND_FAILED_ID) // 업데이트 전에 떠 있던 옛 전송 실패 칸
             nm.activeNotifications.filter { it.tag == SAFETY_NET_TAG }.forEach { nm.cancel(it.tag, it.id) }
         } catch (e: Exception) {
             Log.w(TAG, "알림 정리 실패: ${e.javaClass.simpleName}")
@@ -150,16 +163,20 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
             .getString("flutter.noti_text_$key", null) ?: fallback
 
     /**
-     * 탭 → 앱을 열고 Dart에 `subject_safety_net` 탭으로 전달한다([MainActivity.EXTRA_TAP_TYPE]).
+     * 탭 → 앱을 열고 Dart에 `subject_safety_net` 탭으로 전달한다([MainActivity.EXTRA_TAP_TYPE]). 영수증은
+     * [TAP_TYPE_RECEIPT_PREFIX]+날짜로 보내 위치 공유까지 이어진다.
      * 그 타입은 이미 모든 경로가 처리한다 — safety_home 이동, 미전송이면 재전송, 안내 다이얼로그
      * ("이미 @time에 전달됨" / "방금 전달됨"), Splash 버전 체크 생략. 영수증을 탭해도 같은 경로라
      * "이미 전달됨"이 정확히 안내된다.
      */
-    private fun launchIntent(): PendingIntent? {
+    private fun launchIntent(
+        tapType: String = TAP_TYPE,
+        requestCode: Int = TAP_REQUEST_CODE,
+    ): PendingIntent? {
         val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return null
-        intent.putExtra(MainActivity.EXTRA_TAP_TYPE, TAP_TYPE)
+        intent.putExtra(MainActivity.EXTRA_TAP_TYPE, tapType)
         return PendingIntent.getActivity(
-            this, TAP_REQUEST_CODE, intent,
+            this, requestCode, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }
@@ -171,10 +188,18 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
         private const val RECEIPT_CHANNEL_ID = "anbu_quiet"
         private const val RECEIPT_TAG = "anbu_receipt"
         private const val SAFETY_NET_TAG = "anbu_safety_net"
-        /** Dart `LocalAlarmService._sendFailedId` (0x53466169)와 같아야 한다. */
-        private const val SEND_FAILED_ID = 0x53466169
+        /** 옛 전송 실패 칸(Dart `LocalAlarmService._legacySendFailedId`) — 업데이트 전 알림 정리용. */
+        private const val LEGACY_SEND_FAILED_ID = 0x53466169
         private const val DEFAULT_BUDGET_MS = 20_000L
         private const val TAP_TYPE = "subject_safety_net"
         private const val TAP_REQUEST_CODE = 0x41763254 // 'Av2T' — 다른 PendingIntent와 겹치지 않게
+        /**
+         * 영수증 탭(`receipt_<yyyy-MM-dd>`) — Dart가 "전달 완료 알림"으로 알아보고, **오늘 영수증이면** 위치 공유를
+         * 바로 보낸다(어제 이전이면 물어본다, `LocationShareService`).
+         * Dart 진입점이 `subject_safety_net`으로 바꿔 기존 경로(안부 홈·이미 전달됨 안내)도 그대로 탄다.
+         * request code를 따로 두는 이유: 같은 code + FLAG_UPDATE_CURRENT면 실패 알림의 PendingIntent extra를 덮는다.
+         */
+        private const val TAP_TYPE_RECEIPT_PREFIX = "receipt_"
+        private const val TAP_REQUEST_CODE_RECEIPT = 0x41763252 // 'Av2R'
     }
 }

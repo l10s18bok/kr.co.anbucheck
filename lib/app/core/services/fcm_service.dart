@@ -12,6 +12,7 @@ import 'package:screen_state/screen_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anbucheck/app/core/services/guardian_subject_service.dart';
 import 'package:anbucheck/app/core/services/local_alarm_service.dart';
+import 'package:anbucheck/app/core/services/location_share_service.dart';
 import 'package:anbucheck/app/core/services/step_backfill_service.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/device_remote_datasource.dart';
@@ -20,6 +21,7 @@ import 'package:anbucheck/app/modules/guardian_notifications/controllers/guardia
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_role.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
 import 'package:anbucheck/app/core/utils/device_timezone.dart';
+import 'package:anbucheck/app/core/utils/time_utils.dart';
 import 'package:anbucheck/app/core/utils/safety_card_highlight.dart';
 
 /// FCM 백그라운드 메시지 핸들러 (top-level 함수 필수)
@@ -49,6 +51,15 @@ Future<void> onDidReceiveNotificationResponse(NotificationResponse response) asy
   final payload = response.payload;
   if (payload == null || payload.isEmpty) return;
 
+  // Android "✅ 안부 전달 완료" 영수증 — 기존 안전망 경로(safety_net)를 그대로 타고 위치를 공유한다
+  // (오늘 영수증이면 바로, 어제 이전이면 물어본 뒤).
+  final receiptDate = LocalAlarmService.receiptDateOf(payload);
+  if (receiptDate != null) {
+    await _handleNotificationTap(LocalAlarmService.safetyNetPayload,
+        receipt: _isToday(receiptDate));
+    return;
+  }
+
   String type = payload;
   Map<String, dynamic>? data;
   try {
@@ -62,6 +73,25 @@ Future<void> onDidReceiveNotificationResponse(NotificationResponse response) asy
   }
   await _handleNotificationTap(type, data: data);
 }
+
+/// 대상자 본인의 안부 알림(전달 완료·미전송) 탭 type — 위치 공유([LocationShareService]) 대상.
+const _heartbeatTapTypes = {
+  'heartbeat_push', 'offline_fallback', 'subject_safety_net',
+  'safety_net', 'send_failed', 'gs_deadman',
+};
+
+/// 안부 알림 탭이면 위치 공유 표시를 남긴다. [receipt]=true는 **오늘** 전달 완료 알림(바로 보낸다).
+/// iOS는 확장이 넣은 `anbu_receipt`(영수증을 띄운 날짜)로 알아본다. 어제 이전 영수증과 미전송 알림은
+/// 물어본 뒤 보낸다(2026-12-07 사용자 결정).
+void _noteHeartbeatTap(String type, Map<String, dynamic>? data,
+    {bool receipt = false}) {
+  if (!_heartbeatTapTypes.contains(type)) return;
+  LocationShareService.noteTap(
+      receipt: receipt || _isToday(data?['anbu_receipt']?.toString()));
+}
+
+/// 영수증 날짜(`yyyy-MM-dd`)가 기기 로컬 오늘인가.
+bool _isToday(String? ymd) => ymd != null && ymd == formatYmd(DateTime.now());
 
 /// 알림 탭 시 라우팅
 ///
@@ -102,7 +132,8 @@ Future<void> _captureHeartbeatStateForSafetyNet() async {
 }
 
 Future<void> _handleNotificationTap(String type,
-    {Map<String, dynamic>? data}) async {
+    {Map<String, dynamic>? data, bool receipt = false}) async {
+  _noteHeartbeatTap(type, data, receipt: receipt);
   switch (type) {
     // ── FCM 푸시 알림(emergency 포함): 전부 알림 목록으로 (+자동 새로고침) ──
     case 'alert':
@@ -115,6 +146,7 @@ Future<void> _handleNotificationTap(String type,
     case 'auto_report':
     case 'manual_report':
     case 'alert_info':
+    case 'location_share':
       await _routeToNotifications(data?['sent_at']?.toString());
       break;
     case 'subscription_expired':
@@ -155,6 +187,8 @@ Future<void> _handleNotificationTap(String type,
       await _captureHeartbeatStateForSafetyNet();
       FcmService.pendingSafetyNetDialog = true;
       _routeToSafetyHome();
+      // 앱이 이미 앞에 있으면 홈 컨트롤러의 onResumed가 돌지 않는다 — 여기서도 소비를 시도한다.
+      unawaited(LocationShareService.consumePendingTap());
       break;
     case 'gs_deadman':
       // iOS G+S 오늘의 안부 확인 메시지 로컬 알림 탭 → 보호자 대시보드 위에 안전코드 페이지 push
@@ -176,6 +210,7 @@ Future<void> _handleNotificationTap(String type,
         Get.toNamed(AppRoutes.safetyHome,
             arguments: {'role': HomeRole.guardianSubject});
       }
+      unawaited(LocationShareService.consumePendingTap());
       break;
     default:
       break;
@@ -472,6 +507,8 @@ class FcmService extends GetxService {
           if (Get.currentRoute == AppRoutes.splash) {
             pendingLaunchFcmType = type;
             pendingLaunchFcmSentAt = data?['sent_at']?.toString();
+            // 위치 공유 표시만 남긴다 — 홈 컨트롤러가 안부 재확인 뒤 소비한다.
+            _noteHeartbeatTap(type, data);
           } else {
             await _handleNotificationTap(type, data: data);
           }
@@ -495,6 +532,7 @@ class FcmService extends GetxService {
         if (type.isNotEmpty) {
           pendingLaunchFcmType = type;
           pendingLaunchFcmSentAt = initialMessage.data['sent_at']?.toString();
+          _noteHeartbeatTap(type, Map<String, dynamic>.from(initialMessage.data));
           // subject_safety_net kill 런치 — 로컬 알림 kill 런치(아래 블록)와 동일하게
           // 탭 시점 heartbeat 상태를 캡처하고 다이얼로그 플래그를 설정한다.
           // 캡처 없이 pendingSafetyNetDialog만 true로 두면 pendingAlreadyReported가
@@ -519,8 +557,12 @@ class FcmService extends GetxService {
       if (launchDetails != null &&
           launchDetails.didNotificationLaunchApp &&
           launchDetails.notificationResponse != null) {
-        final payload = launchDetails.notificationResponse!.payload;
+        var payload = launchDetails.notificationResponse!.payload;
         if (payload != null && payload.isNotEmpty) {
+          // Android 영수증 — 기존 안전망 경로(safety_net)로 바꿔 캐시하고 위치를 공유한다(오늘 것만 바로).
+          final receiptDate = LocalAlarmService.receiptDateOf(payload);
+          if (receiptDate != null) payload = LocalAlarmService.safetyNetPayload;
+          _noteHeartbeatTap(payload, null, receipt: _isToday(receiptDate));
           pendingLaunchNotificationType = payload;
           // kill 상태 런치 — 일일 안전망 알림 또는 retry 3회 실패 알림이면
           // 홈 컨트롤러가 진입 시 안내 다이얼로그를 띄우도록 플래그 설정
@@ -541,8 +583,12 @@ class FcmService extends GetxService {
     if (Platform.isAndroid) {
       const v2Tap = MethodChannel('anbucheck/v2_tap');
       try {
-        final type = await v2Tap.invokeMethod<String>('takeLaunchTap');
+        var type = await v2Tap.invokeMethod<String>('takeLaunchTap');
+        // v2 영수증(Kotlin `receipt_<날짜>`) — 기존 경로(subject_safety_net)로 바꾸고 위치를 공유한다(오늘 것만 바로).
+        final receiptDate = LocalAlarmService.receiptDateOf(type);
+        if (receiptDate != null) type = 'subject_safety_net';
         if (type != null && type.isNotEmpty) {
+          _noteHeartbeatTap(type, null, receipt: _isToday(receiptDate));
           pendingLaunchFcmType = type;
           pendingLaunchFcmSentAt = null;
           if (type == 'subject_safety_net') {
@@ -554,12 +600,19 @@ class FcmService extends GetxService {
       v2Tap.setMethodCallHandler((call) async {
         if (call.method == 'onTap' && call.arguments is String) {
           debugPrint('[FCM] v2 알림 탭: ${call.arguments}');
-          await _handleNotificationTap(call.arguments as String);
+          final tapType = call.arguments as String;
+          final receiptDate = LocalAlarmService.receiptDateOf(tapType);
+          if (receiptDate != null) {
+            await _handleNotificationTap('subject_safety_net',
+                receipt: _isToday(receiptDate));
+          } else {
+            await _handleNotificationTap(tapType);
+          }
         }
       });
     }
 
-    // 포그라운드 진입 시 트레이에 쌓인 알림(FCM 푸시 + 로컬 알림)을 일괄 정리한다.
+    // 포그라운드 진입 시 트레이에 쌓인 알림(FCM 푸시 + 로컬 알림)을 일괄 정리한다(전달 영수증은 남긴다).
     // 사용자가 알림 하나만 탭해도 나머지가 남지 않도록 하는 것이 목적 —
     // 보호자 경고는 서버 기반 in-app 알림 목록에 당일 내내 남으므로 정보 손실이 없다.
     //
@@ -683,8 +736,9 @@ class FcmService extends GetxService {
     // subject_safety_net은 전용 태그를 사용해야 cancelSubjectSafetyNet()과 일치한다
     // (서버가 설정하는 AndroidNotification.tag와 동일하게 유지).
     final type = message.data['type']?.toString() ?? '';
-    final groupKey = type == 'subject_safety_net'
-        ? 'anbu_safety_net'
+    final isUnsent = type == 'subject_safety_net';
+    final groupKey = isUnsent
+        ? LocalAlarmService.unsentTag
         : 'anbu_subject_${message.data['subject_user_id'] ?? message.data['invite_code'] ?? 'default'}';
 
     // 시스템 알림 표시
@@ -694,7 +748,8 @@ class FcmService extends GetxService {
     // _androidChannel은 getter라 접근할 때마다 객체를 새로 만든다 — 한 번만 읽는다
     final channel = _androidChannel;
     _localNotifications.show(
-      id: message.hashCode,
+      // 미전송 알림은 Android 미전송 칸(태그+ID 0)에 — 전송 실패·v2 실패 알림과 덮어써 하나만 남는다.
+      id: isUnsent ? LocalAlarmService.unsentId : message.hashCode,
       title: notification.title ?? 'app_name'.tr,
       body: notification.body ?? '',
       notificationDetails: NotificationDetails(

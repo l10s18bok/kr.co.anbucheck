@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:anbucheck/app/core/utils/app_nav.dart';
 import 'dart:io';
 
@@ -16,6 +17,7 @@ import 'package:anbucheck/app/core/services/guardian_subject_service.dart';
 import 'package:anbucheck/app/core/services/heartbeat_service.dart';
 import 'package:anbucheck/app/core/services/heartbeat_worker_service.dart';
 import 'package:anbucheck/app/core/services/local_alarm_service.dart';
+import 'package:anbucheck/app/core/services/location_share_service.dart';
 import 'package:anbucheck/app/core/services/subscription_service.dart';
 import 'package:anbucheck/app/data/datasources/local/heartbeat_lock_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
@@ -197,6 +199,8 @@ class GuardianDashboardController extends BaseController
     LocalAlarmService.cancelSubjectSafetyNet();
     FcmService.consumeSafetyNetHighlightIfPending(
         ok: isReportedToday || isScheduleInFuture);
+    // 안부 알림 탭으로 들어왔으면 위치 공유(전달 완료 → 바로 / 미전송 → 물어본 뒤). 안부 재확인 뒤에 둔다.
+    unawaited(LocationShareService.consumePendingTap());
   }
 
   /// 로컬 알림(`gs_deadman`) 탭 전용 — Android `subject_safety_net` 탭과 동일한 패턴.
@@ -215,6 +219,8 @@ class GuardianDashboardController extends BaseController
     }
     FcmService.consumeSafetyNetHighlightIfPending(
         ok: isReportedToday || isScheduleInFuture);
+    // 안부 알림 탭으로 들어왔으면 위치 공유(전달 완료 → 바로 / 미전송 → 물어본 뒤). 안부 재확인 뒤에 둔다.
+    unawaited(LocationShareService.consumePendingTap());
   }
 
   /// SafetyCode 등 외부에서 heartbeat 상태 재로드가 필요할 때 호출

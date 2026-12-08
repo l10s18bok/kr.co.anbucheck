@@ -1,6 +1,6 @@
 "CFBundleDisplayName" = "Anbu";
 "CFBundleName" = "Anbu";
 "NSMotionUsageDescription" = "Digunakan untuk menghitung langkah agar aktivitas harian Anda terlihat.";
-"NSLocationWhenInUseUsageDescription" = "Hanya digunakan saat Anda meminta bantuan darurat, untuk mengirim lokasi Anda saat ini ke pendamping agar mereka bisa datang lebih cepat. Lokasi tidak pernah dikumpulkan di waktu lain.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "Lokasi Anda hanya dikirim ke pendamping saat Anda meminta bantuan darurat. Aplikasi ini tidak melacak lokasi Anda di latar belakang.";
+"NSLocationWhenInUseUsageDescription" = "Lokasi Anda saat ini hanya dikirim ke pendamping saat Anda meminta bantuan darurat atau mengetuk notifikasi kabar untuk membagikannya. Lokasi tidak pernah dikumpulkan di waktu lain.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Lokasi Anda hanya dikirim ke pendamping saat Anda meminta bantuan darurat atau mengetuk notifikasi kabar untuk membagikannya. Aplikasi ini tidak melacak lokasi Anda di latar belakang.";
 "NSUserTrackingUsageDescription" = "Digunakan untuk menampilkan iklan yang lebih sesuai dengan minat Anda. Aplikasi tetap berfungsi normal jika Anda menolak.";

@@ -47,15 +47,16 @@
 - 확장은 **허용목록** type에만 개입한다(부정목록 금지). 긴급·경고·구독 계열은 넣지 않는다 — 단 `alert_caution/warning/urgent`는 `sent_at` 대비 30분 이상 늦게 온 것만 피기백. `alert_emergency`는 늦게 와도 제외(의도된 구멍)
 - 피기백은 `hb_is_subject` 가드 필수(없으면 순수 보호자 기기가 자기 heartbeat를 보낸다). 피기백 성공 시 알림 본문은 원본 그대로
 - 확장의 `suspicious`는 세 신호 구제 판정 — `false` 고정으로 되돌리지 말 것
-- 오프라인 폴백 알림(`anbu_offline_<날짜>`)은 없앨 수 없다(APNs 슬롯 1칸 덮어쓰기의 유일한 안전망). 문구는 원인을 단정하지 않는다
+- 오프라인 폴백 알림(`anbu_offline_<날짜>`)은 없앨 수 없다(APNs 슬롯 1칸 덮어쓰기의 유일한 안전망). 문구는 원인을 단정하지 않는다. 예외는 하나 — 확장이 오늘 정시 트리거로 보내다 **실패해 원본이 뜨는 날**만 오늘치·지난 표시분을 지운다(미전송 알림 하나만, PRD §2.2.1 규칙 4)
 
 **알림·구독·화면**
-- 포그라운드 진입 시 트레이 정리는 **표시된 알림만** 지운다 — `cancelAll()`·`removeAllPendingNotificationRequests` 금지(예약된 폴백·`trial_ended`가 사라진다). 앱이 이미 포그라운드일 때 온 알림을 즉시 지우지 않는 것은 의도(PRD §2.5.2)
+- Android 미전송 알림(알람·워커 실패, v2 실패, 서버 +60분·+2h 푸시)은 **한 칸**(태그 `anbu_safety_net` + ID 0)에 띄운다 — 칸을 나누면 같은 뜻의 알림이 2개 쌓인다
+- 포그라운드 진입 시 트레이 정리는 **표시된 알림만** 지우고 **전달 영수증은 남긴다**(탭하면 위치 공유) — `cancelAll()`·`removeAllPendingNotificationRequests` 금지(예약된 폴백·`trial_ended`가 사라진다). 앱이 이미 포그라운드일 때 온 알림을 즉시 지우지 않는 것은 의도(PRD §2.5.2)
 - 구독 만료는 **표시 마스킹**이다(`/subjects`는 정상 호출, `_mapSubjects`에서 치환). 만료 보호자에게 **SOS 포함 Push를 보내지 않는 것은 의도**(2026-11-07) — SOS만 예외로 "수정"하지 말 것. heartbeat 경로와 `safety_home`에는 구독 read-gate 없음(PRD §9.8)
 - `safety_home` 보고/긴급은 `guardianCount > 0`으로만 게이팅, **시각 변경 버튼은 항상 활성**
 - 별칭은 Push 본문 **앞에** ` · `로만 붙인다(문장 안 삽입·제목 부착 금지). 동기화는 스냅샷 비교 하나(`syncAliasesIfChanged`)(PRD §9.6.1·§12.3)
 - 걸음수 공개(`share_steps`)는 **표시만** 바꾼다 — 스위치가 예약 재설정·heartbeat·걸음수 수집을 건드리지 말 것. 서버 DB 기본값은 `true` 유지(신규 비공개는 새 앱이 `false`를 실어서). 활동량 등급 규칙은 앱 `activityTierFromSteps`·서버 `activity_level.py`를 함께 바꾼다(PRD-FrontEnd 「걸음수 공개 설정」)
-- 정기 heartbeat에 위치를 싣지 않는다. 긴급 버튼 1회만, 백그라운드 위치 권한·`Always`·`Background Modes: location` 금지
+- 정기 heartbeat에 위치를 싣지 않는다. 위치는 대상자가 직접 한 동작에서만 포그라운드로 1회 — 긴급 버튼, 안부 알림 탭 위치 공유(`LocationShareService`·`POST /location-share`, PRD-FrontEnd §2.5.3). 위치 공유는 **안부 경로와 섞지 않는다**(`HeartbeatService`·보류 큐·`last_seen` 무관). 백그라운드 위치 권한·`Always`·`Background Modes: location` 금지
 
 G+S 진입·컨트롤러 역할, 구독 게이팅·무료체험 종료 알림, 트레이 정리 구현의 원문은 **`.claude/docs/app_behavior_notes.md`**.
 

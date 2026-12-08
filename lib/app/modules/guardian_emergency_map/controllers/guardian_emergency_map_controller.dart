@@ -8,7 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:anbucheck/app/core/base/base_controller.dart';
 
 /// 긴급 도움 요청 위치 지도 페이지 컨트롤러
-/// arguments로 { lat, lng, accuracy, capturedAt, subjectNickname, inviteCode } 수신
+/// arguments로 { lat, lng, accuracy, capturedAt, subjectNickname, inviteCode, isShare } 수신
+/// isShare=true는 대상자가 안부 알림을 탭해 보낸 위치 공유(긴급 아님) — 제목만 바뀐다.
 class GuardianEmergencyMapController extends BaseController {
   final Rx<double?> lat = Rx<double?>(null);
   final Rx<double?> lng = Rx<double?>(null);
@@ -16,6 +17,7 @@ class GuardianEmergencyMapController extends BaseController {
   final Rx<DateTime?> capturedAt = Rx<DateTime?>(null);
   final RxString subjectNickname = ''.obs;
   final RxString inviteCode = ''.obs;
+  final RxBool isShare = false.obs;
 
   GoogleMapController? _mapController;
 
@@ -35,6 +37,7 @@ class GuardianEmergencyMapController extends BaseController {
       }
       subjectNickname.value = (args['subjectNickname'] as String?) ?? '';
       inviteCode.value = (args['inviteCode'] as String?) ?? '';
+      isShare.value = args['isShare'] == true;
     }
   }
 

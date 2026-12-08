@@ -44,6 +44,9 @@ class ApiEndpoints {
   /// ※ 보호자 앱에서는 절대 호출하지 않음
   static const String emergency = '/api/v1/emergency';
 
+  /// POST /api/v1/location-share — 안부 알림 탭으로 현재 위치만 보호자에게 공유(안부 보고 아님)
+  static const String locationShare = '/api/v1/location-share';
+
   // ────────────────────────────────────────────────
   // [보호자 전용] 대상자 연결 관리
   // ────────────────────────────────────────────────

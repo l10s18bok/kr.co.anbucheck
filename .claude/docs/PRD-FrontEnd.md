@@ -47,9 +47,9 @@
 - 서버에 **이름, 전화번호 등 개인정보를 일절 저장하지 않음**
 - 보호 대상자-보호자 연결은 서버가 발급한 **고유 코드(invite_code)**로 매칭
 - 보호자가 대상자를 식별하기 위한 별칭(예: "삼촌")은 **보호자 앱 로컬이 원본**이며, 서버에는 **Push 렌더링용 사본**만 보관한다(`guardians.alias`, `PUT /api/v1/subjects/aliases`). 알림 트레이에 "삼촌 · …"처럼 누구의 알림인지 표시하려면 앱이 꺼져 있어도 OS가 그리는 알림에 이름이 들어가야 하고, 그 문구는 서버만 만들 수 있기 때문이다. 이는 보호자가 스스로 붙인 호칭이지 대상자의 실명이 아니며, 해당 보호자에게만 되돌려 보내진다. 스토어 데이터 안전성 공시에는 "사용자 생성 콘텐츠"로 표기한다
-- **위치정보는 정기 heartbeat에서 수집하지 않음.** 대상자가 [🚨 도움이 필요해요] 버튼을 직접 누른 경우에만 사용자 동의 하에 위도/경도/정확도를 1회 수집하여 연결된 보호자에게 전달하고, 대상자 기기 타임존 자정까지만 서버에 보관 (§2 참조)
+- **위치정보는 정기 heartbeat에서 수집하지 않음.** 대상자가 [🚨 도움이 필요해요] 버튼을 직접 누르거나, 안부 알림을 탭해 위치 공유를 보낸 경우(§2.5.3)에만 위도/경도/정확도를 1회 수집하여 연결된 보호자에게 전달하고, 대상자 기기 타임존 자정까지만 서버에 보관 (§2 참조)
 - **긴급 요청 시 선택 메시지**: 긴급 확인 다이얼로그에서 대상자가 함께 전할 말(선택, 최대 100자)을 직접 입력한 경우에만 수집한다. 위치와 동일하게 긴급 이벤트에 종속된 휘발성 데이터로 `notification_events`에만 저장(자정 정리 시 함께 삭제)되며, 자유 입력이므로 대상자 **본인의 자발적 자기 진술**이다(서버가 능동 수집하는 개인정보 아님). 미입력 시 아무것도 저장·전송하지 않음
-- 서버 DB가 유출되어도 개인 식별 불가 (당일 긴급 요청 위치 외에는 보관 없음)
+- 서버 DB가 유출되어도 개인 식별 불가 (당일 긴급 요청·위치 공유 위치 외에는 보관 없음)
 - 앱 심사 시 개인정보 수집 항목 최소화 → 심사 통과 유리
 
 
@@ -192,6 +192,7 @@ iPhone XS/iOS 17.4.1): **강제 종료 + 화면 잠금** 상태에서 확장이 
   │            ├ 오늘치 오프라인 폴백 제거 + 지난 7일치 **표시된** 폴백 제거 + 7일 롤링 재무장
   │            └ 문구 "전달 완료" + 무음 + .passive(iOS15+) → 배너도 소리도 없음
   ├ 확장 미실행(자원 부족)·전송 실패 → 원본 문구(탭 유도) → 탭하면 기존 안전망이 처리
+  │            └ 전송 실패(확장이 돈 경우)면 오늘치 폴백 + 지난 표시된 폴백 제거 — 미전송 알림은 하나만(2026-12-08)
   └ 망 없음 → 푸시 자체가 안 옴 → 오프라인 폴백이 +45분에 "안부를 아직 전하지 못했습니다"로 발화
 ```
 
@@ -304,6 +305,11 @@ iOS판이며, 앱을 열지 않아도 갭이 끊긴다. 조건은 `갭 2일+(= �
    **푸시가 도착하면(=망이 있으면) 확장이 지운다.** 반복 요청이면 "그날치만" 제거가 불가능하고
    (지우면 이후가 전부 사라진다), 단발+매일 재무장은 한 번의 실패로 최후 보루가 조용히
    죽는다(안드로이드 one-off 유실과 같은 위험). 롤링은 타협 대상이 아니다.
+   **예외 — 확장이 오늘 정시 트리거로 보내다 실패한 날(2026-12-08)**: 원본("💗 안부 확인이 필요합니다 /
+   터치해 주세요")이 이미 떠 있으므로, 확장이 `finish` 실패 분기에서 오늘치 폴백(예약·표시)과 지난 날짜의
+   표시된 폴백을 지운다 — 같은 뜻의 알림이 2개(여러 날이면 날마다 1개씩) 쌓이지 않게. 조건은 잠금을 얻어
+   실제로 전송을 시도한 트리거(`todayTriggerRun`)뿐이다 — 피기백·회복·잠금 실패·확장 미실행은 해당 없음.
+   푸시가 오지 않은 날은 폴백이 그대로 유일한 안내다. 내일 이후 예약분은 건드리지 않는다.
 5. **확장 전송의 `suspicious`는 세 신호의 구제 판정이다 (2026-09-01 변경).**
 
    ```swift
@@ -1074,7 +1080,7 @@ Future<void> sendHeartbeat({
 | iOS 일일 로컬 안전망 알림 (정시) | `gs_deadman` | **safety_home** (`refreshAndForceSend` 호출 — `isReportedToday=false`일 때만 전송, 이미 전송됐으면 다이얼로그만) | iOS는 `LocalAlarmService.alarmPayload` |
 | Android 대상자 안전망 (서버 FCM 푸시, 예약시각 +2h) | `subject_safety_net` | **safety_home** (`_routeToSafetyHome` — 역할 인식: G+S는 Dashboard base + push, 순수 S는 단독) | 컨트롤러 onResumed가 미전송 heartbeat 자동 전송 + 안내 다이얼로그. 보호자 유무·구독 무관 도달 |
 | ~~Android 일일 로컬 안전망 알림 (+3h)~~ | `safety_net` | **safety_home** (위와 동일 경로) | **폐지 — `subject_safety_net` 서버 푸시로 이관.** `safety_net` payload 핸들링은 잔존 기기용으로 유지 |
-| Android retry 실패 알림 (즉시) | `send_failed` | **safety_home** (위와 동일) | retry 3회 실패 시 즉시 표시, heartbeat 성공 시 `cancelSendFailed`로 제거. ⚠️ **문구는 iOS 오프라인 폴백과 동일**(`offline_alarm_title`/`_body`, 2026-09-16) — 예전 제목 `📶 인터넷 연결을 확인해주세요`는 MIUI에서 **거짓**이었다(LTE `VALIDATED`인데 `APP_STANDBY` 방화벽에 막혀 발생, `android_scheduling_field_notes.md` 2026-08-28). 참인 조건은 "오늘 안부가 아직 나가지 않았다" 하나뿐이므로 **원인을 단정하는 문구로 되돌리지 말 것**(§2.2.1 불변 규칙 3과 같은 근거) |
+| Android retry 실패 알림 (즉시) | `send_failed` | **safety_home** (위와 동일) | retry 3회 실패 시 즉시 표시, heartbeat 성공 시 `cancelSendFailed`로 제거. ⚠️ **미전송 칸 하나(2026-12-08)**: 이 알림·v2 실패 알림·서버 +60분/+2h `subject_safety_net` 푸시는 모두 태그 `anbu_safety_net` + ID 0(`LocalAlarmService.unsentTag/unsentId`, Kotlin `SAFETY_NET_TAG`)에 떠 서로 덮어쓴다 — 서버 푸시는 시스템이 바로 띄워 "이미 있으면 건너뛰기"가 불가능하므로 같은 칸이 유일한 방법. 칸을 나누지 말 것(같은 뜻 2개). ⚠️ **문구는 iOS 오프라인 폴백과 동일**(`offline_alarm_title`/`_body`, 2026-09-16) — 예전 제목 `📶 인터넷 연결을 확인해주세요`는 MIUI에서 **거짓**이었다(LTE `VALIDATED`인데 `APP_STANDBY` 방화벽에 막혀 발생, `android_scheduling_field_notes.md` 2026-08-28). 참인 조건은 "오늘 안부가 아직 나가지 않았다" 하나뿐이므로 **원인을 단정하는 문구로 되돌리지 말 것**(§2.2.1 불변 규칙 3과 같은 근거) |
 | 무료체험 종료 알림 (가입 +90일, 1회) | `trial_ended` | **보호자 설정** (`_routeToGuardianSettings`, 구독 동선) | 최초 설치 보호자 전용. `scheduleTrialEnded`로 단발 예약, 구독/탈퇴 시 `cancelTrialEnded`. kill 런치는 대시보드(만료 카드) — `subscription_*`와 동일 |
 
 ```
@@ -1101,7 +1107,7 @@ Future<void> sendHeartbeat({
 
 ### 2.5.2 포그라운드 진입 시 알림 트레이 일괄 정리
 
-앱이 포그라운드로 진입하면(콜드 스타트 / 백그라운드 복귀) 트레이에 **표시 중인 알림 전부**를 제거한다 — FCM 푸시·로컬 알림 구분 없이, 사용자가 어떤 알림을 탭했는지와도 무관하다. 알림 하나를 탭해도 나머지가 트레이에 남아 쌓이던 문제를 없애는 것이 목적이며, 보호자 경고는 서버 기반 in-app 알림 목록(`GET /api/v1/notifications`, 당일 유지)에서 그대로 확인 가능하므로 정보 손실이 없다.
+앱이 포그라운드로 진입하면(콜드 스타트 / 백그라운드 복귀) 트레이에 **표시 중인 알림 전부**를 제거한다 — FCM 푸시·로컬 알림 구분 없이, 사용자가 어떤 알림을 탭했는지와도 무관하다. **예외: 전달 영수증**(iOS 확장 영수증·Android 영수증·v2 영수증)은 남긴다 — 탭하면 현재 위치를 보호자에게 보내는 알림(§2.5.3)이라 앱을 열었다고 지우면 그 기회가 사라진다(2026-12-08). 영수증은 칸이 하나(Android 태그 `anbu_receipt`+ID 0, iOS `apns-collapse-id` `anbu_heartbeat_push`)라 남겨 둬도 쌓이지 않는다. 알림 하나를 탭해도 나머지가 트레이에 남아 쌓이던 문제를 없애는 것이 목적이며, 보호자 경고는 서버 기반 in-app 알림 목록(`GET /api/v1/notifications`, 당일 유지)에서 그대로 확인 가능하므로 정보 손실이 없다.
 
 **진입점** — `LocalAlarmService.clearDeliveredNotifications()`를 두 곳에서 호출:
 1. `FcmService.init()` 말미 (콜드 스타트). **kill 런치 payload(`getInitialMessage` / `getNotificationAppLaunchDetails`)를 읽어 캐시한 *뒤*에 호출해야 한다** — 순서가 바뀌면 알림 탭 라우팅과 `pendingSafetyNetDialog` 플래그가 소실된다.
@@ -1111,8 +1117,8 @@ Future<void> sendHeartbeat({
 
 | 플랫폼 | 채널 | 네이티브 호출 |
 |---|---|---|
-| Android | `kr.co.anbucheck/screen_state` → `clearDeliveredNotifications` | `NotificationManager.cancelAll()` (posted 전용, AlarmManager 예약분 무관) |
-| iOS | `kr.co.anbucheck/notifications` → `clearDelivered` | `removeAllDeliveredNotifications()` + 배지 0 (`setBadgeCount(0)`, iOS 16 미만은 `applicationIconBadgeNumber`) |
+| Android | `kr.co.anbucheck/screen_state` → `clearDeliveredNotifications` | `NotificationManager.activeNotifications`(posted 전용, AlarmManager 예약분 무관)에서 태그 `anbu_receipt`를 뺀 나머지를 `cancel(tag, id)` |
+| iOS | `kr.co.anbucheck/notifications` → `clearDelivered` | `getDeliveredNotifications`에서 userInfo `anbu_receipt`가 있는 것을 뺀 나머지를 `removeDeliveredNotifications(withIdentifiers:)` + 배지 0 (`setBadgeCount(0)`, iOS 16 미만은 `applicationIconBadgeNumber`) |
 
 `screen_state`는 Android 전용 플러그인이라 iOS는 별도 채널을 쓴다. iOS 채널은 `AppDelegate.didInitializeImplicitFlutterEngine`에서 `applicationRegistrar.messenger()`로 등록한다 — `getFlutterVC()`는 scene 기반 앱에서 런치 직후 `nil`일 수 있어 등록 시점으로 부적합하다.
 
@@ -1125,7 +1131,7 @@ Future<void> sendHeartbeat({
 - `send_failed`는 `onlyAlertOnce`로 반복 실패 시 무음 갱신되는데, 트레이를 비운 뒤 다음 실패는 소리와 함께 새로 표시된다. 오프라인 상태에서 앱을 열면 15분마다 알림음이 다시 울릴 수 있다.
 - **앱이 이미 포그라운드일 때 도착한 알림은 정리 대상이 아니다.** `_handleForegroundMessage`가 앱이 열린 상태에서도 트레이 알림을 표시하고 iOS `willPresent`도 `.list`를 반환하지만, resume 전환이 없어 다음 백그라운드→포그라운드 사이클까지 남는다. 즉시 제거하면 방금 띄운 헤드업 알림을 사용자가 읽기 전에 지우게 되므로 **현행 유지**로 결정(2026-07-30).
 
-**iOS 검증 완료 (2026-07-30, 시뮬레이터)**: 콜드 스타트 시 `active=1 → 0`, `pending=[gs_deadman, trial_ended]`가 정리 전후 동일하게 유지됨. 직후 `_scheduleHeartbeatIfGS`의 iOS 알람 재단언도 pending 중복 없이 정상 동작. (Android는 미검증 — pending에 `trial_ended`만 있고 `cancelAll()`이 posted 전용이라 위험도 낮음)
+**iOS 검증 완료 (2026-07-30, 시뮬레이터 — `removeAllDeliveredNotifications` 시절. 2026-12-08 영수증 제외 방식은 미검증)**: 콜드 스타트 시 `active=1 → 0`, `pending=[gs_deadman, trial_ended]`가 정리 전후 동일하게 유지됨. 직후 `_scheduleHeartbeatIfGS`의 iOS 알람 재단언도 pending 중복 없이 정상 동작. (Android는 미검증 — pending에 `trial_ended`만 있고 `cancelAll()`이 posted 전용이라 위험도 낮음)
 
 
 ### 2.6 경고 발생 흐름
@@ -1175,6 +1181,26 @@ Day 8+: 추가 알림 없음 (향후 정책 변경 가능)
 
 ---
 
+
+### 2.5.3 안부 알림 탭 → 현재 위치 공유 (2026-12-07)
+
+대상자(G+S·Android 순수 S)가 **자기 안부 알림**을 탭하면 현재 위치를 보호자에게 보낸다. 장기 여행 중인 사용자처럼 "안부와 함께 어디 있는지"를 알리고 싶은 경우를 위한 기능이다.
+
+| 탭한 알림 | 동작 |
+|---|---|
+| **오늘의 전달 완료** — iOS 확장 영수증, Android 영수증(알람·워커·앱), v2 영수증 | 기존 경로(안부 홈 이동·"이미 전달됨" 안내)를 그대로 타고, **확인 없이 바로** 위치를 보낸다. 본문 다음 줄의 "이 알림을 터치하면 현재 위치도 보호자에게 전달됩니다"(`nse_delivered_location_hint`)가 미리 알린다(사용자 결정 — 지우려고 탭하는 경우는 고려하지 않음) |
+| **미전송** — 서버 안전망(`subject_safety_net`, iOS 확장 실패 시 `heartbeat_push` 원본), iOS 오프라인, 전송 실패, `gs_deadman` · **어제 이전 전달 완료 알림** | 기존처럼 안부를 자동 재전송한 뒤 "현재 위치도 보호자에게 전달할까요?" 다이얼로그 → [전달하기]일 때만 보낸다 |
+
+- **구분 표시 = 영수증 날짜**: 세 지점 모두 영수증을 띄운 **기기 로컬 날짜**(`yyyy-MM-dd`)를 싣는다. iOS 확장은 성공 시 `userInfo`에 `anbu_receipt: "<날짜>"`(type은 `heartbeat_push` 그대로라 표시가 없으면 원본 알림과 구분 불가), Android 영수증은 payload `receipt_<날짜>`(`LocalAlarmService.receiptPayloadPrefix`), v2 영수증은 탭 타입 `receipt_<날짜>`(Kotlin `TAP_TYPE_RECEIPT_PREFIX`). Dart 진입점이 각각 `safety_net`/`subject_safety_net`으로 바꿔 기존 라우팅을 그대로 쓰고, 날짜가 **탭한 시점의 오늘**과 같을 때만 바로 보낸다. 어제 이전 영수증은 미전송 알림처럼 물어본 뒤 보낸다(2026-12-07 사용자 결정 — 어제 알림을 탭한 것인지 앱이 알 수 있으므로). 어느 쪽이든 보내는 것은 **지금** 위치다
+- **트레이 정리에서 살아남는다**(§2.5.2 예외) — 알림을 탭하지 않고 아이콘으로 앱을 열어도 영수증은 남아, 나중에 탭해 위치를 보낼 수 있다. iOS는 `anbu_receipt` 표시가 있는 영수증만 남는다(안내 캐시가 없어 표시 없이 뜬 영수증은 지워진다 — 어차피 위치 안내가 없는 알림)
+- ⚠️ **안내 문장이 캐시돼 있을 때만 전달 완료 표시를 단다.** 영수증 문구는 앱이 포그라운드에서 채운 번역 캐시(Android `flutter.noti_text_*`, iOS App Group `hb_text_*`)를 읽는다. 업데이트 뒤 앱을 아직 안 연 기기는 안내가 없으므로, 세 표시 지점(NSE `finish`·Kotlin `receipt()`·Dart `showDeliveredReceipt`)이 `nse_delivered_location_hint` 캐시가 빌 때는 안내도 표시도 달지 않는다 → 그 영수증 탭은 미전송 경로(물어본 뒤 보내기)로 간다. 안내 없는 알림을 탭해 위치가 바로 나가는 일을 막는 장치다
+- ⚠️ **재전달 차단**: 최근 앱 목록에서 다시 열면 Android가 처음 launch intent를 extra째 다시 준다. v2 영수증 탭 타입은 `MainActivity`가 `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`면 무시하고(로컬 알림은 flutter_local_notifications가 이미 거른다), Dart 표시는 2분이 지나거나 화면이 끝내 준비되지 않으면 버린다 — 남은 표시가 나중에 탭 없이 위치를 보내지 않게
+- **처리 한 곳**: 진입점(콜드 스타트·백그라운드·포그라운드 × iOS·Android·v2)은 `LocationShareService.noteTap`으로 표시만 남기고, `consumePendingTap`이 1회 처리한다. 소비는 탭 처리 직후(앱이 이미 앞에 있을 때)와 홈 컨트롤러의 안부 재확인 직후(`_sendAndConsumeSafetyNetDialog`·`refreshAndForceSend`) 양쪽에서 시도하고 먼저 온 쪽이 처리한다. 전달 완료 표시가 미전송 표시보다 우선한다
+- ⚠️ **안부 경로와 섞지 않는다.** `HeartbeatService`를 부르지 않는다 — 오늘 보냈다는 표시·워커 예약·보류 큐를 건드리면 정시 안부가 소비된다(수동 안부가 그렇다). 서버 `POST /location-share`도 `last_seen`·경고·`suspicious_count`를 건드리지 않는다(건드리면 iOS 정각 트리거·v2 구제·미수신 체크가 그날 그 기기를 건너뛴다). 실패해도 보류 큐에 넣지 않는다 — 시간이 지난 위치는 의미가 없다
+- **위치 획득**: 긴급 버튼과 같은 `captureEmergencyLocation()`(포그라운드, 권한 요청 → lastKnown → getCurrent 10초). 못 얻으면 `location_share_no_location`, 연결 보호자 0명이면 `location_share_no_guardian`, 서버 실패면 `location_share_failed`, 성공이면 `location_share_sent`
+- **보호자 쪽**: Push type `location_share`(제목 "📍 현재 위치 공유", 본문 `push_location_share_body` = 앱 `noti_location_share_body`) → 탭하면 알림 목록. 목록 카드에 [🗺️ 위치 보기] → 긴급 지도 화면 재사용(`isShare: true`면 제목 `location_share_map_title`). 등급은 `info`(보호자 '정보' 스위치·방해 금지 시간을 따른다). 구독 만료 보호자에게는 Push가 가지 않는다(기존 정책). iOS 확장 허용목록에 `location_share` 추가(피기백 — 자주 오는 알림이 APNs 칸을 덮어도 그 보호자의 안부가 함께 나간다)
+- **보관**: 위치는 `notification_events`의 location_* 칸에 저장되어 긴급 위치와 같이 **기기 로컬 자정에 삭제**된다
+- 기존 보호자 알림(오늘 안부 확인 완료·경고·정상 복귀)은 그대로다 — 위치를 보낸 날 보호자는 위치 공유 알림을 **추가로** 받는다
 
 ## 3. 오탐 방지 및 감지 정확도 향상
 
@@ -1999,7 +2025,7 @@ ios/Runner/
 | `sqflite` | 로컬 DB | 알림 이력 등 구조화 데이터 저장 |
 | `in_app_purchase` | 인앱 결제 | 보호자 연 $9.99 구독(`anbu_yearly`) 결제·복원. `IapService`가 `purchaseStream` 4상태(pending/purchased/restored/error/canceled) 분기, **`_pendingBuy` 게이트**로 StoreKit 자동 재전달(재설치 시 `.purchased` 이벤트) 차단 — `buy()` 탭 시에만 `_pendingBuy = true`(영속), 그 외 수신된 `.purchased`는 verify 없이 스킵 + `completePurchase()` 호출(App Store 2.1(b) 대응). `_inFlight` Set으로 동일 purchaseID 중복 verify 차단, 서버 검증 성공 후에만 `completePurchase` 호출. Splash에서 `permanent: true`로 등록해 pending 트랜잭션 재발행 누락 방지 |
 | `google_mobile_ads` | AdMob 하단 고정 배너 | 구현 완료 — `AdService`(UMP 동의 흐름 + 초기화) + `BannerAdWidget`(지수 백오프 재시도, `canRequestAds()` 게이트, 프리미엄 구독 보호자 광고 제거). EEA/UK/스위스 사용자에게 IAB Europe TCF 동의 폼 표시, 거부 시 광고 로드 차단 (2026-08-03 AdMob 정책 대응 완료) |
-| `geolocator` | 현재 위치 1회 획득 | 대상자 긴급 도움 요청 시 lat/lng/accuracy 획득 (포그라운드, 5초 타임아웃). 정기 heartbeat에는 사용하지 않음 |
+| `geolocator` | 현재 위치 1회 획득 | 대상자 긴급 도움 요청·안부 알림 탭 위치 공유(§2.5.3) 시 lat/lng/accuracy 획득 (포그라운드, `captureEmergencyLocation`). 정기 heartbeat에는 사용하지 않음 |
 | `google_maps_flutter` | 지도 표시 | 보호자 긴급 위치 지도 페이지(`guardian_emergency_map`)에서 마커 표시 |
 
 
@@ -2681,7 +2707,7 @@ iOS는 BGTaskScheduler의 불안정성 때문에 백그라운드 예약 실행�
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-<!-- 대상자 긴급 도움 요청 시에만 포그라운드에서 1회 위치 수집 — 백그라운드 위치 선언 금지 -->
+<!-- 대상자 긴급 도움 요청·안부 알림 탭 위치 공유 시에만 포그라운드에서 1회 위치 수집 — 백그라운드 위치 선언 금지 -->
 <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 ```
@@ -2691,7 +2717,7 @@ iOS는 BGTaskScheduler의 불안정성 때문에 백그라운드 예약 실행�
 - 순수 보호자 모드는 알림 권한만 요청, 활동 인식·위치는 요청하지 않음
 - 위치 권한을 Lazy로 두지 않는 이유: Android 12+는 2회 거부 후 `permission_handler.request()`가 OS 팝업을 억제하여 긴급 상황에서 권한 획득이 실패하기 때문
 
-> ⚠️ **백그라운드 위치 선언 금지** — `ACCESS_BACKGROUND_LOCATION`는 매니페스트에 선언하지 않는다. 위치는 사용자가 긴급 버튼을 눌렀을 때만 포그라운드에서 1회 획득한다. (Google Play 심사 리스크 회피)
+> ⚠️ **백그라운드 위치 선언 금지** — `ACCESS_BACKGROUND_LOCATION`는 매니페스트에 선언하지 않는다. 위치는 사용자가 긴급 버튼을 누르거나 안부 알림을 탭했을 때만 포그라운드에서 1회 획득한다(§2.5.3). (Google Play 심사 리스크 회피)
 > Google Maps 키는 `local.properties`의 `MAPS_API_KEY`를 `build.gradle.kts`의 `manifestPlaceholders`로 주입 (`com.google.android.geo.API_KEY` 메타데이터). 실제 키는 Git에 커밋 금지.
 
 ### iOS (Info.plist) — 보호자 전용 (G+S 모드 포함)
@@ -2706,7 +2732,7 @@ iOS는 BGTaskScheduler의 불안정성 때문에 백그라운드 예약 실행�
 <key>NSMotionUsageDescription</key>
 <string>걸음수를 감지하여 활동 여부를 확인하는 데 사용됩니다.</string>
 <key>NSLocationWhenInUseUsageDescription</key>
-<string>긴급 도움 요청 시 현재 위치를 보호자에게 전달하여 빠른 이동을 돕습니다. 평상시에는 위치를 수집하지 않습니다.</string>
+<string>긴급 도움을 요청하거나 안부 알림을 터치해 위치를 보낼 때만 현재 위치를 보호자에게 전달합니다. 그 외에는 위치를 수집하지 않습니다.</string>
 <!-- Google Maps iOS API 키 — Git에 커밋 금지, 배포 전 실제 키로 교체 -->
 <key>GMSApiKey</key>
 <string>YOUR_IOS_MAPS_API_KEY</string>
@@ -2999,7 +3025,7 @@ lib/app/core/translations/
 - 기기 등록 시 서버에서 발급받은 `device_token`을 `shared_preferences`에 안전하게 저장
 - 모든 API 호출에 `Authorization: Bearer <device_token>` 사용
 - HTTPS 필수 (TLS 1.2+)
-- **개인정보 최소 수집**: 이름, 전화번호, 사용 앱 목록 일절 수집하지 않음. 위치정보는 정기 heartbeat에서 미수집이며, 대상자가 [🚨 도움이 필요해요] 버튼을 직접 누른 경우에만 사용자 동의 하에 1회 수집하여 보호자에게 전달 (최대 24시간 서버 보관, 그 외 시점 일절 수집 없음). 긴급 요청 시 대상자가 직접 입력한 선택 메시지(최대 100자)도 동일 정책으로 처리 (긴급 이벤트에 종속, 자정 정리 시 삭제, 미입력 시 없음)
+- **개인정보 최소 수집**: 이름, 전화번호, 사용 앱 목록 일절 수집하지 않음. 위치정보는 정기 heartbeat에서 미수집이며, 대상자가 [🚨 도움이 필요해요] 버튼을 직접 누르거나 안부 알림을 탭해 위치 공유를 보낸 경우(§2.5.3)에만 1회 수집하여 보호자에게 전달 (최대 24시간 서버 보관, 그 외 시점 일절 수집 없음). 긴급 요청 시 대상자가 직접 입력한 선택 메시지(최대 100자)도 동일 정책으로 처리 (긴급 이벤트에 종속, 자정 정리 시 삭제, 미입력 시 없음)
 - 수집 데이터 최소화: device_id, 걸음수(steps_delta), suspicious 플래그, 배터리 잔량, 앱 버전, locale, 긴급 요청 시 위도/경도/정확도, 긴급 요청 시 대상자 선택 메시지(자유 입력, 최대 100자, 자정 삭제)
 - 인앱 결제 영수증은 서버에서 Apple/Google 서버와 직접 검증
 - 대상자 별칭은 보호자 앱 로컬이 원본이며, 서버에는 Push 렌더링용 사본만 보관(`guardians.alias`) — 해당 보호자에게만 되돌려 보내지고, 대상자 실명이 아니라 보호자가 붙인 호칭이다

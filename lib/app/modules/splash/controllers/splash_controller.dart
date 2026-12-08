@@ -114,7 +114,7 @@ class SplashController extends BaseController {
           const guardianAlertTypes = {
             'alert', 'alert_urgent', 'alert_warning', 'alert_caution',
             'alert_emergency', 'alert_resolved', 'alert_cleared',
-            'auto_report', 'manual_report', 'alert_info',
+            'auto_report', 'manual_report', 'alert_info', 'location_share',
           };
           final pendingSentAt = FcmService.pendingLaunchFcmSentAt;
           FcmService.pendingLaunchFcmSentAt = null;

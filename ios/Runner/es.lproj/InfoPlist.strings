@@ -1,6 +1,6 @@
 "CFBundleDisplayName" = "Anbu";
 "CFBundleName" = "Anbu";
 "NSMotionUsageDescription" = "Se usa para contar sus pasos y conocer su actividad del día.";
-"NSLocationWhenInUseUsageDescription" = "Solo se usa cuando pide ayuda urgente, para enviar su ubicación actual a sus cuidadores y que puedan llegar antes. En ningún otro momento se recoge su ubicación.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "Su ubicación solo se envía a sus cuidadores cuando pide ayuda urgente. Esta app no rastrea su ubicación en segundo plano.";
+"NSLocationWhenInUseUsageDescription" = "Su ubicación actual solo se envía a sus cuidadores cuando pide ayuda urgente o toca una notificación de aviso para compartirla. En ningún otro momento se recoge su ubicación.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Su ubicación solo se envía a sus cuidadores cuando pide ayuda urgente o toca una notificación de aviso para compartirla. Esta app no rastrea su ubicación en segundo plano.";
 "NSUserTrackingUsageDescription" = "Se usa para mostrar anuncios más acordes con sus intereses. La app funciona con normalidad si lo rechaza.";

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:anbucheck/app/core/utils/time_utils.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -24,7 +25,17 @@ import 'package:anbucheck/app/core/utils/notification_text_cache.dart';
 /// 1회)·배터리/네트워크 안내 알림은 이 변경과 무관하게 그대로 동작한다.
 class LocalAlarmService {
   static const _alarmId = 0x416C6172; // 'Alar' hex — 일일 안전망 알림 ID (플랫폼 공유)
-  static const _sendFailedId = 0x53466169; // 'SFai' hex — Android retry 실패 알림 ID
+  /// 옛 전송 실패 알림 ID('SFai' hex). 2026-12-08부터 실패 알림은 미전송 칸([unsentTag]+ID 0)에 뜬다 —
+  /// 이 ID는 업데이트 전에 떠 있던 알림을 지우는 데만 쓴다.
+  static const _legacySendFailedId = 0x53466169;
+
+  /// **Android 미전송 알림 칸**(태그 + ID 0) — 서버 미전송 푸시(+60분·+2h `subject_safety_net`, FCM이 태그로
+  /// ID 0에 게시), v2 실패(Kotlin), 알람·워커 실패([notifySendFailed])가 **모두 이 한 칸**을 쓴다(2026-12-08).
+  /// 서버 푸시는 앱이 백그라운드면 시스템이 바로 띄워 "이미 떠 있으면 건너뛰기"를 할 수 없으므로, 같은 칸에
+  /// 띄워 서로 덮어쓰게 하는 것이 미전송 알림을 하나만 남기는 유일한 방법이다. ⚠️ 칸을 나누지 말 것 —
+  /// 같은 뜻의 알림이 2개 쌓인다(Kotlin `SAFETY_NET_TAG`·서버 `notification_tag`와 같아야 한다).
+  static const unsentTag = 'anbu_safety_net';
+  static const unsentId = 0;
   static const _trialEndedId = 0x5472456E; // 'TrEn' hex — 무료체험 종료 1회 알림 ID
 
   /// 전달 영수증 칸 — Kotlin `AnbuMessagingService`(RECEIPT_TAG·ID 0·RECEIPT_CHANNEL_ID)와 같아야 한다.
@@ -46,6 +57,18 @@ class LocalAlarmService {
   static const safetyNetPayload = 'safety_net';
 
   static const sendFailedPayload = 'send_failed';
+
+  /// Android "✅ 안부 전달 완료" 영수증 payload 접두사 — `receipt_<yyyy-MM-dd>`(영수증을 띄운 날짜).
+  /// 탭 처리 진입점이 [safetyNetPayload]로 바꿔 기존 경로(안부 홈 이동·이미 전달됨 안내)를 그대로 타고,
+  /// 그와 별도로 위치를 공유한다 — **오늘 영수증이면 바로, 어제 이전이면 물어본 뒤**(`LocationShareService`,
+  /// 2026-12-07). 미전송 알림과 구분하는 유일한 표시다. v2 영수증(Kotlin)도 같은 형식의 탭 타입을 쓴다.
+  static const receiptPayloadPrefix = 'receipt_';
+
+  /// 영수증 payload/탭 타입이면 그 날짜(`yyyy-MM-dd`), 아니면 null.
+  static String? receiptDateOf(String? payload) =>
+      (payload != null && payload.startsWith(receiptPayloadPrefix))
+          ? payload.substring(receiptPayloadPrefix.length)
+          : null;
 
   static FlutterLocalNotificationsPlugin? _plugin;
 
@@ -153,6 +176,24 @@ class LocalAlarmService {
   /// 양 플랫폼 모두에서 동작 — 401 세션 만료, G+S 비활성화, 모드 전환 등에서 호출.
   static Future<void> cancel() async {
     await _cancelInternal();
+    // 대상자 역할이 끝났으면(401·G+S 해제·모드 전환·탈퇴) 전달 영수증도 지운다 — 영수증은 트레이 정리에서
+    // 살아남으므로(§2.5.2 예외) 남겨 두면 대상자가 아닌 사람이 탭해 위치 공유를 시도하게 된다.
+    await _clearReceipts();
+  }
+
+  /// 표시 중인 전달 영수증 제거. Android는 영수증 칸(태그+ID 0, Kotlin v2와 공유),
+  /// iOS는 확장이 `anbu_receipt` 표시를 단 알림(AppDelegate `clearReceipts`). 실패는 삼킨다.
+  static Future<void> _clearReceipts() async {
+    try {
+      if (Platform.isAndroid) {
+        await _ensureInitialized();
+        await _plugin!.cancel(id: _receiptId, tag: _receiptTag);
+      } else {
+        await _iosNotificationChannel.invokeMethod<void>('clearReceipts');
+      }
+    } catch (e) {
+      debugPrint('[LocalAlarm] 영수증 제거 실패: $e');
+    }
   }
 
   /// heartbeat 전송이 retry 3회 모두 실패해 pending 큐에 적재됐을 때 호출 (Android 전용).
@@ -188,7 +229,7 @@ class LocalAlarmService {
         'noti_channel_name', fallback: 'Anbu Alerts');
 
     await _plugin!.show(
-      id: _sendFailedId,
+      id: unsentId,
       title: title,
       body: body,
       notificationDetails: NotificationDetails(
@@ -202,6 +243,8 @@ class LocalAlarmService {
           // onlyAlertOnce로 동일 ID 재표시는 소리/헤드업 없이 조용히 갱신만 한다
           // (첫 1회만 알림). cancelSendFailed로 ID 취소 후 재표시되면 다시 1회 알림.
           onlyAlertOnce: true,
+          // 서버 미전송 푸시·v2 실패와 같은 칸 — 이미 떠 있으면 조용히 덮어써 하나만 남는다.
+          tag: unsentTag,
         ),
       ),
       payload: sendFailedPayload,
@@ -215,7 +258,8 @@ class LocalAlarmService {
   static Future<void> cancelSendFailed() async {
     if (Platform.isIOS) return;
     await _ensureInitialized();
-    await _plugin!.cancel(id: _sendFailedId);
+    await _plugin!.cancel(id: unsentId, tag: unsentTag);
+    await _plugin!.cancel(id: _legacySendFailedId); // 업데이트 전에 떠 있던 옛 칸
   }
 
   /// 조용한 "✅ 안부 전달 완료" 영수증 (Android 전용) — 알람·워커·앱이 **오늘 예약 안부**를 보낸 날.
@@ -227,7 +271,8 @@ class LocalAlarmService {
   /// ⚠️ **칸(태그+ID)을 Kotlin 영수증과 같게 유지할 것** — `anbu_receipt` / 0 / 채널 `anbu_quiet`.
   /// 같은 칸이라 어제 영수증이 남아 있으면 오늘 것이 덮어쓰고, 같은 날 v2와 둘 다 성공해도 **항상 하나만**
   /// 보인다. 태그를 `anbu_safety_net`으로 바꾸지 말 것 — `cancelSubjectSafetyNet()`·+2h 푸시가 지운다.
-  /// 탭은 `safety_net` → 안부 홈 + "이미 @time에 전달됨" 안내(v2 영수증·iOS 영수증과 같은 결과).
+  /// 탭은 payload `receipt_<날짜>` → 진입점이 `safety_net`으로 바꿔 안부 홈 + "이미 @time에 전달됨" 안내를 타고,
+  /// 오늘 영수증이면 위치를 바로, 어제 이전이면 물어본 뒤 보낸다(v2·iOS 영수증과 같은 결과 — `LocationShareService`).
   /// 실패해도 던지지 않는다 — 전송 성공 경로에서 불린다(알림 권한 꺼짐 등).
   static Future<void> showDeliveredReceipt() async {
     if (!Platform.isAndroid) return;
@@ -235,7 +280,11 @@ class LocalAlarmService {
       await _ensureInitialized();
       final title = await NotificationTextCache.get(
           'nse_delivered_title', fallback: '✅ Anbu');
-      final body = await NotificationTextCache.get('nse_delivered_body');
+      final delivered = await NotificationTextCache.get('nse_delivered_body');
+      // 위치 공유 안내(2026-12-07) — **캐시돼 있을 때만** 붙이고 그때만 payload를 영수증으로 둔다.
+      // 안내 없는 영수증을 탭해 위치가 바로 나가지 않게(캐시가 비면 일반 안전망 탭 = 물어본 뒤 보내기).
+      final hint = await NotificationTextCache.get('nse_delivered_location_hint');
+      final body = hint.isEmpty ? delivered : '$delivered\n$hint';
       await _plugin!.show(
         id: _receiptId,
         title: title,
@@ -252,9 +301,13 @@ class LocalAlarmService {
             onlyAlertOnce: true,
             icon: '@mipmap/ic_launcher',
             tag: _receiptTag,
+            // 펼치면 안내 문장까지 보인다.
+            styleInformation: BigTextStyleInformation(body),
           ),
         ),
-        payload: safetyNetPayload,
+        payload: hint.isEmpty
+            ? safetyNetPayload
+            : '$receiptPayloadPrefix${formatYmd(DateTime.now())}',
       );
     } catch (e) {
       debugPrint('[LocalAlarm] 영수증 표시 실패: $e');
@@ -330,7 +383,7 @@ class LocalAlarmService {
     try {
       final matched = await _screenStateChannel.invokeMethod<int>(
         'cancelNotificationsByTag',
-        {'tag': 'anbu_safety_net'},
+        {'tag': unsentTag},
       );
       debugPrint('[LocalAlarm] cancelSubjectSafetyNet: activeNotifications 매칭=$matched');
     } catch (e) {
@@ -342,7 +395,8 @@ class LocalAlarmService {
   static const _iosNotificationChannel =
       MethodChannel('kr.co.anbucheck/notifications');
 
-  /// **표시 중인(delivered) 알림만** 트레이에서 일괄 제거한다.
+  /// **표시 중인(delivered) 알림만** 트레이에서 일괄 제거한다 — 단 **전달 영수증은 남긴다**
+  /// (탭하면 현재 위치를 보호자에게 보내는 알림이라, 앱을 열었다고 지우면 그 기회가 사라진다 — 2026-12-08).
   /// 앱이 포그라운드로 진입할 때(콜드 스타트 / 백그라운드 복귀) 호출 —
   /// 사용자가 알림 하나만 탭해도 나머지 푸시·로컬 알림이 쌓여 있지 않게 한다.
   /// 보호자 경고는 서버 기반 in-app 알림 목록(`GET /notifications`)에 당일 내내
@@ -355,8 +409,9 @@ class LocalAlarmService {
   ///     pending 반복 요청으로 살아 있어야 매일 발화하며 iOS G+S의 PRIMARY
   ///     heartbeat 트리거다. 이를 지우면 iOS 안부 전송이 조용히 중단된다.
   ///   - 무료체험 종료 알림([scheduleTrialEnded])도 pending 단발 예약이라 동일.
-  ///   따라서 Android는 `NotificationManager.cancelAll()`(posted 전용),
-  ///   iOS는 `removeAllDeliveredNotifications()`만 네이티브로 호출한다.
+  ///   따라서 Android는 `activeNotifications`(posted 전용)에서 영수증 태그를 뺀 나머지를 `cancel`,
+  ///   iOS는 `getDeliveredNotifications`에서 `anbu_receipt` 표시를 뺀 나머지를
+  ///   `removeDeliveredNotifications`로 네이티브에서 지운다.
   ///
   /// [cancelSubjectSafetyNet]/[cancelSendFailed]를 대체하지 않는다 —
   /// 그쪽은 WorkManager 백그라운드 isolate(앱 미포그라운드)에서 호출되는 경로다.
