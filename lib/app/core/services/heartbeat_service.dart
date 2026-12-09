@@ -119,6 +119,39 @@ class HeartbeatService {
             'reason=$reason key=${key ?? "-"}',
       );
 
+  /// 이 isolate의 직전 [execute]가 **다른 경로가 보내는 중이라** 빠졌는가(`busy`·락 획득 실패).
+  /// 화면 표시 전용 — [waitForInFlightSend]를 부를지 정하는 데만 쓴다. 판정·전송에는 쓰지 않는다.
+  static bool _lastSkippedForInFlight = false;
+  static bool get lastSkippedForInFlight => _lastSkippedForInFlight;
+
+  /// [execute]가 다른 경로(Kotlin v2·워커·다른 isolate)의 진행 중 전송 때문에 빠졌을 때, 그 전송이 끝나
+  /// 오늘 마커가 찍히는지 잠깐 지켜본다. 반환: 기다리는 동안 오늘 전송이 확인됐는가.
+  ///
+  /// 왜: 포그라운드 자동 전송이 `lock-held`로 빠진 직후 화면이 상태를 다시 읽으면 앞 경로는 아직 전송
+  /// 중이라 마커가 비어 있다 — 카드가 "미전송"으로 보이고, 알림 탭으로 들어왔으면 빨강 흔들림까지 나간다
+  /// (1초 뒤 실제로는 전달됨). 2026-12-09 v2가 같은 락에 참여하면서 v2 도착 순간 앱을 연 경우에도 생긴다.
+  /// 최대 [timeout] — Kotlin v2 처리 예산(약 20초)과 Dart 전송 데드라인(20초)에 맞춘다. 앞 경로가 실패하면
+  /// 끝까지 기다린 뒤 `false`(그때 보이는 "미전송"은 사실이다). 표시 전용이며 전송하지 않는다.
+  static Future<bool> waitForInFlightSend({
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
+    final today = formatYmd(DateTime.now());
+    final tokenDs = TokenLocalDatasource();
+    final watch = Stopwatch()..start();
+    while (watch.elapsed < timeout) {
+      await getReloadedPrefs();
+      if (await tokenDs.getLastHeartbeatDate() == today) {
+        await ScreenState.log('HeartbeatSend',
+            'WAIT in-flight → sent ms=${watch.elapsedMilliseconds}');
+        return true;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
+    await ScreenState.log('HeartbeatSend',
+        'WAIT in-flight → timeout ms=${watch.elapsedMilliseconds}');
+    return false;
+  }
+
   /// heartbeat 1회 실행
   /// [manual] 대상자가 직접 버튼을 눌러 전송한 경우 true
   /// [recovery] 예약시각 이전 "회복 전송"인 경우 true — 전날 미전송 갭이 있을 때
@@ -143,7 +176,9 @@ class HeartbeatService {
     bool recovery = false,
     bool? isInteractiveAtTrigger,
   }) async {
+    _lastSkippedForInFlight = false;
     if (_busy) {
+      _lastSkippedForInFlight = true;
       await _logSkip('busy');
       return false;
     }
@@ -233,7 +268,18 @@ class HeartbeatService {
       // isolate가 남긴 락도 새 진입자가 이어받을 수 있다.
       lockAcquired = await _lockDs.tryAcquire(scheduledKey);
       if (!lockAcquired) {
+        _lastSkippedForInFlight = true;
         await _logSkip(_lockDs.lastSkipReason ?? 'lock', key: scheduledKey);
+        return false;
+      }
+
+      // 락을 잡은 **뒤** 마커 재확인 — 위의 확인과 락 획득 사이에 다른 경로(Dart isolate 또는 Kotlin v2
+      // `V2HeartbeatSender` — 같은 락에 참여한다)가 전송을 끝내고 마커를 찍은 뒤 락을 놓았을 수 있다.
+      // 이 확인이 없으면 방금 끝난 전송을 같은 키로 또 보낸다. 마커는 다른 isolate·Kotlin이 썼으므로 reload 필수.
+      await getReloadedPrefs();
+      if (await _tokenDs.getLastScheduledKey() == scheduledKey) {
+        await _lockDs.release(scheduledKey);
+        await _logSkip('already-sent-after-lock', key: scheduledKey);
         return false;
       }
     }

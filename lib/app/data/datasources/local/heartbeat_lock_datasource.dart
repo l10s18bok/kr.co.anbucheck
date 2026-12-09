@@ -26,6 +26,10 @@ import 'package:sqflite/sqflite.dart' show DatabaseException;
 ///     뒤에 줄 서서 **교착** → 예전 코드에서 4분 29초 정지 후 `SQLITE_BUSY`(에뮬레이터 실측).
 /// 단일 문(자동 커밋)은 그 한 스레드 위에서 끝까지 실행되므로 연결이 몇 개든 문장 사이에 잠금을 쥐지 않는다
 /// — 교착·섞임이 원천적으로 없다.
+///
+/// ⚠️ **Kotlin v2(`HeartbeatSharedLock.kt`)도 이 표에 같은 키로 INSERT한다**(2026-12-09 — v2 전송 중에 들어온
+/// 알람 경로가 같은 키를 또 보낸 삼성 실측). 파일 이름·표·열·TTL(30초)·키 형식(`yyyy-MM-dd_HH:mm`)·
+/// `acquired_at`의 벽시계 ms 눈금을 바꾸면 **양쪽을 함께** 바꿀 것. DB 생성은 이 클래스만 한다(Kotlin은 만들지 않는다).
 class HeartbeatLockDatasource {
   static const _dbName = 'heartbeat_locks.db';
   static const _table = 'heartbeat_locks';

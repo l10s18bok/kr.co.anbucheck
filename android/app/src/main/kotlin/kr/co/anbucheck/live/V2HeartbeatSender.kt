@@ -32,6 +32,9 @@ import java.util.concurrent.TimeUnit
  * 같은 날 서로를 "이미 보냄"으로 인식해야 하기 때문이다. 설계 결정은
  * `.ref/Android-FCM-v2-정시트리거-체크리스트.md` §0(D5~D11).
  *
+ * 마커만으로는 **동시 진입**을 못 막는다(마커는 전송 성공 뒤에만 생긴다) — 그래서 Dart와 같은 SQLite 락
+ * ([HeartbeatSharedLock])을 잡고, 잡은 뒤 마커를 다시 확인한다(2026-12-09).
+ *
  * ⚠️ 이 클래스는 보류 큐(`flutter.pending_heartbeat`)를 건드리지 않는다. 큐 규칙
  * (`clearPendingIfMatches`, 날짜별 마커 귀속)을 여기서 다시 구현하다 틀리면 걸음수가
  * 조용히 사라진다 — 지난 날짜 메모는 Dart 워커가 비운다(D9).
@@ -93,6 +96,95 @@ class V2HeartbeatSender(private val context: Context) {
             return Outcome.SKIP_EARLY
         }
 
+        // Dart 경로(알람 워커·one-off·periodic·포그라운드)와 **같은 SQLite 락**을 잡는다 — 마커는 전송 성공
+        // 뒤에만 생기므로 락이 없으면 v2 전송 중에 들어온 Dart 경로가 같은 키를 또 보낸다(2026-12-09 삼성).
+        val lock = HeartbeatSharedLock(context)
+        var acquired = false
+        try {
+            when (acquireOrWait(lock, scheduledKey, todayStr, deadlineElapsed)) {
+                LockWait.ALREADY_SENT -> return Outcome.ALREADY_SENT
+                // 기다려도 앞 경로가 끝나지 않았다 — **물러나지 않고 락 없이 보낸다.** 딥 Doze에서 락을 쥔 Dart
+                // 경로는 걸음수 조회만 33초 걸린 실측이 있고(필드노트 08-23), v2가 연 임시 허용 창을 넘기면 그
+                // 경로는 실패한다. 여기서 FAILED로 물러나면 그날 아무도 못 보낸다. 끝날지 알 수 없는 경우의 중복은
+                // 서버 dedup이 거른다(앱에서 가릴 수 있는 중복만 앱이 막는다).
+                LockWait.TIMEOUT, LockWait.LOCKLESS -> {}
+                LockWait.ACQUIRED -> {
+                    acquired = true
+                    // 락을 잡은 **뒤** 마커 재확인 — 앞선 경로가 보내고 락을 놓은 직후에 잡았을 수 있다.
+                    if (prefs.getString("flutter.last_heartbeat_date", null) == todayStr) {
+                        Log.i(TAG, "LOCK acquired → already-sent-after-lock key=$scheduledKey")
+                        return Outcome.ALREADY_SENT
+                    }
+                }
+            }
+            return sendLocked(scheduledKey, todayStr, zone, today, deadlineElapsed, deviceId, token, baseUrl, v2Meta, startedAt)
+        } finally {
+            // 해제는 마커 commit **뒤**(sendLocked 안에서 commit 완료) — 순서가 바뀌면 해제와 마커 사이에 들어온
+            // 경로가 둘 다 비어 있는 상태를 보고 또 보낸다.
+            if (acquired) lock.release(scheduledKey)
+            lock.close()
+        }
+    }
+
+    private enum class LockWait { ACQUIRED, LOCKLESS, ALREADY_SENT, TIMEOUT }
+
+    /**
+     * 락을 잡거나, 다른 경로가 잡고 있으면 **예산 안에서 기다린다** — v2는 구제 경로라 바로 포기하지 않는다.
+     * 기다리는 동안 마커가 오늘이 되면(그 경로가 성공) [LockWait.ALREADY_SENT], 그 경로가 실패해 락이
+     * 풀리면 이어받아 보낸다. 전송에 쓸 시간(망 6초 + 여유 1.5초)만 남을 때까지 앞 경로가 끝나지 않으면
+     * [LockWait.TIMEOUT] → **락 없이 보낸다**(호출부 주석). 락 DB가 없거나 알 수 없는 오류도 락 없이 보낸다
+     * — 의심스러우면 보내는 쪽으로 실패하고, 그 중복은 서버 dedup이 거른다.
+     */
+    private fun acquireOrWait(lock: HeartbeatSharedLock, key: String, todayStr: String, deadlineElapsed: Long): LockWait {
+        val waitFrom = SystemClock.elapsedRealtime()
+        var held = false
+        while (true) {
+            if (prefs.getString("flutter.last_heartbeat_date", null) == todayStr) {
+                Log.i(TAG, "LOCK wait ${SystemClock.elapsedRealtime() - waitFrom}ms → ALREADY_SENT key=$key")
+                return LockWait.ALREADY_SENT
+            }
+            when (lock.tryAcquire(key)) {
+                HeartbeatSharedLock.Acquire.ACQUIRED -> {
+                    Log.i(
+                        TAG,
+                        if (held) "LOCK held→wait ${SystemClock.elapsedRealtime() - waitFrom}ms → acquired key=$key"
+                        else "LOCK acquired key=$key",
+                    )
+                    return LockWait.ACQUIRED
+                }
+                HeartbeatSharedLock.Acquire.NO_DB -> {
+                    Log.i(TAG, "LOCK no-db → lockless key=$key ${lock.lastError ?: ""}")
+                    return LockWait.LOCKLESS
+                }
+                HeartbeatSharedLock.Acquire.ERROR -> {
+                    Log.w(TAG, "LOCK error → lockless key=$key ${lock.lastError}")
+                    return LockWait.LOCKLESS
+                }
+                HeartbeatSharedLock.Acquire.HELD -> {
+                    held = true
+                    if (remaining(deadlineElapsed) < NET_RESERVE_MS + FINISH_RESERVE_MS) {
+                        Log.w(TAG, "LOCK held→wait ${SystemClock.elapsedRealtime() - waitFrom}ms → timeout → lockless key=$key ${lock.lastError ?: ""}")
+                        return LockWait.TIMEOUT
+                    }
+                    SystemClock.sleep(LOCK_POLL_MS)
+                }
+            }
+        }
+    }
+
+    /** 걸음수 조회 → 전송 → 마커 기록. 락은 호출부가 잡고 놓는다(마커 commit 뒤에 해제되도록). */
+    private fun sendLocked(
+        scheduledKey: String,
+        todayStr: String,
+        zone: ZoneId,
+        today: LocalDate,
+        deadlineElapsed: Long,
+        deviceId: String,
+        token: String,
+        baseUrl: String,
+        v2Meta: JSONObject?,
+        startedAt: Long,
+    ): Outcome {
         val steps = readTodaySteps(zone, today, minOf(STEPS_LIMIT_MS, remaining(deadlineElapsed) - NET_RESERVE_MS))
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val interactive = pm.isInteractive
@@ -256,5 +348,7 @@ class V2HeartbeatSender(private val context: Context) {
         private const val FINISH_RESERVE_MS = 1_500L // 응답을 돌려줄 여유
         private const val MIN_NET_MS = 2_000L
         private const val EARLY_TOLERANCE_MIN = 15L
+        /** 다른 경로가 락을 쥐고 있을 때 재시도 간격. Dart 전송은 보통 1~2초 안에 끝난다. */
+        private const val LOCK_POLL_MS = 250L
     }
 }

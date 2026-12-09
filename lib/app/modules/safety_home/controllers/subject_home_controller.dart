@@ -126,8 +126,13 @@ class SubjectHomeController extends SafetyHomeBaseController {
     await _clearStaleScheduledKey();
     // 포그라운드 진입은 화면을 켜고 잠금을 풀어 앱을 연 결과이므로
     // interactive=true가 확정 증거 — 명시 전달.
-    await HeartbeatService()
+    final sent = await HeartbeatService()
         .execute(manual: false, isInteractiveAtTrigger: true);
+    // 다른 경로(v2·워커)가 보내는 중이라 빠졌으면 그 결과를 잠깐 기다린다 — 바로 다시 읽으면 마커가
+    // 아직 비어 카드가 "미전송"(알림 탭 진입이면 빨강 흔들림)으로 보인다(HeartbeatService.waitForInFlightSend).
+    if (!sent && HeartbeatService.lastSkippedForInFlight) {
+      await HeartbeatService.waitForInFlightSend();
+    }
     await _reloadHeartbeatState();
   }
 
