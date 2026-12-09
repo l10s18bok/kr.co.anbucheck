@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anbucheck/app/core/theme/app_colors.dart';
@@ -127,15 +129,18 @@ class AppSnackbar {
     );
   }
 
+  /// [scrim]=false면 화면 전체 글래스 배경을 깔지 않는다 — 뒤 화면이 그대로 보여야 할 때만 쓴다
+  /// (예: 안부 알림 탭 위치 공유 — 안부 홈 상태 카드 강조가 같은 때 재생된다).
   static void message(
     String text, {
     SnackPosition position = SnackPosition.BOTTOM,
     Duration duration = _duration,
     SnackType type = SnackType.neutral,
+    bool scrim = true,
   }) {
     final fg = _fgFor(type);
     final icon = _iconFor(type);
-    _showScrim(duration);
+    if (scrim) _showScrim(duration);
     Get.rawSnackbar(
       message: text,
       snackPosition: position,
@@ -151,5 +156,96 @@ class AppSnackbar {
       icon: icon == null ? null : Icon(icon, color: fg, size: 24),
       snackbarStatus: _onStatus,
     );
+  }
+
+  /// 버튼 두 개(취소·확인)가 달린 스낵바 — 확인을 누르면 true, 취소·바깥 누르기·밀어서 닫기·시간 초과면 false.
+  ///
+  /// 다이얼로그 대신 쓴다: 다이얼로그는 라우트라 뒤 화면을 멈추게 하고 글래스 배경이 화면을 가린다.
+  /// 이 스낵바는 **글래스 배경을 깔지 않는다** — 뒤 화면(안부 홈 상태 카드 강조)이 그대로 보여야 한다
+  /// (2026-12-09 사용자 결정). 답하지 않으면 [duration] 뒤 닫히고 false — 묻지 않은 것으로 본다.
+  static Future<bool> confirm(
+    String text, {
+    required String confirmLabel,
+    required String cancelLabel,
+    SnackPosition position = SnackPosition.BOTTOM,
+    Duration duration = const Duration(seconds: 10),
+  }) {
+    final fg = _fgFor(SnackType.neutral);
+    final done = Completer<bool>();
+    late final SnackbarController controller;
+
+    // 스낵바 바깥 아무 곳이나 누르면 취소로 닫는다(2026-12-09 사용자 요청). 투명 막을 스낵바보다
+    // **먼저** 같은 오버레이에 넣어 스낵바 아래·화면 위에 깐다. 막이 탭을 받아 가므로 뒤 화면의
+    // 버튼(긴급 등)이 함께 눌리지 않는다. 흐림·색은 없다 — 뒤 카드 강조가 그대로 보여야 한다.
+    OverlayEntry? barrier;
+    void removeBarrier() {
+      barrier?.remove();
+      barrier = null;
+    }
+
+    void answer(bool value) {
+      removeBarrier();
+      if (done.isCompleted) return;
+      done.complete(value);
+      controller.close();
+    }
+
+    final overlay = Get.key.currentState?.overlay;
+    if (overlay != null) {
+      barrier = OverlayEntry(
+        builder: (_) => Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => answer(false),
+          ),
+        ),
+      );
+      overlay.insert(barrier!);
+    }
+
+    controller = Get.rawSnackbar(
+      snackPosition: position,
+      duration: duration,
+      backgroundColor: _bg,
+      messageText: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(text, style: TextStyle(color: fg, fontSize: 15)),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => answer(false),
+                child: Text(cancelLabel),
+              ),
+              TextButton(
+                onPressed: () => answer(true),
+                child: Text(confirmLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ],
+      ),
+      barBlur: 24,
+      borderColor: GlassColors.border,
+      borderWidth: GlassColors.borderWidth,
+      boxShadows: _shadows,
+      borderRadius: 20,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
+      snackbarStatus: (status) {
+        // 시간 초과·밀어서 닫기·뒤로 가기로 닫힐 때도 막을 걷는다(닫히기 시작할 때 바로).
+        if (status == SnackbarStatus.CLOSING || status == SnackbarStatus.CLOSED) {
+          removeBarrier();
+        }
+        if (status == SnackbarStatus.CLOSED && !done.isCompleted) {
+          done.complete(false);
+        }
+      },
+    );
+    return done.future;
   }
 }

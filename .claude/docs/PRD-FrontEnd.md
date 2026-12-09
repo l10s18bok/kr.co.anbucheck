@@ -1189,10 +1189,11 @@ Day 8+: 추가 알림 없음 (향후 정책 변경 가능)
 | 탭한 알림 | 동작 |
 |---|---|
 | **오늘의 전달 완료** — iOS 확장 영수증, Android 영수증(알람·워커·앱), v2 영수증 | 기존 경로(안부 홈 이동·"이미 전달됨" 안내)를 그대로 타고, **확인 없이 바로** 위치를 보낸다. 본문 다음 줄의 "이 알림을 터치하면 현재 위치도 보호자에게 전달됩니다"(`nse_delivered_location_hint`)가 미리 알린다(사용자 결정 — 지우려고 탭하는 경우는 고려하지 않음) |
-| **미전송** — 서버 안전망(`subject_safety_net`, iOS 확장 실패 시 `heartbeat_push` 원본), iOS 오프라인, 전송 실패, `gs_deadman` · **어제 이전 전달 완료 알림** | 기존처럼 안부를 자동 재전송한 뒤 "현재 위치도 보호자에게 전달할까요?" 다이얼로그 → [전달하기]일 때만 보낸다 |
+| **미전송** — 서버 안전망(`subject_safety_net`, iOS 확장 실패 시 `heartbeat_push` 원본), iOS 오프라인, 전송 실패, `gs_deadman` · **어제 이전 전달 완료 알림** | 기존처럼 안부를 자동 재전송한 뒤 "현재 위치도 보호자에게 전달할까요?" **버튼 스낵바**([취소]·[전달하기], 10초) → [전달하기]일 때만 보낸다. 답하지 않으면 보내지 않는다 |
 
 - **구분 표시 = 영수증 날짜**: 세 지점 모두 영수증을 띄운 **기기 로컬 날짜**(`yyyy-MM-dd`)를 싣는다. iOS 확장은 성공 시 `userInfo`에 `anbu_receipt: "<날짜>"`(type은 `heartbeat_push` 그대로라 표시가 없으면 원본 알림과 구분 불가), Android 영수증은 payload `receipt_<날짜>`(`LocalAlarmService.receiptPayloadPrefix`), v2 영수증은 탭 타입 `receipt_<날짜>`(Kotlin `TAP_TYPE_RECEIPT_PREFIX`). Dart 진입점이 각각 `safety_net`/`subject_safety_net`으로 바꿔 기존 라우팅을 그대로 쓰고, 날짜가 **탭한 시점의 오늘**과 같을 때만 바로 보낸다. 어제 이전 영수증은 미전송 알림처럼 물어본 뒤 보낸다(2026-12-07 사용자 결정 — 어제 알림을 탭한 것인지 앱이 알 수 있으므로). 어느 쪽이든 보내는 것은 **지금** 위치다
 - **트레이 정리에서 살아남는다**(§2.5.2 예외) — 알림을 탭하지 않고 아이콘으로 앱을 열어도 영수증은 남아, 나중에 탭해 위치를 보낼 수 있다. iOS는 `anbu_receipt` 표시가 있는 영수증만 남는다(안내 캐시가 없어 표시 없이 뜬 영수증은 지워진다 — 어차피 위치 안내가 없는 알림)
+- ⚠️ **위치 공유의 질문·결과는 글래스 배경 없는 스낵바로 띄운다(다이얼로그 금지, 2026-12-09 사용자 결정).** 같은 때 안부 홈 상태 카드 강조(튀어오름·흔들림)가 재생된다. 다이얼로그는 라우트라 카드가 "맨 위 화면 아님"으로 재생을 건너뛰고, 보통 스낵바의 화면 전체 글래스 흐림은 재생 중인 카드를 가린다(`AppSnackbar.confirm`, `AppSnackbar.message(scrim: false)`)
 - ⚠️ **안내 문장이 캐시돼 있을 때만 전달 완료 표시를 단다.** 영수증 문구는 앱이 포그라운드에서 채운 번역 캐시(Android `flutter.noti_text_*`, iOS App Group `hb_text_*`)를 읽는다. 업데이트 뒤 앱을 아직 안 연 기기는 안내가 없으므로, 세 표시 지점(NSE `finish`·Kotlin `receipt()`·Dart `showDeliveredReceipt`)이 `nse_delivered_location_hint` 캐시가 빌 때는 안내도 표시도 달지 않는다 → 그 영수증 탭은 미전송 경로(물어본 뒤 보내기)로 간다. 안내 없는 알림을 탭해 위치가 바로 나가는 일을 막는 장치다
 - ⚠️ **재전달 차단**: 최근 앱 목록에서 다시 열면 Android가 처음 launch intent를 extra째 다시 준다. v2 영수증 탭 타입은 `MainActivity`가 `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`면 무시하고(로컬 알림은 flutter_local_notifications가 이미 거른다), Dart 표시는 2분이 지나거나 화면이 끝내 준비되지 않으면 버린다 — 남은 표시가 나중에 탭 없이 위치를 보내지 않게
 - **처리 한 곳**: 진입점(콜드 스타트·백그라운드·포그라운드 × iOS·Android·v2)은 `LocationShareService.noteTap`으로 표시만 남기고, `consumePendingTap`이 1회 처리한다. 소비는 탭 처리 직후(앱이 이미 앞에 있을 때)와 홈 컨트롤러의 안부 재확인 직후(`_sendAndConsumeSafetyNetDialog`·`refreshAndForceSend`) 양쪽에서 시도하고 먼저 온 쪽이 처리한다. 전달 완료 표시가 미전송 표시보다 우선한다

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
-import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/emergency_remote_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/location_share_remote_datasource.dart';
@@ -66,7 +65,7 @@ class LocationShareService {
       await _share();
     } else {
       final ok = await _askConfirm();
-      if (ok == true) await _share();
+      if (ok) await _share();
     }
   }
 
@@ -78,24 +77,18 @@ class LocationShareService {
     return false;
   }
 
-  static Future<bool?> _askConfirm() {
-    return AppDialog.show<bool>(
-      GlassAlertDialog(
-        title: Text('location_share_dialog_title'.tr),
-        content: Text('location_share_dialog_body'.tr),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(result: false),
-            child: Text('common_cancel'.tr),
-          ),
-          TextButton(
-            onPressed: () => Get.back(result: true),
-            child: Text('location_share_send'.tr),
-          ),
-        ],
-      ),
+  /// ⚠️ 다이얼로그로 되돌리지 말 것(2026-12-09 사용자 결정). 같은 때 안부 홈 상태 카드가 강조되는데,
+  /// 다이얼로그는 라우트라 카드가 재생을 건너뛰고 글래스 배경이 카드를 가렸다. 버튼 스낵바는
+  /// 글래스 배경 없이 띄워 카드 강조와 함께 보인다. 결과 스낵바([_notify])도 같은 이유로 배경 없음.
+  static Future<bool> _askConfirm() {
+    return AppSnackbar.confirm(
+      'location_share_dialog_body'.tr,
+      confirmLabel: 'location_share_send'.tr,
+      cancelLabel: 'common_cancel'.tr,
     );
   }
+
+  static void _notify(String text) => AppSnackbar.message(text, scrim: false);
 
   static Future<void> _share() async {
     if (_busy) return;
@@ -109,18 +102,18 @@ class LocationShareService {
       // 긴급 버튼과 같은 획득 방식(권한 요청 → lastKnown → getCurrent 10초). 실패하면 null.
       final location = await captureEmergencyLocation();
       if (location == null) {
-        AppSnackbar.message('location_share_no_location'.tr);
+        _notify('location_share_no_location'.tr);
         return;
       }
 
       final guardians =
           await LocationShareRemoteDatasource(deviceToken).send(deviceId, location);
-      AppSnackbar.message(guardians > 0
+      _notify(guardians > 0
           ? 'location_share_sent'.tr
           : 'location_share_no_guardian'.tr);
     } catch (e) {
       debugPrint('[LocationShare] 전송 실패: $e');
-      AppSnackbar.message('location_share_failed'.tr);
+      _notify('location_share_failed'.tr);
     } finally {
       _busy = false;
     }
