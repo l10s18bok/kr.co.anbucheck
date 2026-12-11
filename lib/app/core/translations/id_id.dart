@@ -398,7 +398,9 @@ abstract class IdId {
     // ── iOS 확장 전송 결과 / 오프라인 폴백 ──
     'nse_delivered_title': '✅ Kabar terkirim',
     'nse_delivered_body': 'Kabar hari ini sudah dikirim ke pendamping Anda.',
-    'nse_delivered_location_hint': 'Ketuk notifikasi ini untuk mengirim juga lokasi Anda saat ini.',
+    'nse_delivered_action': '[📍 Kirim lokasi]',
+    'nse_delivered_action_hint_android': 'Untuk mengirim juga lokasi Anda saat ini ke pendamping, ketuk [Kirim lokasi] di bawah.',
+    'nse_delivered_action_hint_ios': 'Untuk mengirim juga lokasi Anda saat ini ke pendamping, sentuh lama notifikasi ini, lalu ketuk [Kirim lokasi].',
     'offline_alarm_title': '💗 Kabar Anda belum terkirim',
     'offline_alarm_body': 'Silakan ketuk notifikasi ini sekali.\nSetelah diketuk, kabar Anda akan sampai ke pendamping.',
     'noti_channel_name': 'Notifikasi Anbu',

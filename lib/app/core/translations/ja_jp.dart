@@ -398,7 +398,9 @@ abstract class JaJp {
     // ── iOS 확장 전송 결과 / 오프라인 폴백 ──
     'nse_delivered_title': '✅ 安否を伝えました',
     'nse_delivered_body': '今日の安否を見守る方に伝えました。',
-    'nse_delivered_location_hint': 'この通知をタップすると、現在地も見守る方に伝わります。',
+    'nse_delivered_action': '[📍 現在地を伝える]',
+    'nse_delivered_action_hint_android': '現在地も見守る方に伝えるには、下の[現在地を伝える]をタップしてください。',
+    'nse_delivered_action_hint_ios': '現在地も見守る方に伝えるには、この通知を長押しして[現在地を伝える]をタップしてください。',
     'offline_alarm_title': '💗 まだ安否を伝えられていません',
     'offline_alarm_body': 'この通知を一度タップしてください。\nタップすると見守る方に安否を伝えます。',
     'noti_channel_name': '安否のお知らせ',

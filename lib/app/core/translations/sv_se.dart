@@ -398,7 +398,9 @@ abstract class SvSe {
     // ── iOS 확장 전송 결과 / 오프라인 폴백 ──
     'nse_delivered_title': '✅ Incheckning skickad',
     'nse_delivered_body': 'Dagens incheckning har skickats till dina kontaktpersoner.',
-    'nse_delivered_location_hint': 'Tryck på den här notisen för att även skicka din nuvarande plats.',
+    'nse_delivered_action': '[📍 Skicka plats]',
+    'nse_delivered_action_hint_android': 'Om du även vill skicka din nuvarande plats till dina kontaktpersoner trycker du på [Skicka plats] nedan.',
+    'nse_delivered_action_hint_ios': 'Om du även vill skicka din nuvarande plats till dina kontaktpersoner håller du in den här notisen och trycker på [Skicka plats].',
     'offline_alarm_title': '💗 Din incheckning har inte skickats än',
     'offline_alarm_body': 'Tryck en gång på den här aviseringen.\nDå skickas din incheckning till dina kontaktpersoner.',
     'noti_channel_name': 'Aviseringar från Anbu',

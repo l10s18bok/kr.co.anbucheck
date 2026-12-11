@@ -398,7 +398,9 @@ abstract class PlPl {
     // ── iOS 확장 전송 결과 / 오프라인 폴백 ──
     'nse_delivered_title': '✅ Znak życia wysłany',
     'nse_delivered_body': 'Dzisiejszy znak życia trafił do opiekunów.',
-    'nse_delivered_location_hint': 'Dotknij tego powiadomienia, aby wysłać im też swoją bieżącą lokalizację.',
+    'nse_delivered_action': '[📍 Wyślij lokalizację]',
+    'nse_delivered_action_hint_android': 'Aby wysłać opiekunom również swoją bieżącą lokalizację, dotknij [Wyślij lokalizację] poniżej.',
+    'nse_delivered_action_hint_ios': 'Aby wysłać opiekunom również swoją bieżącą lokalizację, przytrzymaj to powiadomienie i dotknij [Wyślij lokalizację].',
     'offline_alarm_title': '💗 Znak życia nie został jeszcze wysłany',
     'offline_alarm_body': 'Dotknij raz tego powiadomienia.\nWtedy znak życia trafi do opiekunów.',
     'noti_channel_name': 'Powiadomienia Anbu',

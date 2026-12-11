@@ -374,22 +374,23 @@ final class NotificationService: UNNotificationServiceExtension {
             "nse_delivered_body",
             fallback: "Today's wellness check has been sent to your guardians."
         )
-        // ★ 위치 공유 안내 + 전달 완료 표시 (2026-12-07). 탭하면 앱이 "전달 완료 알림"으로 알아보고 위치를
-        // 바로 보낸다(Dart `LocationShareService`). type은 `heartbeat_push` 그대로라 표시가 없으면 확장이 실패해
-        // 원본(탭 유도) 문구가 뜬 알림과 구분되지 않는다. 값은 문자열이어야 한다 — AppDelegate가 문자열 값만 넘긴다.
-        // ⚠️ **안내 문장이 캐시돼 있을 때만 표시를 단다**(fallback ""). 업데이트 뒤 앱을 아직 안 연 기기는 안내 없는
-        // 옛 문구라, 표시를 달면 아무 안내 없이 탭 한 번에 위치가 나간다 — 그때는 표시 없이(= 물어본 뒤 보내기).
-        let hint = HeartbeatStore.text("nse_delivered_location_hint", fallback: "")
-        if hint.isEmpty {
+        // ★ [📍 위치 전달하기] 버튼 + 전달 완료 표시 (2026-12-11 사용자 결정). 알림을 길게 누르면 버튼이 나오고,
+        // **버튼을 눌렀을 때만** 앱이 위치를 바로 보낸다. 본문 탭은 앱만 연다(위치도, 묻는 스낵바도 없음 —
+        // Dart `LocationShareService`). 카테고리는 앱이 등록한다(`SharedStore.registerReceiptCategory`).
+        // `anbu_receipt` 표시: type은 `heartbeat_push` 그대로라 표시가 없으면 확장이 실패해 원본(탭 유도) 문구가 뜬
+        // 알림과 구분되지 않는다. 값은 문자열이어야 한다 — AppDelegate가 문자열 값만 넘긴다.
+        // ⚠️ **버튼 글자와 안내가 둘 다 캐시돼 있을 때만** 버튼·표시를 단다. 업데이트 뒤 앱을 아직 안 연 기기는
+        // 표시 없이 옛 본문 → 탭하면 미전송 알림처럼 물어본 뒤 보낸다.
+        // ⚠️ 옛 키 `nse_delivered_location_hint`를 읽지 말 것 — App Group에 1.3.9+79의 "터치하면 위치도 전달" 값이 남아 있다.
+        let action = HeartbeatStore.text("nse_delivered_action", fallback: "")
+        let hint = HeartbeatStore.text("nse_delivered_action_hint_ios", fallback: "")
+        if action.isEmpty || hint.isEmpty {
             body.body = delivered
         } else {
-            // 본문은 안내 문장 하나만(2026-12-11 사용자 결정, Android 영수증과 같은 규칙).
-            // `delivered`는 안내가 아직 캐시되지 않은 기기의 대체 본문으로만 쓴다.
             body.body = hint
+            body.categoryIdentifier = "anbu_receipt"  // SharedStore.receiptCategoryId(확장 타깃엔 없는 파일)
             var info = body.userInfo
-            // 값 = 영수증을 띄운 기기 로컬 날짜. **오늘 영수증만** 바로 보내고, 어제 이전 영수증은
-            // 미전송 알림처럼 물어본 뒤 보낸다(2026-12-07 사용자 결정).
-            info["anbu_receipt"] = HeartbeatStore.today()
+            info["anbu_receipt"] = HeartbeatStore.today()  // 영수증을 띄운 기기 로컬 날짜(진단용)
             body.userInfo = info
         }
         // 사용자가 **아무것도 하지 않아도 된다**는 것을 표시 강도로도 알린다.

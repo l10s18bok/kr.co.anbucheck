@@ -35,7 +35,7 @@
 
 > 상세는 PRD-FrontEnd §2.5.2.
 
-앱이 포그라운드로 진입하면(콜드 스타트 / 백그라운드 복귀) 트레이에 쌓인 **표시 중인 알림 전부**를 제거한다 — FCM 푸시·로컬 알림 구분 없이. **단 전달 영수증은 남긴다**(탭하면 위치 공유, PRD §2.5.3 — 2026-12-08). 사용자가 알림 하나만 탭해도 나머지가 남지 않게 하는 것이 목적이며, 보호자 경고는 서버 기반 in-app 알림 목록(`GET /notifications`)에 당일 내내 남으므로 정보 손실이 없다.
+앱이 포그라운드로 진입하면(콜드 스타트 / 백그라운드 복귀) 트레이에 쌓인 **표시 중인 알림 전부**를 제거한다 — FCM 푸시·로컬 알림 구분 없이. **단 전달 영수증은 남긴다**(버튼으로 위치 공유, PRD §2.5.3 — 2026-12-08·12-11). 사용자가 알림 하나만 탭해도 나머지가 남지 않게 하는 것이 목적이며, 보호자 경고는 서버 기반 in-app 알림 목록(`GET /notifications`)에 당일 내내 남으므로 정보 손실이 없다.
 
 - 진입점: `FcmService.init()` 말미 1회(콜드 스타트) + `AppLifecycleListener(onResume:)`(복귀). **kill 런치 payload(`getInitialMessage`/`getNotificationAppLaunchDetails`)를 읽어 캐시한 *뒤*에 호출**해야 라우팅·안내 다이얼로그 플래그가 살아남는다.
 - 구현: `LocalAlarmService.clearDeliveredNotifications()` → Android는 `screen_state` 채널의 `clearDeliveredNotifications`(`activeNotifications`에서 태그 `anbu_receipt`를 뺀 나머지 `cancel`, posted 전용), iOS는 AppDelegate `kr.co.anbucheck/notifications` 채널의 `clearDelivered`(`getDeliveredNotifications`에서 `anbu_receipt` 표시를 뺀 나머지 `removeDeliveredNotifications` + 배지 0). screen_state는 Android 전용 플러그인이라 iOS는 AppDelegate `didInitializeImplicitFlutterEngine`에서 `applicationRegistrar.messenger()`로 채널 등록(`getFlutterVC()`는 scene 기반 앱에서 런치 직후 nil일 수 있음).

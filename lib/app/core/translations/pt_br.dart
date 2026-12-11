@@ -398,7 +398,9 @@ abstract class PtBr {
     // ── iOS 확장 전송 결과 / 오프라인 폴백 ──
     'nse_delivered_title': '✅ Check-in enviado',
     'nse_delivered_body': 'O check-in de hoje foi enviado aos seus cuidadores.',
-    'nse_delivered_location_hint': 'Toque nesta notificação para enviar também sua localização atual.',
+    'nse_delivered_action': '[📍 Enviar localização]',
+    'nse_delivered_action_hint_android': 'Para enviar também sua localização atual aos seus cuidadores, toque em [Enviar localização] abaixo.',
+    'nse_delivered_action_hint_ios': 'Para enviar também sua localização atual aos seus cuidadores, toque e segure esta notificação e toque em [Enviar localização].',
     'offline_alarm_title': '💗 Seu check-in ainda não foi enviado',
     'offline_alarm_body': 'Toque nesta notificação uma vez.\nAssim seu check-in chega aos seus cuidadores.',
     'noti_channel_name': 'Alertas do Anbu',

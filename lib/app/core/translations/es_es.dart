@@ -398,7 +398,9 @@ abstract class EsEs {
     // ── iOS 확장 전송 결과 / 오프라인 폴백 ──
     'nse_delivered_title': '✅ Aviso enviado',
     'nse_delivered_body': 'El aviso de hoy se ha enviado a sus cuidadores.',
-    'nse_delivered_location_hint': 'Toque esta notificación para enviarles también su ubicación actual.',
+    'nse_delivered_action': '[📍 Enviar ubicación]',
+    'nse_delivered_action_hint_android': 'Para enviar también su ubicación actual a sus cuidadores, toque [Enviar ubicación] abajo.',
+    'nse_delivered_action_hint_ios': 'Para enviar también su ubicación actual a sus cuidadores, mantenga pulsada esta notificación y toque [Enviar ubicación].',
     'offline_alarm_title': '💗 Su aviso aún no se ha enviado',
     'offline_alarm_body': 'Toque esta notificación una vez.\nAl tocarla, su aviso llegará a sus cuidadores.',
     'noti_channel_name': 'Alertas de Anbu',

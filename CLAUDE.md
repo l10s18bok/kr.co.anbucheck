@@ -51,7 +51,7 @@
 
 **알림·구독·화면**
 - Android 미전송 알림(알람·워커 실패, v2 실패, 서버 +60분·+2h 푸시)은 **한 칸**(태그 `anbu_safety_net` + ID 0)에 띄운다 — 칸을 나누면 같은 뜻의 알림이 2개 쌓인다
-- 포그라운드 진입 시 트레이 정리는 **표시된 알림만** 지우고 **전달 영수증은 남긴다**(탭하면 위치 공유) — `cancelAll()`·`removeAllPendingNotificationRequests` 금지(예약된 폴백·`trial_ended`가 사라진다). 앱이 이미 포그라운드일 때 온 알림을 즉시 지우지 않는 것은 의도(PRD §2.5.2)
+- 포그라운드 진입 시 트레이 정리는 **표시된 알림만** 지우고 **전달 영수증은 남긴다**(버튼으로 위치 공유) — `cancelAll()`·`removeAllPendingNotificationRequests` 금지(예약된 폴백·`trial_ended`가 사라진다). 앱이 이미 포그라운드일 때 온 알림을 즉시 지우지 않는 것은 의도(PRD §2.5.2)
 - 구독 만료는 **표시 마스킹**이다(`/subjects`는 정상 호출, `_mapSubjects`에서 치환). 만료 보호자에게 **SOS 포함 Push를 보내지 않는 것은 의도**(2026-11-07) — SOS만 예외로 "수정"하지 말 것. heartbeat 경로와 `safety_home`에는 구독 read-gate 없음(PRD §9.8)
 - `safety_home` 보고/긴급은 `guardianCount > 0`으로만 게이팅, **시각 변경 버튼은 항상 활성**
 - 별칭은 Push 본문 **앞에** ` · `로만 붙인다(문장 안 삽입·제목 부착 금지). 동기화는 스냅샷 비교 하나(`syncAliasesIfChanged`)(PRD §9.6.1·§12.3)

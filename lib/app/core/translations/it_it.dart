@@ -400,7 +400,9 @@ abstract class ItIt {
     // ── iOS 확장 전송 결과 / 오프라인 폴백 ──
     'nse_delivered_title': '✅ Check-in inviato',
     'nse_delivered_body': 'Il check-in di oggi è stato inviato ai Suoi caregiver.',
-    'nse_delivered_location_hint': 'Tocchi questa notifica per inviare anche la Sua posizione attuale.',
+    'nse_delivered_action': '[📍 Invia posizione]',
+    'nse_delivered_action_hint_android': 'Per inviare anche la Sua posizione attuale ai Suoi caregiver, tocchi [Invia posizione] qui sotto.',
+    'nse_delivered_action_hint_ios': 'Per inviare anche la Sua posizione attuale ai Suoi caregiver, tenga premuta questa notifica e tocchi [Invia posizione].',
     'offline_alarm_title': '💗 Il Suo check-in non è ancora stato inviato',
     'offline_alarm_body': 'Tocchi una volta questa notifica.\nCosì il Suo check-in arriverà ai caregiver.',
     'noti_channel_name': 'Avvisi Anbu',

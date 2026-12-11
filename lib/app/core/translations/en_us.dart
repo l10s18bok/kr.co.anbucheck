@@ -398,7 +398,9 @@ abstract class EnUs {
     // ── iOS 확장 전송 결과 / 오프라인 폴백 ──
     'nse_delivered_title': '✅ Wellness check sent',
     'nse_delivered_body': 'Today\'s wellness check has been sent to your guardians.',
-    'nse_delivered_location_hint': 'Tap this notification to also share your current location.',
+    'nse_delivered_action': '[📍 Share location]',
+    'nse_delivered_action_hint_android': 'To also share your current location, tap [Share location] below.',
+    'nse_delivered_action_hint_ios': 'To also share your current location, touch and hold this notification, then tap [Share location].',
     'offline_alarm_title': '💗 Your wellness check hasn\'t been sent yet',
     'offline_alarm_body': 'Please tap this notification once.\nTapping it sends your wellness check to your guardians.',
     'noti_channel_name': 'Anbu alerts',

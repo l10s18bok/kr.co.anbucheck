@@ -16,9 +16,13 @@ class NotificationTextCache {
     // 네이티브 SharedStore가 App Group으로 넘긴다.
     'nse_delivered_title',
     'nse_delivered_body',
-    // 영수증 본문이 되는 위치 공유 안내(2026-12-11부터 본문은 이 문장 하나). **캐시돼 있을 때만** 영수증이 전달 완료 표시를 단다 —
-    // 안내 없는 영수증을 탭해 위치가 바로 나가는 일을 막는다(업데이트 후 앱을 아직 안 연 기기).
-    'nse_delivered_location_hint',
+    // 전달 완료 영수증의 [📍 위치 전달하기] 버튼과 그 버튼을 안내하는 본문(2026-12-11 — 플랫폼마다 버튼이
+    // 보이는 방식이 달라 안내가 둘). 버튼·안내가 **둘 다 캐시돼 있을 때만** 영수증이 버튼을 단다.
+    // ⚠️ 옛 키 `nse_delivered_location_hint`("터치하면 위치도 전달")를 다시 읽지 말 것 — 1.3.9+79 기기에
+    // 캐시가 남아 있어, 읽으면 업데이트 뒤 앱을 아직 안 연 기기에 "탭하면 보낸다"는 거짓 문구가 뜬다.
+    'nse_delivered_action',
+    'nse_delivered_action_hint_android',
+    'nse_delivered_action_hint_ios',
     'offline_alarm_title',
     'offline_alarm_body',
   ];

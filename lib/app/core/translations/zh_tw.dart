@@ -398,7 +398,9 @@ abstract class ZhTw {
     // ── iOS 확장 전송 결과 / 오프라인 폴백 ──
     'nse_delivered_title': '✅ 已報平安',
     'nse_delivered_body': '今天的平安訊息已傳送給守護者。',
-    'nse_delivered_location_hint': '點按這則通知，也會將您的目前位置傳送給守護者。',
+    'nse_delivered_action': '[📍 傳送位置]',
+    'nse_delivered_action_hint_android': '如要將目前位置也傳送給守護者，請點按下方的[傳送位置]。',
+    'nse_delivered_action_hint_ios': '如要將目前位置也傳送給守護者，請長按這則通知，再點按[傳送位置]。',
     'offline_alarm_title': '💗 還沒能報平安',
     'offline_alarm_body': '請點一下這則通知。\n點一下後會向守護者報平安。',
     'noti_channel_name': '平安通知',

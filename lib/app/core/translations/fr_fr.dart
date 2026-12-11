@@ -398,7 +398,9 @@ abstract class FrFr {
     // ── iOS 확장 전송 결과 / 오프라인 폴백 ──
     'nse_delivered_title': '✅ Nouvelles envoyées',
     'nse_delivered_body': 'Vos nouvelles du jour ont été envoyées à vos aidants.',
-    'nse_delivered_location_hint': 'Touchez cette notification pour leur envoyer aussi votre position actuelle.',
+    'nse_delivered_action': '[📍 Envoyer ma position]',
+    'nse_delivered_action_hint_android': 'Pour envoyer aussi votre position actuelle à vos aidants, touchez [Envoyer ma position] ci-dessous.',
+    'nse_delivered_action_hint_ios': 'Pour envoyer aussi votre position actuelle à vos aidants, maintenez cette notification appuyée, puis touchez [Envoyer ma position].',
     'offline_alarm_title': '💗 Vos nouvelles n\'ont pas encore été envoyées',
     'offline_alarm_body': 'Appuyez une fois sur cette notification.\nVos nouvelles seront alors envoyées à vos aidants.',
     'noti_channel_name': 'Alertes Anbu',

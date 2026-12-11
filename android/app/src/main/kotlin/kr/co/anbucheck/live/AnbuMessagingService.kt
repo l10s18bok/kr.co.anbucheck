@@ -116,25 +116,35 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
     private fun receipt(): Notification {
         val title = cached("nse_delivered_title", "✅ Anbu")
         val delivered = cached("nse_delivered_body", "")
-        // 위치 공유 안내(2026-12-07) — **캐시돼 있을 때만** 붙이고 그때만 영수증 탭 타입을 쓴다.
-        // 안내 없는 영수증을 탭해 위치가 바로 나가지 않게(업데이트 후 앱을 아직 안 연 기기 → 일반 탭 = 물어본 뒤 보내기).
-        val hint = cached("nse_delivered_location_hint", "")
-        // 안내가 있으면 본문은 안내 문장 하나만(2026-12-11, Dart 영수증과 같은 규칙).
-        val body = if (hint.isEmpty()) delivered else hint
-        // 탭 타입에 영수증 날짜를 싣는다 — Dart가 오늘 영수증만 바로 보내고 어제 이전 것은 물어본다.
+        // [📍 위치 전달하기] 버튼(2026-12-11, Dart 영수증과 같은 규칙) — 버튼 글자와 안내 본문이 **둘 다
+        // 캐시돼 있을 때만** 단다. 본문 탭은 앱만 열고(위치 없음), 버튼만 위치를 바로 보낸다.
+        // 캐시가 비면(업데이트 후 앱을 아직 안 연 기기) 버튼 없이 옛 본문 + 일반 탭(= 물어본 뒤 보내기).
+        // ⚠️ 옛 키 `nse_delivered_location_hint`를 읽지 말 것 — 1.3.9+79 캐시가 남아 "탭하면 보낸다"는 거짓 문구가 뜬다.
+        // ⚠️ 버튼 글자에 굵게·크게 서식을 넣지 않는다 — Dart 영수증(플러그인)이 못 넣어, 날마다 모양이 달라진다.
+        val action = cached("nse_delivered_action", "")
+        val hint = cached("nse_delivered_action_hint_android", "")
+        val withButton = action.isNotEmpty() && hint.isNotEmpty()
+        val body = if (withButton) hint else delivered
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        val intent = if (hint.isEmpty()) launchIntent()
+        val intent = if (!withButton) launchIntent()
             else launchIntent(TAP_TYPE_RECEIPT_PREFIX + today, TAP_REQUEST_CODE_RECEIPT)
         // 채널 이름은 설정 화면에 보인다 — 영수증 제목을 그대로 쓴다(별도 번역 키 없이 20개 언어).
         ensureChannel(RECEIPT_CHANNEL_ID, NotificationManager.IMPORTANCE_LOW, title)
-        return Notification.Builder(this, RECEIPT_CHANNEL_ID)
+        val builder = Notification.Builder(this, RECEIPT_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body)) // 긴 언어에서도 안내 문장이 잘리지 않게
             .setAutoCancel(true)
             .setContentIntent(intent)
-            .build()
+        if (withButton) {
+            // ⚠️ requestCode를 본문 PendingIntent와 다르게 — 같으면 FLAG_UPDATE_CURRENT가 extra를 덮어써
+            // 본문 탭도 위치를 보낸다. Action은 눌러도 알림이 저절로 지워지지 않아 Dart가 공유 뒤 영수증 칸을 지운다.
+            launchIntent(TAP_TYPE_RECEIPT_SHARE_PREFIX + today, TAP_REQUEST_CODE_RECEIPT_SHARE)?.let {
+                builder.addAction(Notification.Action.Builder(null, action, it).build())
+            }
+        }
+        return builder.build()
     }
 
     /** D7: 앞서 뜬 실패 알림·서버 안전망 알림 정리(Dart `_onHeartbeatSent`가 하던 일). */
@@ -195,12 +205,15 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
         private const val TAP_TYPE = "subject_safety_net"
         private const val TAP_REQUEST_CODE = 0x41763254 // 'Av2T' — 다른 PendingIntent와 겹치지 않게
         /**
-         * 영수증 탭(`receipt_<yyyy-MM-dd>`) — Dart가 "전달 완료 알림"으로 알아보고, **오늘 영수증이면** 위치 공유를
-         * 바로 보낸다(어제 이전이면 물어본다, `LocationShareService`).
+         * 영수증 본문 탭(`receipt_<yyyy-MM-dd>`) — Dart가 "전달 완료 알림"으로 알아보고 앱만 연다(위치 없음).
+         * 위치는 [TAP_TYPE_RECEIPT_SHARE_PREFIX] 버튼일 때만 바로 보낸다(`LocationShareService`, 2026-12-11).
          * Dart 진입점이 `subject_safety_net`으로 바꿔 기존 경로(안부 홈·이미 전달됨 안내)도 그대로 탄다.
          * request code를 따로 두는 이유: 같은 code + FLAG_UPDATE_CURRENT면 실패 알림의 PendingIntent extra를 덮는다.
          */
         private const val TAP_TYPE_RECEIPT_PREFIX = "receipt_"
         private const val TAP_REQUEST_CODE_RECEIPT = 0x41763252 // 'Av2R'
+        /** 영수증 [📍 위치 전달하기] 버튼 탭 타입 — Dart `LocalAlarmService.receiptSharePrefix`와 같아야 한다. */
+        private const val TAP_TYPE_RECEIPT_SHARE_PREFIX = "receipt_share_"
+        private const val TAP_REQUEST_CODE_RECEIPT_SHARE = 0x41763253 // 'Av2S'
     }
 }

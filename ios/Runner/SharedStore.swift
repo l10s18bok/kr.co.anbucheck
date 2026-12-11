@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 
 /// 앱 ↔ Notification Service Extension 상태 공유 다리.
 ///
@@ -18,7 +19,10 @@ enum SharedStore {
   /// 확장은 GetX 번역을 쓸 수 없으므로, 앱이 포그라운드에서 캐시해 둔 값을 넘긴다
   /// (NotificationTextCache가 `flutter.noti_text_<키>`에 저장한다).
   private static let textKeys = [
-    "nse_delivered_title", "nse_delivered_body", "nse_delivered_location_hint",
+    "nse_delivered_title", "nse_delivered_body",
+    // 전달 완료 영수증의 [📍 위치 전달하기] 버튼 글자와 그 버튼을 안내하는 본문(2026-12-11).
+    // ⚠️ 옛 `nse_delivered_location_hint`는 내보내지 않는다 — App Group에 남은 옛 값을 확장이 읽지 않게.
+    "nse_delivered_action", "nse_delivered_action_hint_ios",
     "offline_alarm_title", "offline_alarm_body",
   ]
 
@@ -71,6 +75,29 @@ enum SharedStore {
         g.set(v, forKey: HeartbeatStore.K.textPrefix + key)
       }
     }
+    registerReceiptCategory()
+  }
+
+  /// 전달 완료 영수증 카테고리 id — 확장(`NotificationService`)이 영수증에 이 카테고리를 단다.
+  static let receiptCategoryId = "anbu_receipt"
+  /// [📍 위치 전달하기] 버튼 id — Dart `LocalAlarmService.shareLocationActionId`와 같아야 한다.
+  static let shareLocationActionId = "anbu_share_location"
+
+  /// 영수증 버튼 카테고리를 등록한다(2026-12-11). 알림을 길게 누르면 [📍 위치 전달하기]가 나온다.
+  ///
+  /// export 때마다 다시 등록한다 — 버튼 글자는 등록 시점의 번역 캐시라, 언어를 바꾼 뒤에도 따라가게.
+  /// `.foreground`: 앱을 화면에 띄운 뒤 위치를 얻는다(백그라운드 위치를 쓰지 않는다 — CLAUDE.md).
+  /// 글자가 아직 캐시되지 않았으면 등록하지 않는다 — 확장도 그때는 카테고리를 달지 않는다.
+  /// ⚠️ `setNotificationCategories`는 **전체를 바꾼다**. 앱에 다른 카테고리가 생기면 여기서 함께 등록할 것
+  /// (flutter_local_notifications는 Dart에서 카테고리를 넘길 때만 등록한다 — 지금은 넘기지 않는다).
+  private static func registerReceiptCategory() {
+    let title = HeartbeatStore.text("nse_delivered_action", fallback: "")
+    guard !title.isEmpty else { return }
+    let action = UNNotificationAction(
+      identifier: shareLocationActionId, title: title, options: [.foreground])
+    let category = UNNotificationCategory(
+      identifier: receiptCategoryId, actions: [action], intentIdentifiers: [], options: [])
+    UNUserNotificationCenter.current().setNotificationCategories([category])
   }
 
   // MARK: - 확장 → 앱

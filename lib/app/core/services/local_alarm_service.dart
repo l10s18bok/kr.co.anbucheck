@@ -59,16 +59,28 @@ class LocalAlarmService {
   static const sendFailedPayload = 'send_failed';
 
   /// Android "✅ 안부 전달 완료" 영수증 payload 접두사 — `receipt_<yyyy-MM-dd>`(영수증을 띄운 날짜).
-  /// 탭 처리 진입점이 [safetyNetPayload]로 바꿔 기존 경로(안부 홈 이동·이미 전달됨 안내)를 그대로 타고,
-  /// 그와 별도로 위치를 공유한다 — **오늘 영수증이면 바로, 어제 이전이면 물어본 뒤**(`LocationShareService`,
-  /// 2026-12-07). 미전송 알림과 구분하는 유일한 표시다. v2 영수증(Kotlin)도 같은 형식의 탭 타입을 쓴다.
+  /// 탭 처리 진입점이 [safetyNetPayload]로 바꿔 기존 경로(안부 홈 이동·이미 전달됨 안내)를 그대로 탄다.
+  /// 미전송 알림과 구분하는 유일한 표시다. v2 영수증(Kotlin)도 같은 형식의 탭 타입을 쓴다.
+  ///
+  /// 위치 공유(2026-12-11 사용자 결정): **본문 탭은 앱만 연다**(위치도, 묻는 스낵바도 없음).
+  /// 영수증의 [📍 위치 전달하기] 버튼을 눌렀을 때만 확인 없이 바로 보낸다 — 실수로 탭해 위치가 나가지
+  /// 않게. 날짜(오늘/어제)로 나누지 않는다. 미전송 알림은 지금처럼 탭 → 안부 재전송 → 물어본 뒤 보내기.
   static const receiptPayloadPrefix = 'receipt_';
 
-  /// 영수증 payload/탭 타입이면 그 날짜(`yyyy-MM-dd`), 아니면 null.
-  static String? receiptDateOf(String? payload) =>
-      (payload != null && payload.startsWith(receiptPayloadPrefix))
-          ? payload.substring(receiptPayloadPrefix.length)
-          : null;
+  /// v2 영수증(Kotlin) 버튼 탭 타입 접두사 — `receipt_share_<yyyy-MM-dd>`. [receiptPayloadPrefix]로도
+  /// 시작하므로 [isReceiptTap]도 참이다(영수증 경로를 그대로 타고 위치만 더 보낸다).
+  static const receiptSharePrefix = 'receipt_share_';
+
+  /// 영수증 버튼 id — Dart 영수증(Android) 액션 id이자 iOS 카테고리 액션 식별자(AppDelegate와 같아야 한다).
+  static const shareLocationActionId = 'anbu_share_location';
+
+  /// 전달 완료 영수증(본문 또는 버튼) 탭인가.
+  static bool isReceiptTap(String? payload) =>
+      payload != null && payload.startsWith(receiptPayloadPrefix);
+
+  /// v2 영수증의 [📍 위치 전달하기] 버튼 탭인가.
+  static bool isReceiptShareTap(String? type) =>
+      type != null && type.startsWith(receiptSharePrefix);
 
   static FlutterLocalNotificationsPlugin? _plugin;
 
@@ -178,12 +190,25 @@ class LocalAlarmService {
     await _cancelInternal();
     // 대상자 역할이 끝났으면(401·G+S 해제·모드 전환·탈퇴) 전달 영수증도 지운다 — 영수증은 트레이 정리에서
     // 살아남으므로(§2.5.2 예외) 남겨 두면 대상자가 아닌 사람이 탭해 위치 공유를 시도하게 된다.
-    await _clearReceipts();
+    await clearReceipts();
   }
 
   /// 표시 중인 전달 영수증 제거. Android는 영수증 칸(태그+ID 0, Kotlin v2와 공유),
+  /// 버튼으로 위치를 보낸 뒤에도 부른다 — v2 영수증의 `Notification.Action`은 눌러도 알림이 저절로 지워지지 않는다.
   /// iOS는 확장이 `anbu_receipt` 표시를 단 알림(AppDelegate `clearReceipts`). 실패는 삼킨다.
-  static Future<void> _clearReceipts() async {
+  /// iOS: 영수증 [📍 위치 전달하기] 버튼으로 앱이 열렸는가(AppDelegate가 남긴 표시를 한 번 꺼낸다).
+  static Future<bool> takeIosShareTap() async {
+    if (!Platform.isIOS) return false;
+    try {
+      return await _iosNotificationChannel.invokeMethod<bool>('takeShareTap') ??
+          false;
+    } catch (e) {
+      debugPrint('[LocalAlarm] 버튼 탭 표시 읽기 실패: $e');
+      return false;
+    }
+  }
+
+  static Future<void> clearReceipts() async {
     try {
       if (Platform.isAndroid) {
         await _ensureInitialized();
@@ -271,8 +296,9 @@ class LocalAlarmService {
   /// ⚠️ **칸(태그+ID)을 Kotlin 영수증과 같게 유지할 것** — `anbu_receipt` / 0 / 채널 `anbu_quiet`.
   /// 같은 칸이라 어제 영수증이 남아 있으면 오늘 것이 덮어쓰고, 같은 날 v2와 둘 다 성공해도 **항상 하나만**
   /// 보인다. 태그를 `anbu_safety_net`으로 바꾸지 말 것 — `cancelSubjectSafetyNet()`·+2h 푸시가 지운다.
-  /// 탭은 payload `receipt_<날짜>` → 진입점이 `safety_net`으로 바꿔 안부 홈 + "이미 @time에 전달됨" 안내를 타고,
-  /// 오늘 영수증이면 위치를 바로, 어제 이전이면 물어본 뒤 보낸다(v2·iOS 영수증과 같은 결과 — `LocationShareService`).
+  /// 탭은 payload `receipt_<날짜>` → 진입점이 `safety_net`으로 바꿔 안부 홈 + "이미 @time에 전달됨" 안내를 탄다.
+  /// 본문 탭은 앱만 열고, [📍 위치 전달하기] 버튼([shareLocationActionId])만 위치를 바로 보낸다
+  /// (v2·iOS 영수증과 같은 결과 — `LocationShareService`).
   /// 실패해도 던지지 않는다 — 전송 성공 경로에서 불린다(알림 권한 꺼짐 등).
   static Future<void> showDeliveredReceipt() async {
     if (!Platform.isAndroid) return;
@@ -281,13 +307,15 @@ class LocalAlarmService {
       final title = await NotificationTextCache.get(
           'nse_delivered_title', fallback: '✅ Anbu');
       final delivered = await NotificationTextCache.get('nse_delivered_body');
-      // 위치 공유 안내(2026-12-07) — **캐시돼 있을 때만** 붙이고 그때만 payload를 영수증으로 둔다.
-      // 안내 없는 영수증을 탭해 위치가 바로 나가지 않게(캐시가 비면 일반 안전망 탭 = 물어본 뒤 보내기).
-      final hint = await NotificationTextCache.get('nse_delivered_location_hint');
-      // 안내가 있으면 본문은 안내 문장 **하나만**(2026-12-11 사용자 결정) — "오늘의 안부를 보호자에게
-      // 전달했습니다"는 제목 "안부 전달 완료"와 겹쳐 뺐다. 접힌 상태에서도 위치 안내가 바로 보인다.
-      // `nse_delivered_body`는 안내가 아직 캐시되지 않은 기기의 대체 본문으로만 남긴다.
-      final body = hint.isEmpty ? delivered : hint;
+      // [📍 위치 전달하기] 버튼(2026-12-11) — 버튼 글자와 그 버튼을 안내하는 본문이 **둘 다 캐시돼 있을 때만**
+      // 단다. 그때 본문은 안내 문장 하나다("오늘의 안부를 보호자에게 전달했습니다"는 제목과 겹쳐 뺐다).
+      // 캐시가 비면(업데이트 뒤 앱을 아직 안 연 기기) 버튼 없이 옛 본문 + 일반 안전망 탭(= 물어본 뒤 보내기).
+      // ⚠️ 굵게·크게 서식은 못 넣는다 — 플러그인이 버튼 글자에 색 서식만 넘긴다(v2 영수증도 같게 맞춘다).
+      final action = await NotificationTextCache.get('nse_delivered_action');
+      final hint =
+          await NotificationTextCache.get('nse_delivered_action_hint_android');
+      final withButton = action.isNotEmpty && hint.isNotEmpty;
+      final body = withButton ? hint : delivered;
       await _plugin!.show(
         id: _receiptId,
         title: title,
@@ -306,9 +334,21 @@ class LocalAlarmService {
             tag: _receiptTag,
             // 긴 언어에서도 안내 문장이 잘리지 않게 펼침을 허용한다.
             styleInformation: BigTextStyleInformation(body),
+            // showsUserInterface: 앱을 화면에 띄운 뒤 위치를 얻는다(백그라운드 위치를 쓰지 않는다 — CLAUDE.md).
+            // false면 백그라운드 응답 핸들러로 빠져 위치를 얻을 수 없다.
+            actions: withButton
+                ? [
+                    AndroidNotificationAction(
+                      shareLocationActionId,
+                      action,
+                      showsUserInterface: true,
+                      cancelNotification: true,
+                    ),
+                  ]
+                : null,
           ),
         ),
-        payload: hint.isEmpty
+        payload: !withButton
             ? safetyNetPayload
             : '$receiptPayloadPrefix${formatYmd(DateTime.now())}',
       );
@@ -399,7 +439,7 @@ class LocalAlarmService {
       MethodChannel('kr.co.anbucheck/notifications');
 
   /// **표시 중인(delivered) 알림만** 트레이에서 일괄 제거한다 — 단 **전달 영수증은 남긴다**
-  /// (탭하면 현재 위치를 보호자에게 보내는 알림이라, 앱을 열었다고 지우면 그 기회가 사라진다 — 2026-12-08).
+  /// ([📍 위치 전달하기] 버튼으로 현재 위치를 보호자에게 보내는 알림이라, 앱을 열었다고 지우면 그 기회가 사라진다 — 2026-12-08).
   /// 앱이 포그라운드로 진입할 때(콜드 스타트 / 백그라운드 복귀) 호출 —
   /// 사용자가 알림 하나만 탭해도 나머지 푸시·로컬 알림이 쌓여 있지 않게 한다.
   /// 보호자 경고는 서버 기반 in-app 알림 목록(`GET /notifications`)에 당일 내내

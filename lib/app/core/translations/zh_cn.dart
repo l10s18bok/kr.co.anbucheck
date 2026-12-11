@@ -398,7 +398,9 @@ abstract class ZhCn {
     // ── iOS 확장 전송 결과 / 오프라인 폴백 ──
     'nse_delivered_title': '✅ 已报平安',
     'nse_delivered_body': '今天的平安信息已发送给守护者。',
-    'nse_delivered_location_hint': '点按此通知，还会把您的当前位置发送给守护者。',
+    'nse_delivered_action': '[📍 发送位置]',
+    'nse_delivered_action_hint_android': '如需把当前位置也发送给守护者，请点按下方的[发送位置]。',
+    'nse_delivered_action_hint_ios': '如需把当前位置也发送给守护者，请长按此通知，然后点按[发送位置]。',
     'offline_alarm_title': '💗 还没能报平安',
     'offline_alarm_body': '请点一下这条通知。\n点按后会向守护者报平安。',
     'noti_channel_name': '平安通知',

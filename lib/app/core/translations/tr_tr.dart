@@ -398,7 +398,9 @@ abstract class TrTr {
     // ── iOS 확장 전송 결과 / 오프라인 폴백 ──
     'nse_delivered_title': '✅ Haber iletildi',
     'nse_delivered_body': 'Bugünkü haberiniz koruyucularınıza iletildi.',
-    'nse_delivered_location_hint': 'Anlık konumunuzu da göndermek için bu bildirime dokunun.',
+    'nse_delivered_action': '[📍 Konumu gönder]',
+    'nse_delivered_action_hint_android': 'Anlık konumunuzu da koruyucularınıza göndermek için aşağıdaki [Konumu gönder] düğmesine dokunun.',
+    'nse_delivered_action_hint_ios': 'Anlık konumunuzu da koruyucularınıza göndermek için bu bildirimi basılı tutun ve [Konumu gönder] düğmesine dokunun.',
     'offline_alarm_title': '💗 Haberiniz henüz iletilmedi',
     'offline_alarm_body': 'Lütfen bu bildirime bir kez dokunun.\nDokunduğunuzda haberiniz koruyucularınıza iletilir.',
     'noti_channel_name': 'Anbu bildirimleri',

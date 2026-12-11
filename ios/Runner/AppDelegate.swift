@@ -107,6 +107,13 @@ import GoogleMaps
     let userInfo = response.notification.request.content.userInfo
     let type = userInfo["type"] as? String ?? ""
 
+    // 영수증 [📍 위치 전달하기] 버튼 — **채널 호출보다 먼저** 표시를 남긴다. 콜드 스타트에선 아래 채널이
+    // 닿지 않을 수 있고 firebase 경로(getInitialMessage)는 어떤 버튼인지 모른다. Dart가 영수증 탭을 받으면
+    // `takeShareTap`으로 꺼내 간다(한 번만, 2분 안에서만 — 남은 표시로 나중에 본문 탭이 위치를 보내지 않게).
+    if response.actionIdentifier == SharedStore.shareLocationActionId {
+      AppDelegate.shareTapAt = Date()
+    }
+
     if let vc = getFlutterVC() {
       // Dart에서 lat/lng 등 부가 데이터까지 라우팅 분기에 활용하도록 userInfo 전체를
       // JSON 문자열로 전달. FCM이 내부적으로 추가하는 비-JSON 키가 섞여 있을 수 있으므로,
@@ -130,6 +137,9 @@ import GoogleMaps
     // firebase_messaging에도 위임 (종료 상태에서 getInitialMessage 경로 보존 + 플러그인 체인)
     super.userNotificationCenter(center, didReceive: response, withCompletionHandler: completionHandler)
   }
+
+  /// 영수증 버튼을 누른 시각 — `takeShareTap`이 한 번 꺼내 간다.
+  static var shareTapAt: Date?
 
   /// 표시 중인 알림 정리 채널 — 엔진 수명 동안 유지해야 하므로 프로퍼티로 보관.
   private var notificationChannel: FlutterMethodChannel?
@@ -185,6 +195,14 @@ import GoogleMaps
         return
       }
 
+      // 영수증 [📍 위치 전달하기] 버튼을 눌러 앱이 열렸는가 — Dart가 영수증 탭을 받을 때 한 번 꺼낸다.
+      if call.method == "takeShareTap" {
+        let at = AppDelegate.shareTapAt
+        AppDelegate.shareTapAt = nil
+        result(at.map { Date().timeIntervalSince($0) < 120 } ?? false)
+        return
+      }
+
       // 전달 영수증 제거 — 대상자 역할이 끝났을 때 Dart `LocalAlarmService.cancel()`이 호출한다.
       // 영수증은 clearDelivered에서 살아남으므로 따로 지워야 한다(남으면 탭해 위치 공유를 시도한다).
       if call.method == "clearReceipts" {
@@ -205,7 +223,7 @@ import GoogleMaps
         result(FlutterMethodNotImplemented)
         return
       }
-      // 전달 영수증(확장이 `anbu_receipt`를 넣은 알림)만 남기고 지운다 — 탭하면 현재 위치를
+      // 전달 영수증(확장이 `anbu_receipt`를 넣은 알림)만 남기고 지운다 — [📍 위치 전달하기] 버튼으로 현재 위치를
       // 보호자에게 보내는 알림이라 앱을 열었다고 지우면 그 기회가 사라진다(2026-12-08, PRD §2.5.2·§2.5.3).
       // 영수증은 서버 apns-collapse-id(`anbu_heartbeat_push`) 칸 하나라 남겨 둬도 쌓이지 않는다.
       // 표시된(delivered) 알림만 대상 — pending은 건드리지 않는다(위 ⚠️).

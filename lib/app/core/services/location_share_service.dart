@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anbucheck/app/core/services/local_alarm_service.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/emergency_remote_datasource.dart';
@@ -10,11 +12,13 @@ import 'package:anbucheck/app/routes/app_pages.dart';
 
 /// 안부 알림 탭으로 현재 위치를 보호자에게 공유한다 (iOS·Android 공통).
 ///
-/// - **오늘의 전달 완료 알림**(iOS 확장 영수증·Android 영수증·v2 영수증)을 탭했으면 → 확인 없이 바로 보낸다.
-///   알림 본문이 "이 알림을 터치하면 현재 위치도 보호자에게 전달됩니다"라고 미리 알린다(2026-12-07 사용자 결정).
-/// - **미전송 알림**(서버 안전망·iOS 오프라인·전송 실패 등)이나 **어제 이전 전달 완료 알림**을 탭했으면 →
-///   기존 흐름(안부 자동 재전송)은 그대로 두고, "현재 위치도 보호자에게 전달할까요?"를 한 번 묻는다.
-///   오늘/어제 판정은 진입점(`FcmService`)이 영수증에 실린 날짜로 한다.
+/// 2026-12-11 사용자 결정 — **사용자가 "예"를 분명히 했을 때만** 위치가 나간다(실수로 탭해 나가지 않게):
+/// - **전달 완료 알림**(iOS 확장 영수증·Android 영수증·v2 영수증)의 **[📍 위치 전달하기] 버튼** → 확인 없이 바로
+///   보낸다. 버튼이 곧 "예"다. 본문 탭은 앱만 연다(위치도, 묻는 스낵바도 없음). 날짜(오늘/어제)로 나누지 않는다.
+///   버튼은 알림에 달려 있어 앱이 뜨기 전에 고른다 — iOS는 알림을 길게 눌러야 보여 본문이 그 방법을 안내한다.
+/// - **미전송 알림**(서버 안전망·iOS 오프라인·전송 실패 등) → 기존 흐름(안부 자동 재전송)은 그대로 두고,
+///   "현재 위치도 보호자에게 전달할까요?"를 한 번 묻는다.
+///   버튼·본문·미전송 판정은 진입점(`FcmService._noteHeartbeatTap`)이 한다.
 ///
 /// ⚠️ **안부 전송 경로와 섞지 않는다.** `HeartbeatService`를 부르지 않고, 오늘 보냈다는 표시·워커 예약·
 /// 보류 큐를 건드리지 않는다 — 위치 공유는 정시 안부를 소비하지 않는다. 서버도 last_seen을 밀지 않는다.
@@ -34,10 +38,10 @@ class LocationShareService {
   /// **탭 없이** 위치가 나가는 일을 막는다.
   static const _maxAge = Duration(minutes: 2);
 
-  /// 안부 알림 탭 표시. [receipt]=true는 오늘의 전달 완료 알림 — 미전송 표시보다 우선한다.
-  static void noteTap({required bool receipt}) {
-    if (receipt) {
-      _pending = _PendingTap.receipt;
+  /// 안부 알림 탭 표시. [share]=true는 전달 완료 알림의 [📍 위치 전달하기] 버튼 — 물어보기 표시보다 우선한다.
+  static void noteTap({required bool share}) {
+    if (share) {
+      _pending = _PendingTap.share;
     } else if (_pending == _PendingTap.none) {
       _pending = _PendingTap.ask;
     }
@@ -61,7 +65,9 @@ class LocationShareService {
       return;
     }
 
-    if (pending == _PendingTap.receipt) {
+    if (pending == _PendingTap.share) {
+      // v2 영수증의 버튼은 눌러도 알림이 저절로 지워지지 않는다 — 보낸 영수증은 치운다(Dart 영수증·iOS는 이미 사라짐).
+      if (Platform.isAndroid) unawaited(LocalAlarmService.clearReceipts());
       await _share();
     } else {
       final ok = await _askConfirm();
@@ -120,4 +126,4 @@ class LocationShareService {
   }
 }
 
-enum _PendingTap { none, receipt, ask }
+enum _PendingTap { none, share, ask }
