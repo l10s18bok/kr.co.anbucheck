@@ -50,17 +50,18 @@ class ScreenStatePlugin : FlutterPlugin, MethodCallHandler {
                 result.success(matchedCount)
             }
             "clearDeliveredNotifications" -> {
-                // 앱 포그라운드 진입 시 트레이에 쌓인 알림 일괄 정리 — **전달 영수증만 남긴다.**
-                // 영수증(태그 `anbu_receipt`)은 탭하면 현재 위치를 보호자에게 보내는 알림이라
-                // 앱을 열었다고 지우면 그 기회가 사라진다(2026-12-08 사용자 결정, PRD §2.5.2·§2.5.3).
-                // 영수증은 칸이 하나(태그+ID 0)라 남겨 둬도 쌓이지 않는다.
+                // 보호자 알림을 탭해 알림 목록으로 들어갈 때만 불린다 — **알림 목록에서 볼 수 있는 알림만** 지운다
+                // (2026-12-11 사용자 결정). 서버 보호자 알림은 태그가 `anbu_subject_<대상자 id>`다(서버 push_service
+                // `group_key`, 앱이 앞에 있을 때 Dart가 띄운 것도 같은 태그). 허용목록이라 나머지는 남는다 —
+                // 전달 영수증(`anbu_receipt`, 위치 버튼), 내 안부 미전송 칸(`anbu_safety_net`), 구독 알림
+                // (`anbu_subject_default` — 대상자 id가 없다, 알림 목록에 없다).
                 //
                 // 표시된(posted) 알림만 대상이다 — flutter_local_notifications의 zonedSchedule
                 // 예약분은 AlarmManager PendingIntent라 아직 post되지 않아 activeNotifications에
                 // 없다(trial_ended 단발 예약 등이 살아남아야 한다).
                 val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 nm.activeNotifications
-                    .filter { it.tag != RECEIPT_TAG }
+                    .filter { val t = it.tag ?: ""; t.startsWith("anbu_subject_") && t != "anbu_subject_default" }
                     .forEach { nm.cancel(it.tag, it.id) }
                 result.success(null)
             }
@@ -89,8 +90,4 @@ class ScreenStatePlugin : FlutterPlugin, MethodCallHandler {
         channel.setMethodCallHandler(null)
     }
 
-    companion object {
-        /// 전달 영수증 태그 — 앱 `AnbuMessagingService.RECEIPT_TAG`·Dart `LocalAlarmService._receiptTag`와 같아야 한다.
-        private const val RECEIPT_TAG = "anbu_receipt"
-    }
 }

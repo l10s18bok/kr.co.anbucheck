@@ -31,17 +31,16 @@
 - **절대 건드리지 않음**: heartbeat 전송 경로(`_checkAndSendHeartbeat`/`_scheduleHeartbeatIfGS`)와 `safety_home`(guardianCount 게이팅)에는 read-gate 없음 — 대상자 본인 안부 신호는 구독 무관 계속 동작. safety_home은 `set` 쓰기만 경유.
 - ⚠️ **거짓 안심 / emergency 불일치(의도)**: 만료 중 대시보드는 실제 긴급/경고 대상자도 '정상'으로 표시(거짓 안심) + **서버도 만료 보호자에게는 SOS(긴급 도움 요청)를 포함한 보호자 Push를 전부 보내지 않는다**(`_get_active_guardians`가 구독 활성 보호자만 반환, 긴급 경로 `emergency_service.py`도 같은 함수 사용) + 알림 목록도 차단. 의도된 제품 결정(2026-11-07 확정) — SOS만 예외로 보내도록 "수정"하지 말 것. 대상자 본인 `subject_safety_net`은 구독 무관.
 - **무료체험 종료 1회 로컬 알림** (`LocalAlarmService.scheduleTrialEnded`, ID `_trialEndedId`, payload `trial_ended`): **최초 설치 보호자 전용**. onboarding `_saveAndNavigate`에서 register 직전 `checkDevice.exists==false`(첫 설치)면 가입 +90일(서버 `FREE_TRIAL_DAYS=90`과 동일, 로컬 계산)에 단발 예약(`matchDateTimeComponents` 없음, 재부팅은 `ScheduledNotificationBootReceiver`로 복원). 제목 "안부"/"Anbu", 본문 `trial_ended_noti_body`(20개 언어). 탭 → 보호자 설정(구독). **취소**: IAP verify 성공(유료 전환)·탈퇴(`deleteAccount`)에서 `cancelTrialEnded()`. 재설치·S→G+S 전환은 예약 안 함(서버 RTDN이 없는 서버 시간 기반 체험이라 푸시 대신 클라 로컬 알림으로 처리).
-## 알림 트레이 정리 (포그라운드 진입 시)
+## 알림 트레이 정리 (보호자 알림 탭 시에만)
 
 > 상세는 PRD-FrontEnd §2.5.2.
 
-앱이 포그라운드로 진입하면(콜드 스타트 / 백그라운드 복귀) 트레이에 쌓인 **표시 중인 알림 전부**를 제거한다 — FCM 푸시·로컬 알림 구분 없이. **단 전달 영수증은 남긴다**(버튼으로 위치 공유, PRD §2.5.3 — 2026-12-08·12-11). 사용자가 알림 하나만 탭해도 나머지가 남지 않게 하는 것이 목적이며, 보호자 경고는 서버 기반 in-app 알림 목록(`GET /notifications`)에 당일 내내 남으므로 정보 손실이 없다.
+**2026-12-11 사용자 결정 — 알림 목록 페이지에서 볼 수 있는 알림만, 그 알림을 탭해 목록으로 들어갈 때만 지운다.** 목록에서 전부 보게 되니 그때만 트레이를 비운다. 앱 아이콘·전달 완료 알림 본문·[📍 위치 전달하기] 버튼으로 열 때는 아무것도 지우지 않는다(iOS 배지만 0). 대상: 서버 보호자 알림(걸음수·활동량·미전송 경고·긴급·위치 등) — Android 태그 `anbu_subject_<대상자 id>`, iOS type 허용목록(`FcmService._guardianListTapTypes`와 AppDelegate `listTypes`가 같아야 한다). **언제나 남는 것**: 전달 영수증(위치 버튼), **내 안부 미전송 알림**(Android 칸은 전송 성공 경로 `cancelSubjectSafetyNet`이 지운다), 구독 알림(`anbu_subject_default`, 목록에 없다). 이전 "포그라운드 진입마다 전부 지우기"는 폐기 — 보호자 알림·내 미전송 안내가 위치 버튼 한 번에 사라졌다.
 
-- 진입점: `FcmService.init()` 말미 1회(콜드 스타트) + `AppLifecycleListener(onResume:)`(복귀). **kill 런치 payload(`getInitialMessage`/`getNotificationAppLaunchDetails`)를 읽어 캐시한 *뒤*에 호출**해야 라우팅·안내 다이얼로그 플래그가 살아남는다.
-- 구현: `LocalAlarmService.clearDeliveredNotifications()` → Android는 `screen_state` 채널의 `clearDeliveredNotifications`(`activeNotifications`에서 태그 `anbu_receipt`를 뺀 나머지 `cancel`, posted 전용), iOS는 AppDelegate `kr.co.anbucheck/notifications` 채널의 `clearDelivered`(`getDeliveredNotifications`에서 `anbu_receipt` 표시를 뺀 나머지 `removeDeliveredNotifications` + 배지 0). screen_state는 Android 전용 플러그인이라 iOS는 AppDelegate `didInitializeImplicitFlutterEngine`에서 `applicationRegistrar.messenger()`로 채널 등록(`getFlutterVC()`는 scene 기반 앱에서 런치 직후 nil일 수 있음).
+- 진입점: 보호자 알림 탭(`FcmService._clearTrayIfGuardianTap` — 앱이 떠 있을 때 `_handleNotificationTap`, 콜드 스타트는 `getInitialMessage`·iOS 채널·`getNotificationAppLaunchDetails` 캐시 지점). `FcmService.init()` 말미와 `AppLifecycleListener(onResume:)`도 부르지만 `guardianTap: false`라 iOS 배지만 0으로 둔다.
+- 구현: `LocalAlarmService.clearDeliveredNotifications(guardianTap:)` → Android는 `screen_state` 채널의 `clearDeliveredNotifications`(`activeNotifications`에서 태그 `anbu_subject_*`(단 `anbu_subject_default` 제외)만 `cancel`, posted 전용), iOS는 AppDelegate `kr.co.anbucheck/notifications` 채널의 `clearDelivered`(`guardianTap`일 때만 `getDeliveredNotifications`에서 영수증이 아니고 type이 목록 알림인 것만 `removeDeliveredNotifications`, 언제나 배지 0). screen_state는 Android 전용 플러그인이라 iOS는 AppDelegate `didInitializeImplicitFlutterEngine`에서 `applicationRegistrar.messenger()`로 채널 등록(`getFlutterVC()`는 scene 기반 앱에서 런치 직후 nil일 수 있음).
 - ⚠️ **불변 규칙 — 예약(pending)은 절대 건드리지 말 것**: `FlutterLocalNotificationsPlugin.cancelAll()`(표시+예약 동시 제거)과 iOS `removeAllPendingNotificationRequests` 사용 금지. iOS **오프라인 폴백 알림**(`anbu_offline_<날짜>`)은 pending으로 살아 있어야 **망이 없는 날** 발화한다 — 푸시는 망이 있어야 도착하므로 그 역할을 대신할 수 없고, 지우면 오프라인 사용자에게 알릴 유일한 수단이 사라진다. `trial_ended` 단발 예약도 동일.
 - `cancelSubjectSafetyNet()`/`cancelSendFailed()`는 **대체되지 않는다** — WorkManager 백그라운드 isolate(앱 미포그라운드)에서 `_onHeartbeatSent`가 호출하는 별개 경로다.
-- 부작용(수용): `send_failed`는 `onlyAlertOnce`로 반복 실패 시 무음 갱신되는데, 트레이를 비운 뒤 다음 실패는 소리와 함께 새로 표시된다.
 - **앱이 이미 포그라운드일 때 도착한 알림은 정리 대상이 아니다(의도)**: `_handleForegroundMessage`가 앱이 열린 상태에서도 트레이 알림을 표시하고 iOS `willPresent`도 `.list`를 반환하지만, resume 전환이 없어 다음 백그라운드→포그라운드 사이클까지 남는다. 즉시 제거하면 방금 띄운 헤드업 알림을 사용자가 읽기 전에 지우게 되므로 **현행 유지**로 결정(2026-07-30). 지연 제거·표시 억제로 "수정"하지 말 것.
 
 ## 위치 수집 범위

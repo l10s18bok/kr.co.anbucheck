@@ -184,6 +184,19 @@ class LocalAlarmService {
     }
   }
 
+  /// iOS: **앱이** 안부를 보내는 데 성공했을 때 — 남은 미전송 원본(확장이 못 돈 `heartbeat_push`)을 지우고,
+  /// [receipt]면 같은 자리에 전달 완료 알림([📍 위치 전달하기] 버튼)을 올린다(2026-12-11 사용자 결정 — Android
+  /// [showDeliveredReceipt]와 같게). 구현은 AppDelegate `replaceUnsentWithReceipt`.
+  static Future<void> onIosAppSent({required bool receipt}) async {
+    if (!Platform.isIOS) return;
+    try {
+      await _iosNotificationChannel
+          .invokeMethod<void>('onAppSent', {'receipt': receipt});
+    } catch (e) {
+      debugPrint('[LocalAlarm] iOS 전송 성공 알림 처리 실패: $e');
+    }
+  }
+
   /// 일일 안전망 알림 취소 (예약 + 표시 중인 알림 모두 제거).
   /// 양 플랫폼 모두에서 동작 — 401 세션 만료, G+S 비활성화, 모드 전환 등에서 호출.
   static Future<void> cancel() async {
@@ -443,12 +456,15 @@ class LocalAlarmService {
   static const _iosNotificationChannel =
       MethodChannel('kr.co.anbucheck/notifications');
 
-  /// **표시 중인(delivered) 알림만** 트레이에서 일괄 제거한다 — 단 **전달 영수증은 남긴다**
-  /// ([📍 위치 전달하기] 버튼으로 현재 위치를 보호자에게 보내는 알림이라, 앱을 열었다고 지우면 그 기회가 사라진다 — 2026-12-08).
-  /// 앱이 포그라운드로 진입할 때(콜드 스타트 / 백그라운드 복귀) 호출 —
-  /// 사용자가 알림 하나만 탭해도 나머지 푸시·로컬 알림이 쌓여 있지 않게 한다.
-  /// 보호자 경고는 서버 기반 in-app 알림 목록(`GET /notifications`)에 당일 내내
-  /// 남으므로 트레이를 비워도 정보 손실이 없다.
+  /// 트레이에서 **알림 목록 페이지에서 볼 수 있는 알림만** 지운다(2026-12-11 사용자 결정).
+  ///
+  /// - [guardianTap] = true: 보호자 알림을 탭해 알림 목록으로 들어갈 때(`FcmService._clearTrayIfGuardianTap`) —
+  ///   목록에서 전부 보게 되니 그때만, 서버 보호자 알림(걸음수·활동량·미전송 경고·긴급·위치 등)을 지운다.
+  ///   Android는 태그 `anbu_subject_<대상자 id>`, iOS는 type 허용목록으로 고른다.
+  /// - [guardianTap] = false: 포그라운드 진입마다 — 아무것도 지우지 않는다(iOS 배지만 0).
+  /// - 어느 쪽이든 **남는 것**: 전달 완료 영수증([📍 위치 전달하기] 버튼, 사용자가 지울 때까지), **내 안부 미전송 알림**
+  ///   (Android 칸 [unsentTag]은 전송 성공 경로 [cancelSubjectSafetyNet]가 지운다), 구독 알림.
+  ///   ⚠️ 허용목록을 넓히거나 "전부 지우기"로 되돌리지 말 것 — 내 미전송 안내·위치 버튼이 사라진다.
   ///
   /// ⚠️ **불변 규칙 — 예약(pending)은 절대 건드리지 않는다.**
   ///   - `FlutterLocalNotificationsPlugin.cancelAll()`을 쓰지 말 것.
@@ -457,21 +473,22 @@ class LocalAlarmService {
   ///     pending 반복 요청으로 살아 있어야 매일 발화하며 iOS G+S의 PRIMARY
   ///     heartbeat 트리거다. 이를 지우면 iOS 안부 전송이 조용히 중단된다.
   ///   - 무료체험 종료 알림([scheduleTrialEnded])도 pending 단발 예약이라 동일.
-  ///   따라서 Android는 `activeNotifications`(posted 전용)에서 영수증 태그를 뺀 나머지를 `cancel`,
-  ///   iOS는 `getDeliveredNotifications`에서 `anbu_receipt` 표시를 뺀 나머지를
-  ///   `removeDeliveredNotifications`로 네이티브에서 지운다.
+  ///   따라서 Android는 `activeNotifications`(posted 전용)에서 골라 `cancel`,
+  ///   iOS는 `getDeliveredNotifications`에서 골라 `removeDeliveredNotifications`로 네이티브에서 지운다.
   ///
   /// [cancelSubjectSafetyNet]/[cancelSendFailed]를 대체하지 않는다 —
   /// 그쪽은 WorkManager 백그라운드 isolate(앱 미포그라운드)에서 호출되는 경로다.
-  static Future<void> clearDeliveredNotifications() async {
+  static Future<void> clearDeliveredNotifications({bool guardianTap = false}) async {
     try {
       if (Platform.isAndroid) {
+        if (!guardianTap) return;
         await _screenStateChannel
             .invokeMethod<void>('clearDeliveredNotifications');
       } else {
-        await _iosNotificationChannel.invokeMethod<void>('clearDelivered');
+        await _iosNotificationChannel
+            .invokeMethod<void>('clearDelivered', {'guardianTap': guardianTap});
       }
-      debugPrint('[LocalAlarm] 표시 중인 알림 일괄 제거');
+      debugPrint('[LocalAlarm] 알림 목록 알림 정리(guardianTap=$guardianTap)');
     } catch (e) {
       debugPrint('[LocalAlarm] clearDeliveredNotifications 실패: $e');
     }

@@ -128,7 +128,11 @@ class SplashController extends BaseController {
                 AppNav.pushFromLaunch(AppRoutes.guardianNotifications);
               }
             });
-          } else if (pendingFcm == 'subject_safety_net') {
+          } else if (pendingFcm == 'subject_safety_net' ||
+              pendingFcm == 'heartbeat_push') {
+            // `heartbeat_push`: iOS 전달 완료 알림 본문 탭(또는 확장이 못 돈 원본)으로 kill 런치된 경우 —
+            // 앱이 떠 있을 때(_routeToSafetyHome)와 같게 안부 홈으로 간다(2026-12-11 사용자 결정).
+            // 위치 버튼 탭은 여기 오지 않는다(`pendingLaunchShare`) — 대시보드에 머문 채 위치만 보낸다.
             // G+S 대상자 본인 안부유도 푸시(서버, Android)로 kill 런치된 경우 —
             // gs_deadman/safety_net 로컬 알림과 동일하게 dashboard를 base로 두고
             // safety_home을 push. 미전송 heartbeat 재전송 + 안내 다이얼로그는
@@ -204,13 +208,17 @@ class SplashController extends BaseController {
         tap == LocalAlarmService.sendFailedPayload) {
       return true;
     }
-    return FcmService.pendingLaunchFcmType == 'subject_safety_net';
+    // 영수증 [📍 위치 전달하기] 버튼 런치 — 화면은 옮기지 않지만 위치를 보내야 하니 버전 체크로 막지 않는다.
+    if (FcmService.pendingLaunchShare) return true;
+    final fcm = FcmService.pendingLaunchFcmType;
+    return fcm == 'subject_safety_net' || fcm == 'heartbeat_push';
   }
 
   /// 알림 탭으로 런치됐는지(종류 무관) — 일반 업데이트 suppress 판정용.
   bool _isAnyNotificationLaunch() =>
       FcmService.pendingLaunchNotificationType != null ||
-      FcmService.pendingLaunchFcmType != null;
+      FcmService.pendingLaunchFcmType != null ||
+      FcmService.pendingLaunchShare;
 
   /// 버전 체크 — 강제 업데이트 필요 시 true 반환(이 경우 앱 진행 차단).
   /// [allowOptional]=false면 일반(선택적) 업데이트 안내는 띄우지 않는다.

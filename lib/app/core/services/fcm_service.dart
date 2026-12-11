@@ -85,16 +85,39 @@ const _heartbeatTapTypes = {
 /// - 미전송 알림 → 안부 재전송 뒤 물어보고 보낸다(그대로).
 /// 날짜(오늘/어제)로 나누지 않는다. iOS 버튼 여부는 AppDelegate가 남긴 표시를 한 번 꺼내 안다 —
 /// 같은 탭이 두 경로(AppDelegate 채널·firebase)로 와도 먼저 꺼낸 쪽만 참이고, 나중 쪽은 본문 탭으로
-/// 보여 표시를 남기지 않으므로 공유가 덮이지 않는다.
-Future<void> _noteHeartbeatTap(String type, Map<String, dynamic>? data,
+/// 보여 표시를 남기지 않으므로 공유가 덮이지 않는다. 다만 나중 쪽도 **버튼 탭으로 답한다**(방금 공유 표시가
+/// 있으면) — 그래야 나중 쪽이 본문 탭처럼 안부 홈으로 화면을 옮기지 않는다.
+///
+/// 반환값: [📍 위치 전달하기] 버튼 탭이면 true — 호출부는 화면을 옮기지 않고 위치만 보낸다(2026-12-11 사용자 결정).
+Future<bool> _noteHeartbeatTap(String type, Map<String, dynamic>? data,
     {bool receipt = false, bool share = false}) async {
-  if (!_heartbeatTapTypes.contains(type)) return;
+  if (!_heartbeatTapTypes.contains(type)) return false;
   final iosReceipt = Platform.isIOS && data?['anbu_receipt'] != null;
-  if (iosReceipt) share = await LocalAlarmService.takeIosShareTap();
+  if (iosReceipt) {
+    share = await LocalAlarmService.takeIosShareTap();
+    if (!share && LocationShareService.sharedRecently) return true; // 같은 버튼 탭의 두 번째 경로
+  }
   if (share) {
     LocationShareService.noteTap(share: true);
   } else if (!receipt && !iosReceipt) {
     LocationShareService.noteTap(share: false);
+  }
+  return share;
+}
+
+/// 보호자 알림 탭 type — 알림 목록으로 간다. **이 탭으로 들어왔을 때만** 트레이의 알림을 지운다
+/// (2026-12-11 사용자 결정: 알림 목록에서 전부 보게 되니 그때만 지운다. 앱 아이콘·전달 완료 알림·위치 버튼으로
+/// 열 때는 보호자 알림을 남긴다 — [LocalAlarmService.clearDeliveredNotifications]).
+const _guardianListTapTypes = {
+  'alert', 'alert_emergency', 'alert_urgent', 'alert_warning', 'alert_caution',
+  'alert_resolved', 'alert_cleared', 'auto_report', 'manual_report',
+  'alert_info', 'location_share',
+};
+
+/// 보호자 알림 탭으로 들어왔으면 트레이에서 **알림 목록에 있는 알림만** 지운다(영수증·내 미전송·구독 알림은 남긴다).
+void _clearTrayIfGuardianTap(String type) {
+  if (_guardianListTapTypes.contains(type)) {
+    unawaited(LocalAlarmService.clearDeliveredNotifications(guardianTap: true));
   }
 }
 
@@ -138,7 +161,9 @@ Future<void> _captureHeartbeatStateForSafetyNet() async {
 
 Future<void> _handleNotificationTap(String type,
     {Map<String, dynamic>? data, bool receipt = false, bool share = false}) async {
-  await _noteHeartbeatTap(type, data, receipt: receipt, share: share);
+  final shared =
+      await _noteHeartbeatTap(type, data, receipt: receipt, share: share);
+  _clearTrayIfGuardianTap(type);
   switch (type) {
     // ── FCM 푸시 알림(emergency 포함): 전부 알림 목록으로 (+자동 새로고침) ──
     case 'alert':
@@ -178,6 +203,8 @@ Future<void> _handleNotificationTap(String type,
       //   "전달 완료"로 바꿔 무음으로 내리기 때문이다. 여기로 오는 것은 확장이 실행되지
       //   못했거나(자원 부족) 전송에 실패한 경우이며, 그때는 원본 문구(탭 유도)가 그대로
       //   표시된다 → 기존 안전망과 **똑같이** 처리하면 된다(자동 재전송 + 안내 다이얼로그).
+      // ⚠️ 전달 완료 알림의 [📍 위치 전달하기] 버튼은 예외 — 화면을 옮기지 않고 위치만 보낸다(2026-12-11 사용자
+      //   결정). 본문 탭은 아래 안부 홈 이동을 그대로 탄다.
       // `offline_fallback`: 망이 없어 푸시가 도착하지 못한 날 발화하는 로컬 알림.
       //   사용자가 통신을 복구하고 탭하면 같은 경로로 그날 안부가 전송된다.
       // `subject_safety_net`: 서버가 미수신 체크(예약시각 +2h) 시 Android 대상자
@@ -188,6 +215,10 @@ Future<void> _handleNotificationTap(String type,
       //   잔존 알림이 다음 전송 전에 1회 fire될 수 있어 핸들링을 유지한다.
       // 셋 다 safety_home으로 이동(+포그라운드 전환). 미전송 heartbeat 자동 재전송 +
       // 안내 다이얼로그는 홈/대시보드 컨트롤러 onResumed가 처리한다(플래그 set).
+      if (shared) {
+        unawaited(LocationShareService.consumePendingTap());
+        break;
+      }
       // 탭 시점 heartbeat 상태를 먼저 캡처 — _sendPendingHeartbeat race 방지.
       await _captureHeartbeatStateForSafetyNet();
       FcmService.pendingSafetyNetDialog = true;
@@ -352,6 +383,10 @@ class FcmService extends GetxService {
   /// false로 리셋한다. (이름의 Dialog는 옛 다이얼로그 시절 이름 — 참조처가 많아 유지)
   static bool pendingSafetyNetDialog = false;
 
+  /// 꺼져 있던 앱을 전달 완료 알림의 [📍 위치 전달하기] 버튼으로 열었는가 — 화면은 옮기지 않지만
+  /// 알림 탭 런치로는 센다(Splash 버전 체크 생략 판정). 위치는 홈 컨트롤러가 안부 재확인 뒤 보낸다.
+  static bool pendingLaunchShare = false;
+
   /// 안전망 알림 탭 시점의 heartbeat 전송 여부 (true = 탭 전에 이미 전송됨).
   /// [_captureHeartbeatStateForSafetyNet]에서 설정(예전 다이얼로그 문구 분기용 — 지금은 쓰지 않는다).
   static bool pendingAlreadyReported = false;
@@ -510,10 +545,19 @@ class FcmService extends GetxService {
           // 즉시 라우팅하면 Splash의 offNamed(guardianDashboard)가 알림 페이지를
           // 덮어쓰는 bounce가 발생하므로 getInitialMessage 경로와 동일하게 처리.
           if (Get.currentRoute == AppRoutes.splash) {
-            pendingLaunchFcmType = type;
-            pendingLaunchFcmSentAt = data?['sent_at']?.toString();
             // 위치 공유 표시만 남긴다 — 홈 컨트롤러가 안부 재확인 뒤 소비한다.
-            await _noteHeartbeatTap(type, data);
+            if (await _noteHeartbeatTap(type, data)) {
+              pendingLaunchShare = true; // 버튼 — 화면을 옮기지 않는다
+            } else {
+              pendingLaunchFcmType = type;
+              pendingLaunchFcmSentAt = data?['sent_at']?.toString();
+              _clearTrayIfGuardianTap(type);
+              if (type == 'heartbeat_push') {
+                // 전달 완료 알림 본문 탭(또는 확장이 못 돈 원본) — Splash가 안부 홈을 올린다.
+                await _captureHeartbeatStateForSafetyNet();
+                pendingSafetyNetDialog = true;
+              }
+            }
           } else {
             await _handleNotificationTap(type, data: data);
           }
@@ -534,11 +578,14 @@ class FcmService extends GetxService {
           .timeout(const Duration(seconds: 3));
       if (initialMessage != null) {
         final type = initialMessage.data['type']?.toString() ?? '';
-        if (type.isNotEmpty) {
+        if (type.isNotEmpty &&
+            await _noteHeartbeatTap(
+                type, Map<String, dynamic>.from(initialMessage.data))) {
+          pendingLaunchShare = true; // 영수증 버튼 — 화면을 옮기지 않는다
+        } else if (type.isNotEmpty) {
           pendingLaunchFcmType = type;
           pendingLaunchFcmSentAt = initialMessage.data['sent_at']?.toString();
-          await _noteHeartbeatTap(
-              type, Map<String, dynamic>.from(initialMessage.data));
+          _clearTrayIfGuardianTap(type);
           // subject_safety_net kill 런치 — 로컬 알림 kill 런치(아래 블록)와 동일하게
           // 탭 시점 heartbeat 상태를 캡처하고 다이얼로그 플래그를 설정한다.
           // 캡처 없이 pendingSafetyNetDialog만 true로 두면 pendingAlreadyReported가
@@ -546,7 +593,7 @@ class FcmService extends GetxService {
           // · G+S 경로: SplashController가 pendingSafetyNetDialog를 다시 set하나 무해.
           // · 순수 S 경로: subject 분기는 pendingLaunchFcmType을 처리하지 않으므로
           //   여기서 설정하지 않으면 다이얼로그가 아예 뜨지 않는다.
-          if (type == 'subject_safety_net') {
+          if (type == 'subject_safety_net' || type == 'heartbeat_push') {
             await _captureHeartbeatStateForSafetyNet();
             pendingSafetyNetDialog = true;
           }
@@ -569,11 +616,22 @@ class FcmService extends GetxService {
           // Android 영수증 — 기존 안전망 경로(safety_net)로 바꿔 캐시한다. 위치는 버튼일 때만.
           final isReceipt = LocalAlarmService.isReceiptTap(payload);
           if (isReceipt) payload = LocalAlarmService.safetyNetPayload;
-          await _noteHeartbeatTap(payload, null,
+          final shared = await _noteHeartbeatTap(payload, null,
               receipt: isReceipt,
               share: isReceipt &&
                   launchResponse.actionId ==
                       LocalAlarmService.shareLocationActionId);
+          // 영수증 버튼 — 화면을 옮기지 않고 위치만 보낸다(안부 홈 이동·카드 강조 없음).
+          if (shared) {
+            pendingLaunchShare = true;
+            payload = null;
+          } else {
+            // 앱이 앞에 있을 때 받아 로컬로 띄운 보호자 알림(JSON payload)을 꺼진 뒤 탭한 경우.
+            try {
+              final decoded = jsonDecode(payload);
+              if (decoded is Map) _clearTrayIfGuardianTap('${decoded['type']}');
+            } catch (_) {}
+          }
           pendingLaunchNotificationType = payload;
           // kill 상태 런치 — 일일 안전망 알림 또는 retry 3회 실패 알림이면
           // 홈 컨트롤러가 진입 시 안내 다이얼로그를 띄우도록 플래그 설정
@@ -600,8 +658,12 @@ class FcmService extends GetxService {
         final isReceipt = LocalAlarmService.isReceiptTap(type);
         final share = LocalAlarmService.isReceiptShareTap(type);
         if (isReceipt) type = 'subject_safety_net';
-        if (type != null && type.isNotEmpty) {
-          await _noteHeartbeatTap(type, null, receipt: isReceipt, share: share);
+        if (type != null &&
+            type.isNotEmpty &&
+            await _noteHeartbeatTap(type, null,
+                receipt: isReceipt, share: share)) {
+          pendingLaunchShare = true; // 영수증 버튼 — 화면을 옮기지 않는다
+        } else if (type != null && type.isNotEmpty) {
           pendingLaunchFcmType = type;
           pendingLaunchFcmSentAt = null;
           if (type == 'subject_safety_net') {
@@ -625,13 +687,11 @@ class FcmService extends GetxService {
       });
     }
 
-    // 포그라운드 진입 시 트레이에 쌓인 알림(FCM 푸시 + 로컬 알림)을 일괄 정리한다(전달 영수증은 남긴다).
-    // 사용자가 알림 하나만 탭해도 나머지가 남지 않도록 하는 것이 목적 —
-    // 보호자 경고는 서버 기반 in-app 알림 목록에 당일 내내 남으므로 정보 손실이 없다.
-    //
-    // 호출 시점이 여기인 이유: kill 상태 런치 payload(getInitialMessage /
-    // getNotificationAppLaunchDetails)는 바로 위에서 이미 읽어 캐시했으므로,
-    // 이후 트레이를 비워도 라우팅·안내 다이얼로그 플래그에 영향이 없다.
+    // 포그라운드 진입 시 트레이 정리 — **보호자 알림은 지우지 않는다**(2026-12-11 사용자 결정).
+    // 보호자 알림(걸음수·활동량·경고 등)은 그 알림을 탭해 알림 목록으로 들어갈 때만 지운다
+    // ([_clearTrayIfGuardianTap]) — 목록에서 전부 보게 되니 그때만. 앱 아이콘·전달 완료 알림 본문·
+    // [📍 위치 전달하기] 버튼으로 열 때는 남긴다. 내 안부 미전송 알림·영수증·구독 알림은 여기서 지우지 않는다
+    // (여기서는 iOS 배지만 0으로 — Android 미전송 칸은 전송 성공 경로 `cancelSubjectSafetyNet`이 지운다).
     // 표시 중인 알림만 제거하며 예약(pending)은 건드리지 않는다 —
     // 상세 불변 규칙은 LocalAlarmService.clearDeliveredNotifications 참조.
     // AppLifecycleListener는 생성 시 WidgetsBinding에 옵저버로 자기 등록되므로

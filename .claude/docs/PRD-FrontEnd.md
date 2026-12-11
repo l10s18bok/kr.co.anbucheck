@@ -1105,20 +1105,19 @@ Future<void> sendHeartbeat({
 ```
 
 
-### 2.5.2 포그라운드 진입 시 알림 트레이 일괄 정리
+### 2.5.2 알림 트레이 정리 — 알림 목록 알림만, 그 알림을 탭할 때만
 
-앱이 포그라운드로 진입하면(콜드 스타트 / 백그라운드 복귀) 트레이에 **표시 중인 알림 전부**를 제거한다 — FCM 푸시·로컬 알림 구분 없이, 사용자가 어떤 알림을 탭했는지와도 무관하다. **예외: 전달 영수증**(iOS 확장 영수증·Android 영수증·v2 영수증)은 남긴다 — 버튼으로 현재 위치를 보호자에게 보내는 알림(§2.5.3)이라 앱을 열었다고 지우면 그 기회가 사라진다(2026-12-08). 영수증은 칸이 하나(Android 태그 `anbu_receipt`+ID 0, iOS `apns-collapse-id` `anbu_heartbeat_push`)라 남겨 둬도 쌓이지 않는다. 알림 하나를 탭해도 나머지가 트레이에 남아 쌓이던 문제를 없애는 것이 목적이며, 보호자 경고는 서버 기반 in-app 알림 목록(`GET /api/v1/notifications`, 당일 유지)에서 그대로 확인 가능하므로 정보 손실이 없다.
+**2026-12-11 사용자 결정 — 알림 목록 페이지에서 볼 수 있는 알림만, 그 알림을 탭해 목록으로 들어갈 때만 지운다.** 보호자 알림(걸음수·활동량·미전송 경고·긴급·위치 등)을 탭하면 알림 목록으로 가서 전부 보게 되니 그때 트레이를 비운다. 앱 아이콘·전달 완료 알림 본문·[📍 위치 전달하기] 버튼으로 열 때는 **아무것도 지우지 않는다**(iOS 배지만 0). **언제나 남는 것**: 전달 영수증(§2.5.3, 위치 버튼 — 사용자가 지울 때까지), **내 안부 미전송 알림**(Android 칸 `anbu_safety_net`은 전송 성공 경로 `cancelSubjectSafetyNet`이 지운다), 구독 알림(목록에 없다).
+이전 규칙(2026-07-30~12-11, "포그라운드 진입마다 영수증을 뺀 전부 지우기")은 폐기했다 — 위치 버튼을 누르거나 안부 알림을 탭해 앱이 열리면 보호자 알림과 내 미전송 안내가 함께 사라졌다. ⚠️ "전부 지우기"나 허용목록 넓히기로 되돌리지 말 것.
 
-**진입점** — `LocalAlarmService.clearDeliveredNotifications()`를 두 곳에서 호출:
-1. `FcmService.init()` 말미 (콜드 스타트). **kill 런치 payload(`getInitialMessage` / `getNotificationAppLaunchDetails`)를 읽어 캐시한 *뒤*에 호출해야 한다** — 순서가 바뀌면 알림 탭 라우팅과 `pendingSafetyNetDialog` 플래그가 소실된다.
-2. `AppLifecycleListener(onResume:)` (백그라운드 복귀). 콜드 스타트에서는 1·2가 둘 다 발화하지만 두 번째는 `active=0`이라 무해하며, 어느 한쪽만 남기면 특정 경로가 누락되므로 둘 다 유지한다.
+**진입점** — `FcmService._clearTrayIfGuardianTap(type)`이 보호자 알림 type(`_guardianListTapTypes`)일 때만 `LocalAlarmService.clearDeliveredNotifications(guardianTap: true)`를 부른다: 앱이 떠 있을 때 `_handleNotificationTap`, 콜드 스타트는 `getInitialMessage`·iOS 채널(Splash 중)·`getNotificationAppLaunchDetails`(앱이 앞에 있을 때 Dart가 띄운 보호자 알림)의 캐시 지점. `FcmService.init()` 말미와 `AppLifecycleListener(onResume:)`는 `guardianTap: false`로 불러 iOS 배지만 0으로 둔다.
 
-**플랫폼별 구현** — 양쪽 모두 네이티브 호출이며 **표시된(delivered/posted) 알림만** 대상으로 한다:
+**플랫폼별 구현** — 양쪽 모두 네이티브 호출이며 **표시된(delivered/posted) 알림만** 대상, **허용목록**이다:
 
 | 플랫폼 | 채널 | 네이티브 호출 |
 |---|---|---|
-| Android | `kr.co.anbucheck/screen_state` → `clearDeliveredNotifications` | `NotificationManager.activeNotifications`(posted 전용, AlarmManager 예약분 무관)에서 태그 `anbu_receipt`를 뺀 나머지를 `cancel(tag, id)` |
-| iOS | `kr.co.anbucheck/notifications` → `clearDelivered` | `getDeliveredNotifications`에서 userInfo `anbu_receipt`가 있는 것을 뺀 나머지를 `removeDeliveredNotifications(withIdentifiers:)` + 배지 0 (`setBadgeCount(0)`, iOS 16 미만은 `applicationIconBadgeNumber`) |
+| Android | `kr.co.anbucheck/screen_state` → `clearDeliveredNotifications` (`guardianTap`일 때만 호출) | `NotificationManager.activeNotifications`(posted 전용)에서 태그 `anbu_subject_<대상자 id>`인 것만 `cancel(tag, id)` — 서버 `push_service.group_key`, 앱이 앞에 있을 때 Dart가 띄운 것도 같은 태그. `anbu_subject_default`(구독 알림)·`anbu_receipt`·`anbu_safety_net`은 남는다 |
+| iOS | `kr.co.anbucheck/notifications` → `clearDelivered` (`{'guardianTap': bool}`) | `guardianTap`일 때만 `getDeliveredNotifications`에서 `anbu_receipt` 표시가 없고 userInfo `type`이 목록 알림(`_guardianListTapTypes`와 같은 AppDelegate `listTypes`)인 것만 `removeDeliveredNotifications(withIdentifiers:)`. 언제나 배지 0 (`setBadgeCount(0)`, iOS 16 미만은 `applicationIconBadgeNumber`) |
 
 `screen_state`는 Android 전용 플러그인이라 iOS는 별도 채널을 쓴다. iOS 채널은 `AppDelegate.didInitializeImplicitFlutterEngine`에서 `applicationRegistrar.messenger()`로 등록한다 — `getFlutterVC()`는 scene 기반 앱에서 런치 직후 `nil`일 수 있어 등록 시점으로 부적합하다.
 
@@ -1127,11 +1126,10 @@ Future<void> sendHeartbeat({
 
 **대체하지 않는 것**: `LocalAlarmService.cancelSubjectSafetyNet()` / `cancelSendFailed()`는 그대로 유지된다 — 이들은 `HeartbeatService._onHeartbeatSent`가 WorkManager 백그라운드 isolate(앱이 포그라운드가 **아닌** 상태)에서 호출하는 별개 경로라 이 정리 로직으로 커버되지 않는다.
 
-**수용된 부작용 2가지 (의도 — "수정"하지 말 것):**
-- `send_failed`는 `onlyAlertOnce`로 반복 실패 시 무음 갱신되는데, 트레이를 비운 뒤 다음 실패는 소리와 함께 새로 표시된다. 오프라인 상태에서 앱을 열면 15분마다 알림음이 다시 울릴 수 있다.
+**수용된 부작용 (의도 — "수정"하지 말 것):**
 - **앱이 이미 포그라운드일 때 도착한 알림은 정리 대상이 아니다.** `_handleForegroundMessage`가 앱이 열린 상태에서도 트레이 알림을 표시하고 iOS `willPresent`도 `.list`를 반환하지만, resume 전환이 없어 다음 백그라운드→포그라운드 사이클까지 남는다. 즉시 제거하면 방금 띄운 헤드업 알림을 사용자가 읽기 전에 지우게 되므로 **현행 유지**로 결정(2026-07-30).
 
-**iOS 검증 완료 (2026-07-30, 시뮬레이터 — `removeAllDeliveredNotifications` 시절. 2026-12-08 영수증 제외 방식은 미검증)**: 콜드 스타트 시 `active=1 → 0`, `pending=[gs_deadman, trial_ended]`가 정리 전후 동일하게 유지됨. 직후 `_scheduleHeartbeatIfGS`의 iOS 알람 재단언도 pending 중복 없이 정상 동작. (Android는 미검증 — pending에 `trial_ended`만 있고 `cancelAll()`이 posted 전용이라 위험도 낮음)
+**iOS 검증 완료 (2026-07-30, 시뮬레이터 — `removeAllDeliveredNotifications` 시절. 2026-12-08 영수증 제외·2026-12-11 목록 알림 허용목록 방식은 미검증)**: 콜드 스타트 시 `active=1 → 0`, `pending=[gs_deadman, trial_ended]`가 정리 전후 동일하게 유지됨. 직후 `_scheduleHeartbeatIfGS`의 iOS 알람 재단언도 pending 중복 없이 정상 동작. (Android는 미검증 — pending에 `trial_ended`만 있고 `cancelAll()`이 posted 전용이라 위험도 낮음)
 
 
 ### 2.6 경고 발생 흐름
@@ -1188,11 +1186,12 @@ Day 8+: 추가 알림 없음 (향후 정책 변경 가능)
 
 | 탭한 알림 | 동작 |
 |---|---|
-| **전달 완료**(어제·오늘 구분 없음) — iOS 확장 영수증, Android 영수증(알람·워커·앱), v2 영수증 | **[📍 위치 전달하기] 버튼**(`nse_delivered_action`)을 눌렀을 때만 **확인 없이 바로** 위치를 보낸다 — 버튼이 곧 "예"다. **본문 탭은 앱만 연다**(기존 경로 안부 홈 이동·"이미 전달됨" 안내만, 위치도 묻는 스낵바도 없음). 본문은 버튼 찾는 법 한 문장 — Android "현재 위치도 전달하려면 아래 [위치 전달하기]를 누르세요."(`nse_delivered_action_hint_android`), iOS "…알림을 길게 눌러 [위치 전달하기]를 누르세요."(`nse_delivered_action_hint_ios`, iOS는 길게 눌러야 버튼이 보인다). 제목은 "✅ 안부 전달 완료" 그대로, "오늘의 안부를 보호자에게 전달했습니다"(`nse_delivered_body`)는 버튼 캐시가 없는 기기의 대체 본문으로만 남는다. 버튼 글자는 굵게·크게 서식을 넣지 않는다 — Dart 영수증의 flutter_local_notifications가 버튼 글자에 색 서식만 넘기고 iOS는 서식 자체가 없어서, v2에만 넣으면 날마다 모양이 달라진다 (2026-12-11 사용자 결정 — 실수로 탭해 위치가 나가지 않게. 이전 "오늘 영수증은 탭하면 바로·어제는 물어봄" 규칙은 폐기) |
+| **전달 완료**(어제·오늘 구분 없음) — iOS 확장 영수증, Android 영수증(알람·워커·앱), v2 영수증 | **[📍 위치 전달하기] 버튼**(`nse_delivered_action`)을 눌렀을 때만 **확인 없이 바로** 위치를 보낸다 — 버튼이 곧 "예"다. **본문 탭은 앱만 연다**(안부 홈(safety_home)으로 이동·"이미 전달됨" 안내만, 위치도 묻는 스낵바도 없음 — iOS 콜드 스타트도 Splash가 `heartbeat_push`면 안부 홈을 올린다). **버튼 탭은 화면을 옮기지 않는다**(2026-12-11) — 안부 홈 이동·카드 강조 없이 지금 화면에서 위치만 보낸다(`_noteHeartbeatTap`이 true를 돌려주면 진입점이 라우팅을 건너뛰고, 콜드 스타트는 `FcmService.pendingLaunchShare`로 표시해 Splash 버전 체크 생략만 유지한다. iOS는 같은 탭이 두 경로로 와도 `LocationShareService.sharedRecently`(10초)로 나중 경로를 버튼 탭으로 본다). 순수 대상자(S)는 안부 홈이 유일한 홈이라 콜드 스타트는 그 화면에서 보낸다. 본문은 버튼 찾는 법 한 문장 — Android "현재 위치도 전달하려면 아래 [위치 전달하기]를 누르세요."(`nse_delivered_action_hint_android`), iOS "…알림을 길게 눌러 [위치 전달하기]를 누르세요."(`nse_delivered_action_hint_ios`, iOS는 길게 눌러야 버튼이 보인다). 제목은 "✅ 안부 전달 완료" 그대로, "오늘의 안부를 보호자에게 전달했습니다"(`nse_delivered_body`)는 버튼 캐시가 없는 기기의 대체 본문으로만 남는다. 버튼 글자는 굵게·크게 서식을 넣지 않는다 — Dart 영수증의 flutter_local_notifications가 버튼 글자에 색 서식만 넘기고 iOS는 서식 자체가 없어서, v2에만 넣으면 날마다 모양이 달라진다 (2026-12-11 사용자 결정 — 실수로 탭해 위치가 나가지 않게. 이전 "오늘 영수증은 탭하면 바로·어제는 물어봄" 규칙은 폐기) |
 | **미전송** — 서버 안전망(`subject_safety_net`, iOS 확장 실패 시 `heartbeat_push` 원본), iOS 오프라인, 전송 실패, `gs_deadman` | 기존처럼 안부를 자동 재전송한 뒤 "현재 위치도 보호자에게 전달할까요?" **버튼 스낵바**([취소]·[전달하기], 10초) → [전달하기]일 때만 보낸다. 답하지 않으면 보내지 않는다 |
 
 - **구분 표시**: 영수증(본문 탭)은 iOS 확장이 `userInfo`에 `anbu_receipt: "<날짜>"`(type은 `heartbeat_push` 그대로라 표시가 없으면 원본 알림과 구분 불가), Android 영수증은 payload `receipt_<날짜>`(`LocalAlarmService.receiptPayloadPrefix`), v2 영수증은 탭 타입 `receipt_<날짜>`(Kotlin `TAP_TYPE_RECEIPT_PREFIX`). 버튼은 Android 영수증이 액션 id `anbu_share_location`(`LocalAlarmService.shareLocationActionId`, `showsUserInterface: true`), v2 영수증이 별도 PendingIntent(requestCode가 본문과 달라야 한다 — 같으면 extra가 덮여 본문 탭도 위치를 보낸다)의 탭 타입 `receipt_share_<날짜>`, iOS가 카테고리 `anbu_receipt`의 액션 `anbu_share_location`(`.foreground`, 앱이 `SharedStore.registerReceiptCategory`로 export 때마다 등록 — 버튼 글자가 언어를 따라가게)이다. iOS는 AppDelegate `didReceive`가 버튼이면 시각을 남기고 Dart가 영수증 탭을 받을 때 `takeShareTap`으로 한 번 꺼낸다(2분 유효 — 콜드 스타트에서 채널이 안 닿거나 firebase 경로가 버튼을 모를 때도 잡히게). Dart 진입점이 각각 `safety_net`/`subject_safety_net`으로 바꿔 기존 라우팅을 그대로 쓴다. 날짜는 진단용일 뿐 판정에 쓰지 않는다. 보내는 것은 **지금** 위치다. **영수증은 앱이 지우지 않는다**(2026-12-11) — Android는 본문 탭·버튼 탭에도 남고(`autoCancel: false`·`cancelNotification: false`, v2 `setAutoCancel(false)`) 위치를 보낸 뒤에도 지우지 않아 사용자가 직접 밀어 지울 때까지 버튼을 다시 누를 수 있다. 예외는 대상자 역할이 끝날 때(`LocalAlarmService.cancel()` → `clearReceipts`) 하나뿐이다. iOS는 사용자가 알림이나 버튼을 탭하면 **시스템이** 알림센터에서 그 알림을 치운다(앱이 막을 API가 없다)
-- **트레이 정리에서 살아남는다**(§2.5.2 예외) — 알림을 탭하지 않고 아이콘으로 앱을 열어도 영수증은 남아, 나중에 버튼으로 위치를 보낼 수 있다. iOS는 `anbu_receipt` 표시가 있는 영수증만 남는다(버튼 캐시가 없어 표시 없이 뜬 영수증은 지워진다 — 어차피 버튼이 없는 알림)
+- **iOS 앱 전송 성공 → 전달 완료 알림**(2026-12-11): 확장이 못 돈 날 **앱이** 안부를 보내면 `_onHeartbeatSent`가 `LocalAlarmService.onIosAppSent`를 불러, 남은 미전송 원본(`heartbeat_push`, `anbu_receipt` 표시 없음)을 지우고 수동 전송이 아니면 **같은 자리(원본 식별자, 없으면 `anbu_heartbeat_push`)에** 확장 영수증과 같은 전달 완료 알림(버튼·`anbu_receipt`·무음·passive)을 올린다(AppDelegate `replaceUnsentWithReceipt`) — Android `showDeliveredReceipt`와 같은 조건. 버튼 글자·안내 캐시가 없으면 원본만 지운다. 오프라인 폴백은 같은 자리에서 `clearOfflineFallbackToday`가 지운다
+- **트레이 정리 대상이 아니다**(§2.5.2) — 앱을 어떻게 열든 영수증은 남아, 나중에 버튼으로 위치를 보낼 수 있다. 영수증 본문·버튼으로 앱을 열 때 다른 알림(보호자 알림·내 미전송 안내)도 지우지 않는다(2026-12-11)
 - ⚠️ **위치 공유의 질문·결과는 글래스 배경 없는 스낵바로 띄운다(다이얼로그 금지, 2026-12-09 사용자 결정).** 같은 때 안부 홈 상태 카드 강조(튀어오름·흔들림)가 재생된다. 다이얼로그는 라우트라 카드가 "맨 위 화면 아님"으로 재생을 건너뛰고, 보통 스낵바의 화면 전체 글래스 흐림은 재생 중인 카드를 가린다(`AppSnackbar.confirm`, `AppSnackbar.message(scrim: false)`)
 - ⚠️ **버튼 글자와 안내가 둘 다 캐시돼 있을 때만 버튼·전달 완료 표시를 단다.** 영수증 문구는 앱이 포그라운드에서 채운 번역 캐시(Android `flutter.noti_text_*`, iOS App Group `hb_text_*`)를 읽는다. 업데이트 뒤 앱을 아직 안 연 기기는 캐시가 없으므로, 세 표시 지점(NSE `finish`·Kotlin `receipt()`·Dart `showDeliveredReceipt`)이 버튼·표시 없이 옛 본문을 띄운다 → 그 영수증 탭은 미전송 경로(물어본 뒤 보내기)로 간다. ⚠️ 옛 키 `nse_delivered_location_hint`("이 알림을 터치하면 현재 위치도 보호자에게 전달됩니다", 1.3.9+79)는 번역에서 지웠다 — 기기 캐시·App Group에 값이 남아 있으므로 **다시 읽지 말 것**(읽으면 탭해도 보내지 않는데 "탭하면 보낸다"는 거짓 문구가 뜬다)
 - ⚠️ **재전달 차단**: 최근 앱 목록에서 다시 열면 Android가 처음 launch intent를 extra째 다시 준다. v2 영수증 탭 타입은 `MainActivity`가 `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`면 무시하고(로컬 알림은 flutter_local_notifications가 이미 거른다), Dart 표시는 2분이 지나거나 화면이 끝내 준비되지 않으면 버린다 — 남은 표시가 나중에 탭 없이 위치를 보내지 않게
@@ -2158,11 +2157,11 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 
 | 런치 경로 | 강제 업데이트 | 일반(선택적) 업데이트 |
 |----------|:---:|:---:|
-| heartbeat 전송 유도 알림 (`subject_safety_net`/`gs_deadman`/`safety_net`/`send_failed`) | **skip** | **skip** |
+| heartbeat 전송 유도 알림 (`subject_safety_net`/`gs_deadman`/`safety_net`/`send_failed`, iOS `heartbeat_push` — 전달 완료 알림 본문·확장이 못 돈 원본) + 전달 완료 알림 [📍 위치 전달하기] 버튼 런치(`FcmService.pendingLaunchShare`, 2026-12-11) | **skip** | **skip** |
 | 보호자 알림 (`alert_*`/`auto_report`/`manual_report`) 등 그 외 알림 | 적용 | **skip**(알림 의도 방해 방지) |
 | 일반 아이콘 실행 | 적용 | 적용 |
 
-- 판정은 `_isHeartbeatNotificationLaunch()`(위 4개 payload/type 매칭) / `_isAnyNotificationLaunch()`(`pendingLaunchNotificationType`/`pendingLaunchFcmType` 둘 중 하나라도 set)로 한다. **pending 플래그는 버전 체크 단계에서 읽기만 하고 소비하지 않으며**, 실제 소비·라우팅은 그 뒤 보호자/대상자 분기에서 수행(기존 동작 유지)
+- 판정은 `_isHeartbeatNotificationLaunch()`(위 payload/type 매칭 또는 `pendingLaunchShare`) / `_isAnyNotificationLaunch()`(`pendingLaunchNotificationType`/`pendingLaunchFcmType`/`pendingLaunchShare` 중 하나라도 set)로 한다. **pending 플래그는 버전 체크 단계에서 읽기만 하고 소비하지 않으며**, 실제 소비·라우팅은 그 뒤 보호자/대상자 분기에서 수행(기존 동작 유지)
 - heartbeat 알림 런치면 `_checkVersion` 자체를 호출하지 않고, 그 외 알림이면 `_checkVersion(allowOptional: false)`로 강제만 적용·일반은 suppress
 - ⚠️ **이 skip은 사유 불문하고 강제 업데이트를 우회한다**(heartbeat 호환성 외 보안 패치·`safety_home`이 렌더링하는 `/subjects`·`/devices/me` 같은 비-heartbeat 파괴적 변경이 force_update 사유인 경우 포함). 노출은 좁다 — heartbeat *전송* 자체는 §4.6 계약으로 항상 안전하고, 다음 아이콘 실행 때 강제 업데이트가 다시 적용된다. PRD-BackEnd §4.6 계약이 보장하는 것은 **heartbeat 전송**뿐이며 화면의 나머지 구버전 동작까지는 아니다. "핵심기능(안부 전송) 우선"이라는 의도된 트레이드오프 — 로직을 바꾸지 말 것
 

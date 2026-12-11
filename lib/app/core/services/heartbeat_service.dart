@@ -711,6 +711,8 @@ class HeartbeatService {
     // 사용자가 앱을 열어 안부가 나간 날 예약시각 +45분에 거짓 안내가 뜬다.
     await LocalAlarmService.clearOfflineFallbackToday();
     if (receipt) await LocalAlarmService.showDeliveredReceipt();
+    // iOS 미전송 원본(확장이 못 돈 푸시)을 지우고, receipt면 같은 자리에 전달 완료 알림(버튼)을 올린다.
+    await LocalAlarmService.onIosAppSent(receipt: receipt);
   }
 
   /// 지금 이 isolate의 앱 화면이 사용자에게 보이는가. 워커·알람 isolate는 화면에 붙지 않아

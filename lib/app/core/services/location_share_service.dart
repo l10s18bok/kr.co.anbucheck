@@ -31,6 +31,14 @@ class LocationShareService {
   static _PendingTap _pending = _PendingTap.none;
   static DateTime? _notedAt;
   static bool _busy = false;
+  static DateTime? _lastShareTapAt;
+
+  /// 방금(몇 초 안) [📍 위치 전달하기] 버튼 탭을 표시했는가 — 소비해도 지워지지 않는다.
+  /// iOS는 같은 탭이 두 경로(AppDelegate 채널·firebase)로 올 수 있어, 나중 경로가 본문 탭으로 오인해
+  /// 안부 홈으로 화면을 옮기지 않게 하는 데 쓴다(`FcmService._noteHeartbeatTap`).
+  static bool get sharedRecently =>
+      _lastShareTapAt != null &&
+      DateTime.now().difference(_lastShareTapAt!) < const Duration(seconds: 10);
 
   /// 표시의 유효 시간. 탭 직후 처리되지 못한 표시가 남아 있다가 한참 뒤 아무 화면 복귀에서
   /// **탭 없이** 위치가 나가는 일을 막는다.
@@ -40,6 +48,7 @@ class LocationShareService {
   static void noteTap({required bool share}) {
     if (share) {
       _pending = _PendingTap.share;
+      _lastShareTapAt = DateTime.now();
     } else if (_pending == _PendingTap.none) {
       _pending = _PendingTap.ask;
     }

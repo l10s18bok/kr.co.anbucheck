@@ -184,6 +184,47 @@ import GoogleMaps
     }
   }
 
+  /// **앱이** 안부를 보내는 데 성공했을 때(확장이 못 돈 날) 남은 미전송 원본을 전달 완료 알림으로 바꾼다(2026-12-11 사용자 결정).
+  ///
+  /// 확장이 보낸 날은 확장이 푸시 내용을 전달 완료로 바꿔 띄우지만, 확장이 실패하면 원본("안부 확인이 필요합니다 /
+  /// 터치해 주세요", type `heartbeat_push`, `anbu_receipt` 표시 없음)이 남는다. 앱이 그날 안부를 보내면:
+  /// - 그 원본들을 지운다(보낸 뒤에도 남는 거짓 안내). 오프라인 폴백은 Dart `clearOfflineFallbackToday`가 지운다.
+  /// - [showReceipt]면(수동 전송이 아닐 때 — Android `showDeliveredReceipt`와 같은 조건) **같은 자리에** 전달 완료
+  ///   알림을 올린다 — 확장 영수증과 같은 내용(제목·안내·[📍 위치 전달하기] 카테고리·`anbu_receipt` 표시·무음·passive).
+  ///   식별자는 원본 것(없으면 서버 `apns-collapse-id` 값)이라 다음 날 확장 알림이 같은 칸을 덮어써 쌓이지 않는다.
+  ///   버튼 글자·안내가 캐시돼 있지 않으면 올리지 않는다(확장과 같은 규칙 — 표시 없이 뜬 영수증은 미전송처럼 보인다).
+  static func replaceUnsentWithReceipt(showReceipt: Bool, done: @escaping () -> Void) {
+    let center = UNUserNotificationCenter.current()
+    center.getDeliveredNotifications { delivered in
+      let unsent = delivered.filter {
+        let info = $0.request.content.userInfo
+        return (info["type"] as? String) == "heartbeat_push" && info["anbu_receipt"] == nil
+      }
+      let ids = unsent.map { $0.request.identifier }
+      if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
+
+      let action = HeartbeatStore.text("nse_delivered_action", fallback: "")
+      let hint = HeartbeatStore.text("nse_delivered_action_hint_ios", fallback: "")
+      guard showReceipt, !action.isEmpty, !hint.isEmpty else { done(); return }
+
+      let content = UNMutableNotificationContent()
+      content.title = HeartbeatStore.text("nse_delivered_title", fallback: "✅ Wellness check sent")
+      content.body = hint
+      content.categoryIdentifier = SharedStore.receiptCategoryId
+      content.userInfo = ["type": "heartbeat_push", "anbu_receipt": HeartbeatStore.today()]
+      content.sound = nil
+      if #available(iOS 15.0, *) {
+        content.interruptionLevel = .passive
+      }
+      let request = UNNotificationRequest(
+        identifier: ids.first ?? "anbu_heartbeat_push", content: content, trigger: nil)
+      center.add(request) { error in
+        if let error = error { NSLog("[Anbu] 앱 전송 뒤 전달 완료 알림 실패: \(error.localizedDescription)") }
+        done()
+      }
+    }
+  }
+
   /// 표시 중인 알림 정리 채널 — 엔진 수명 동안 유지해야 하므로 프로퍼티로 보관.
   private var notificationChannel: FlutterMethodChannel?
 
@@ -238,6 +279,13 @@ import GoogleMaps
         return
       }
 
+      // 앱이 안부를 보내는 데 성공했다(확장이 못 돈 날) — Dart `LocalAlarmService.onIosAppSent`.
+      if call.method == "onAppSent" {
+        let receipt = (call.arguments as? [String: Any])?["receipt"] as? Bool ?? false
+        AppDelegate.replaceUnsentWithReceipt(showReceipt: receipt) { DispatchQueue.main.async { result(nil) } }
+        return
+      }
+
       // 영수증 [📍 위치 전달하기] 버튼을 눌러 앱이 열렸는가 — Dart가 영수증 탭을 받을 때 한 번 꺼낸다.
       if call.method == "takeShareTap" {
         let at = AppDelegate.shareTapAt
@@ -266,14 +314,25 @@ import GoogleMaps
         result(FlutterMethodNotImplemented)
         return
       }
-      // 전달 영수증(확장이 `anbu_receipt`를 넣은 알림)만 남기고 지운다 — [📍 위치 전달하기] 버튼으로 현재 위치를
+      // 전달 영수증(확장이 `anbu_receipt`를 넣은 알림)은 언제나 남긴다 — [📍 위치 전달하기] 버튼으로 현재 위치를
       // 보호자에게 보내는 알림이라 앱을 열었다고 지우면 그 기회가 사라진다(2026-12-08, PRD §2.5.2·§2.5.3).
       // 영수증은 서버 apns-collapse-id(`anbu_heartbeat_push`) 칸 하나라 남겨 둬도 쌓이지 않는다.
+      // 2026-12-11 사용자 결정 — **알림 목록에서 볼 수 있는 알림만**, 그 알림을 탭해 목록으로 갈 때만
+      // (`guardianTap` = true) 지운다. 허용목록이라 나머지는 남는다 — 전달 영수증(위치 버튼)·내 안부 미전송
+      // (`heartbeat_push` 원본·`offline_fallback`)·구독 알림. 그 밖의 포그라운드 진입은 배지만 0으로 둔다.
+      // type 목록은 Dart `FcmService._guardianListTapTypes`와 같아야 한다.
       // 표시된(delivered) 알림만 대상 — pending은 건드리지 않는다(위 ⚠️).
+      let guardianTap = (call.arguments as? [String: Any])?["guardianTap"] as? Bool ?? false
+      let listTypes: Set<String> = [
+        "alert", "alert_emergency", "alert_urgent", "alert_warning", "alert_caution",
+        "alert_resolved", "alert_cleared", "auto_report", "manual_report",
+        "alert_info", "location_share",
+      ]
       let center = UNUserNotificationCenter.current()
       center.getDeliveredNotifications { delivered in
-        let ids = delivered
+        let ids: [String] = !guardianTap ? [] : delivered
           .filter { $0.request.content.userInfo["anbu_receipt"] == nil }
+          .filter { listTypes.contains($0.request.content.userInfo["type"] as? String ?? "") }
           .map { $0.request.identifier }
         if !ids.isEmpty {
           center.removeDeliveredNotifications(withIdentifiers: ids)
