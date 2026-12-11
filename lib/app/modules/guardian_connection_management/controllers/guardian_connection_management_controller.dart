@@ -168,6 +168,8 @@ class _ConfirmUnlinkDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassAlertDialog(
+      // 연결 해제는 되돌릴 수 없는 동작 — 주 버튼을 위험 톤(빨강)으로.
+      tone: GlowTone.danger,
       title: Text('connection_unlink_title'.tr),
       content: Column(
         mainAxisSize: MainAxisSize.min,

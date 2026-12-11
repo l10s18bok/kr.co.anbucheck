@@ -56,6 +56,7 @@ class ModeSelectController extends BaseController {
         final choice = await AppDialog.show<String>(
           barrierDismissible: false,
           GlassAlertDialog(
+            icon: Icons.smartphone_rounded,
             title: Text('onboarding_already_registered_title'.tr),
             content: Text(
               messageKey.trParams({

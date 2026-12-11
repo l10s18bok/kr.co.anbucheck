@@ -198,6 +198,7 @@ class GuardianNotificationsPage
       barrierColor: Colors.transparent,
       useSafeArea: false,
       builder: (dialogContext) => GlassBackdrop(child: GlassAlertDialog(
+        icon: Icons.notifications_active_rounded,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20.r)),
         title: Text('notifications_guide_title'.tr, style: AppTextTheme.headlineSmall(color: GlassColors.title)),
         content: SingleChildScrollView(

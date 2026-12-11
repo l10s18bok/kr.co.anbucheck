@@ -25,6 +25,7 @@ import 'package:anbucheck/app/routes/app_pages.dart';
 import 'package:anbucheck/firebase_options.dart';
 import 'package:anbucheck/app/core/utils/device_timezone.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
+import 'package:anbucheck/app/core/widgets/update_dialog.dart';
 
 /// Splash 컨트롤러
 /// 흐름: 네이티브 스플래시 제거 → 서비스 초기화 → 버전 체크 → 홈 or 모드 선택
@@ -287,16 +288,11 @@ class SplashController extends BaseController {
     await AppDialog.show(
       PopScope(
         canPop: false,
-        child: GlassAlertDialog(
-          title: Text('update_required_title'.tr),
-          content:
-              Text('update_required_message'.trParams({'version': version})),
-          actions: [
-            TextButton(
-              onPressed: () => _launchStore(storeUrl),
-              child: Text('update_button'.tr),
-            ),
-          ],
+        child: UpdateDialog(
+          title: 'update_required_title'.tr,
+          message: 'update_required_message'.trParams({'version': version}),
+          updateLabel: 'update_button'.tr,
+          onUpdate: () => _launchStore(storeUrl),
         ),
       ),
       barrierDismissible: false,
@@ -306,22 +302,16 @@ class SplashController extends BaseController {
   /// 일반(선택적) 업데이트 — [나중에] + [업데이트], 닫기 가능.
   Future<void> _showOptionalUpdateDialog(String version, String storeUrl) async {
     await AppDialog.show(
-      GlassAlertDialog(
-        title: Text('update_available_title'.tr),
-        content: Text('update_available_message'.trParams({'version': version})),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(),
-            child: Text('update_later_button'.tr),
-          ),
-          TextButton(
-            onPressed: () {
-              Get.back();
-              _launchStore(storeUrl);
-            },
-            child: Text('update_button'.tr),
-          ),
-        ],
+      UpdateDialog(
+        title: 'update_available_title'.tr,
+        message: 'update_available_message'.trParams({'version': version}),
+        updateLabel: 'update_button'.tr,
+        onUpdate: () {
+          Get.back();
+          _launchStore(storeUrl);
+        },
+        laterLabel: 'update_later_button'.tr,
+        onLater: () => Get.back(),
       ),
       barrierDismissible: true,
     );

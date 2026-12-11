@@ -481,6 +481,7 @@ class GuardianDashboardController extends BaseController
   Future<void> _requestActivityPermissionForSteps() async {
     final proceed = await AppDialog.show<bool>(
       GlassAlertDialog(
+        icon: Icons.directions_walk_rounded,
         title: Text('gs_activity_permission_settings_title'.tr,
             style: AppTextTheme.headlineSmall(
                 fw: FontWeight.w700, color: GlassColors.title)),

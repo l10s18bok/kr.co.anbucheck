@@ -96,6 +96,7 @@ class PermissionController extends BaseController {
   Future<bool> _showNotificationDeniedDialog() async {
     final result = await AppDialog.show<bool>(
       GlassAlertDialog(
+        icon: Icons.notifications_active_rounded,
         title: Text('permission_notification_required_title'.tr),
         content: Text(
           'permission_notification_required_message'.tr,

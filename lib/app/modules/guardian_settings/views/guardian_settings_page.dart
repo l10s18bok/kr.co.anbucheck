@@ -370,6 +370,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
   void _showEnableConfirm() {
     AppDialog.show(
       GlassAlertDialog(
+        icon: Icons.favorite_rounded,
         title: Text(
           'gs_enable_dialog_title'.tr,
           style: AppTextTheme.headlineSmall(fw: FontWeight.w700, color: GlassColors.title),

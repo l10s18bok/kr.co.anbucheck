@@ -161,6 +161,7 @@ abstract class SafetyHomeBaseController extends BaseController
   Future<void> openBatteryOptimizationSettings() async {
     await AppDialog.show<void>(
       GlassAlertDialog(
+        icon: Icons.battery_charging_full_rounded,
         title: Text('stability_battery_dialog_title'.tr),
         content: Text('stability_battery_dialog_message'.tr),
         actions: [
@@ -331,6 +332,7 @@ abstract class SafetyHomeBaseController extends BaseController
   Future<void> _showActivitySettingsDialog() async {
     final goToSettings = await AppDialog.show<bool>(
       GlassAlertDialog(
+        icon: Icons.directions_walk_rounded,
         title: Text('gs_activity_permission_settings_title'.tr,
             style: AppTextTheme.headlineSmall(
                 fw: FontWeight.w700, color: GlassColors.title)),
@@ -356,6 +358,7 @@ abstract class SafetyHomeBaseController extends BaseController
   Future<void> _showLocationSettingsDialog() async {
     final goToSettings = await AppDialog.show<bool>(
       GlassAlertDialog(
+        icon: Icons.location_on_rounded,
         title: Text('location_permission_settings_title'.tr,
             style: AppTextTheme.headlineSmall(
                 fw: FontWeight.w700, color: GlassColors.title)),

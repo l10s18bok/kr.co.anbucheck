@@ -506,6 +506,7 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
   void _showSwitchToGuardianConfirm(SubjectHomeController s) {
     AppDialog.show(
       GlassAlertDialog(
+        icon: Icons.group_add_rounded,
         title: Row(
           children: [
             Expanded(
@@ -599,6 +600,7 @@ class _EmergencyConfirmDialogState extends State<_EmergencyConfirmDialog> {
   @override
   Widget build(BuildContext context) {
     return GlassAlertDialog(
+      icon: Icons.sos_rounded,
       title: Text(
         'subject_home_emergency_confirm_title'.tr,
         style: AppTextTheme.headlineSmall(

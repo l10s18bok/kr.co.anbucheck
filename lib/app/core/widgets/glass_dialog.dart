@@ -6,16 +6,26 @@ import 'package:flutter/cupertino.dart' show CupertinoThemeData, CupertinoTheme,
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anbucheck/app/core/theme/app_colors.dart';
+import 'package:anbucheck/app/core/widgets/glow_widgets.dart';
+
+export 'package:anbucheck/app/core/widgets/glow_widgets.dart' show GlowTone;
 
 /// 다이얼로그 뒤 배경을 어두운 단색 막 대신 블러 + 옅은 틴트(글래스)로 표시한다.
 ///
 /// 디자인 시스템의 "플로팅 요소에 Glassmorphism". 다이얼로그 라우트의 barrierColor는 투명으로 두고
 /// 이 위젯이 블러 층을 깐다 — 블러 층은 터치를 가로채지 않아(IgnorePointer) 바깥 탭으로 닫히는
 /// 기존 동작(barrierDismissible)은 그대로다. 라우트의 페이드 전환에 같이 실려 부드럽게 나타난다.
+/// 글래스 배경 위에 얹는 무늬.
+/// · [aurora] 오로라 + 안부 물결 — 빛 덩어리가 천천히 떠다니고 가운데서 물결 고리가 퍼진다(2026-12-11부터 기본값)
+/// · [cracks] 깨진 유리 금(이전 기본값)
+/// · [plain] 블러·틴트만
+enum GlassBackdropStyle { cracks, aurora, plain }
+
 class GlassBackdrop extends StatefulWidget {
-  const GlassBackdrop({super.key, required this.child});
+  const GlassBackdrop({super.key, required this.child, this.style = GlassBackdropStyle.aurora});
 
   final Widget child;
+  final GlassBackdropStyle style;
 
   /// 지금 화면에 떠 있는 글래스 배경 수(다이얼로그·시트·스낵바 배경).
   ///
@@ -29,7 +39,10 @@ class GlassBackdrop extends StatefulWidget {
   State<GlassBackdrop> createState() => _GlassBackdropState();
 }
 
-class _GlassBackdropState extends State<GlassBackdrop> {
+class _GlassBackdropState extends State<GlassBackdrop> with SingleTickerProviderStateMixin {
+  // 오로라 무늬만 쓰는 느린 시계(주기 12초 — 무늬 안의 모든 움직임이 이 주기의 정수 바퀴라 경계에서 튀지 않는다)
+  AnimationController? _aurora;
+
   // initState·dispose는 프레임을 그리는 도중이라 여기서 바로 바꾸면 배너가 그 프레임 안에서
   // 다시 그려지려다 "빌드 중 setState" 오류가 난다 — 이번 프레임이 끝난 뒤에 반영한다.
   void _adjust(int delta) {
@@ -43,32 +56,38 @@ class _GlassBackdropState extends State<GlassBackdrop> {
   void initState() {
     super.initState();
     _adjust(1);
+    if (widget.style == GlassBackdropStyle.aurora) {
+      _aurora = AnimationController(vsync: this, duration: const Duration(seconds: 12))..repeat();
+    }
   }
 
   @override
   void dispose() {
+    _aurora?.dispose();
     _adjust(-1);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) =>
-      _GlassBackdropLayer(child: widget.child);
+      _GlassBackdropLayer(style: widget.style, aurora: _aurora, child: widget.child);
 }
 
 class _GlassBackdropLayer extends StatelessWidget {
-  const _GlassBackdropLayer({required this.child});
+  const _GlassBackdropLayer({required this.child, this.style = GlassBackdropStyle.cracks, this.aurora});
 
   final Widget child;
+  final GlassBackdropStyle style;
+  final Animation<double>? aurora;
 
   /// 블러 세기·틴트 농도. 여기 숫자만 바꾸면 모든 다이얼로그에 반영된다.
-  static const double blurSigma = 14;
+  static const double blurSigma = 6; // 2026-12-11 14→6 — 뒤 화면이 더 비치게
 
   /// 표면 효과 — 알갱이(서리 유리) / 금(깨진 차 유리). 켜고 끄기만 하면 된다.
   static const bool showGrain = false;
   static const bool showCracks = true;
   static Color get tint =>
-      AppColors.isDark ? Colors.black.withValues(alpha: 0.18) : Colors.black.withValues(alpha: 0.07);
+      AppColors.isDark ? Colors.black.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.03);
 
   @override
   Widget build(BuildContext context) {
@@ -82,14 +101,19 @@ class _GlassBackdropLayer extends StatelessWidget {
               child: ColoredBox(
                 color: tint,
                 // 서리 낀 유리처럼 거친 표면 — 블러 위에 잔 알갱이(노이즈)를 깐다.
-                child: const RepaintBoundary(
+                child: RepaintBoundary(
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       if (showGrain)
-                        CustomPaint(painter: _GrainPainter(), size: Size.infinite),
-                      if (showCracks)
-                        CustomPaint(painter: _CrackPainter(), size: Size.infinite),
+                        const CustomPaint(painter: _GrainPainter(), size: Size.infinite),
+                      if (showCracks && style == GlassBackdropStyle.cracks)
+                        const CustomPaint(painter: _CrackPainter(), size: Size.infinite),
+                      if (style == GlassBackdropStyle.aurora && aurora != null)
+                        CustomPaint(
+                          painter: _AuroraPainter(aurora!, dark: AppColors.isDark),
+                          size: Size.infinite,
+                        ),
                     ],
                   ),
                 ),
@@ -110,9 +134,10 @@ class AppDialog {
   static Future<T?> show<T>(
     Widget widget, {
     bool barrierDismissible = true,
+    GlassBackdropStyle backdrop = GlassBackdropStyle.aurora,
   }) {
     return Get.dialog<T>(
-      GlassBackdrop(child: widget),
+      GlassBackdrop(style: backdrop, child: widget),
       barrierDismissible: barrierDismissible,
       barrierColor: Colors.transparent,
       // 블러 배경이 세이프 에리어(Duo 카메라·노치 쪽)까지 화면 전체를 덮어야 한다.
@@ -121,71 +146,94 @@ class AppDialog {
   }
 }
 
-/// 글래스 배경 위에 얹는 다이얼로그 카드 — 반투명 면 + 자체 블러 + 큰 라운드 + 부드러운 그림자.
-/// 1px 실선 테두리 없이 면의 밝기 차이로만 구분한다(디자인 시스템).
-class GlassDialogCard extends StatelessWidget {
+/// 글래스 배경 위에 얹는 다이얼로그 카드(2026-12-11 새 디자인).
+///
+/// 라이트는 흰색→옅은 남보라, 다크는 깊은 남색 그라데이션 면. 1px 테두리 없이 둘레 빛으로만
+/// 떠 보이게 한다(디자인 시스템). 나타날 때 살짝 작은 크기에서 튀어 오르며 커진다.
+class GlassDialogCard extends StatefulWidget {
   const GlassDialogCard({
     super.key,
     required this.child,
     this.maxWidth = 420,
     this.forceLight = false,
+    this.tone = GlowTone.neutral,
   });
 
   final Widget child;
   final double maxWidth;
 
-  /// 앱의 기존 알림 다이얼로그는 글자색을 어두운 색으로 고정해 둔 채 다크 모드에서도 밝은 카드였다.
-  /// 그 글자가 묻히지 않도록 true면 다크 모드에서도 밝은 카드를 쓴다(테두리는 모드를 따른다).
+  /// true면 다크 모드에서도 밝은 카드를 쓴다(글자색을 어두운 색으로 고정해 둔 화면용).
   final bool forceLight;
+
+  /// 둘레 빛의 색.
+  final GlowTone tone;
+
+  @override
+  State<GlassDialogCard> createState() => _GlassDialogCardState();
+}
+
+class _GlassDialogCardState extends State<GlassDialogCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _entry =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 520))..forward();
+
+  @override
+  void dispose() {
+    _entry.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final dark = AppColors.isDark;
-    final darkCard = dark && !forceLight;
-    final radius = BorderRadius.circular(28);
+    final darkCard = AppColors.isDark && !widget.forceLight;
+    final radius = BorderRadius.circular(30);
+    final scale = CurvedAnimation(parent: _entry, curve: Curves.easeOutBack);
+    final fade = CurvedAnimation(parent: _entry, curve: const Interval(0, 0.6, curve: Curves.easeOut));
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth),
-        child: DecoratedBox(
-          // 테두리는 카드 위(foreground)에 그려야 안쪽 블러·면에 가려지지 않는다.
-          // 라이트: 어두운 테두리 / 다크: 밝은 테두리. 굵기·농도는 여기 숫자만 조정.
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(
-              color: dark
-                  ? Colors.white.withValues(alpha: 0.7)
-                  : Colors.black.withValues(alpha: 0.5),
-              width: 1.8,
+      child: FadeTransition(
+        opacity: fade,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.88, end: 1).animate(scale),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: widget.maxWidth),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                boxShadow: GlowPalette.cardGlow(dark: darkCard, tone: widget.tone),
+              ),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: GlowPalette.card(dark: darkCard),
+                      ),
+                    ),
+                    // 위쪽에 옅은 광택 — 면이 평평해 보이지 않게.
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(-0.6, -1.1),
+                          radius: 1.1,
+                          colors: [
+                            Colors.white.withValues(alpha: darkCard ? 0.07 : 0.55),
+                            Colors.white.withValues(alpha: 0),
+                          ],
+                        ),
+                      ),
+                      child: widget.child,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
-          child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: dark ? 0.45 : 0.16),
-                blurRadius: 40,
-                offset: const Offset(0, 16),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: radius,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-              child: ColoredBox(
-                color: darkCard
-                    ? const Color(0xFF24262B).withValues(alpha: 0.72)
-                    : Colors.white.withValues(alpha: 0.78),
-                child: child,
-              ),
-            ),
-          ),
-        ),
         ),
       ),
     );
@@ -231,6 +279,65 @@ class _GrainPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GrainPainter old) => false;
+}
+
+/// 오로라 + 안부 물결 — 깨진 유리를 대신할 배경 무늬(2026-12-11 시범, 업데이트 다이얼로그).
+///
+/// · 빛 덩어리 3개(민트·남색·연보라)가 화면 가장자리 쪽에서 천천히 원을 그리며 떠다닌다
+/// · 화면 가운데(다이얼로그 뒤)에서 잔잔한 물결 고리 3개가 퍼져 나가며 사라진다 — 안부가 퍼지는 느낌
+/// 블러·틴트 위에 얹는 옅은 무늬라 다이얼로그 글자를 해치지 않는다. 농도는 라이트/다크를 나눠 둔다.
+class _AuroraPainter extends CustomPainter {
+  _AuroraPainter(this.t, {required this.dark}) : super(repaint: t);
+
+  final Animation<double> t;
+  final bool dark;
+
+  static const _mint = Color(0xFF70F5E2);
+  static const _indigo = Color(0xFF5B6DC7);
+  static const _lavender = Color(0xFFB9A6FF);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final v = t.value * 2 * math.pi;
+    final w = size.width, h = size.height;
+    final r = math.max(w, h) * 0.55;
+    final k = (dark ? 0.85 : 1.0) * 0.6; // 빛 덩어리 농도(2026-12-11 0.6배 — 뒤 화면이 더 비치게)
+    // [색, 중심 x, 중심 y, 흔들림 폭 x, 흔들림 폭 y, 위상, 농도] — 위치는 화면 비율
+    final blobs = <List<Object>>[
+      [_mint, 0.12, 0.18, 0.10, 0.06, 0.0, 0.34],
+      [_indigo, 0.92, 0.78, 0.08, 0.08, 2.1, 0.38],
+      [_lavender, 0.80, 0.10, 0.07, 0.05, 4.2, 0.26],
+    ];
+    for (final b in blobs) {
+      final color = b[0] as Color;
+      final cx = (b[1] as double) * w + (b[3] as double) * w * math.sin(v + (b[5] as double));
+      final cy = (b[2] as double) * h + (b[4] as double) * h * math.cos(v + (b[5] as double));
+      final c = Offset(cx, cy);
+      canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..shader = RadialGradient(colors: [
+            color.withValues(alpha: (b[6] as double) * k),
+            color.withValues(alpha: 0),
+          ]).createShader(Rect.fromCircle(center: c, radius: r)),
+      );
+    }
+    // 가운데 물결 — 12초에 고리 하나가 끝까지 가는 속도로 4개(3초 간격)
+    final center = Offset(w / 2, h / 2);
+    final maxR = math.sqrt(w * w + h * h) * 0.55;
+    for (var i = 0; i < 4; i++) {
+      final p = (t.value * 2 + i / 4) % 1.0; // 12초에 2바퀴(정수)
+      final ring = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0
+        ..color = (dark ? Colors.white : _indigo).withValues(alpha: (dark ? 0.20 : 0.26) * (1 - p) * math.min(1, p * 6));
+      canvas.drawCircle(center, 60 + maxR * p, ring);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AuroraPainter old) => old.dark != dark;
 }
 
 /// 깨진 차 유리 — 총알 자국 여러 곳. 각 충격점에서 금이 사방으로 뻗고, 둘레를 도는 고리 금과
@@ -342,8 +449,13 @@ class _CrackPainter extends CustomPainter {
   bool shouldRepaint(covariant _CrackPainter old) => false;
 }
 
-/// `AlertDialog` 대체 — 글래스 카드 + 같은 title/content/actions 구성. 기존 호출부는 클래스 이름만 바꾸면 된다.
-/// (`shape`는 받아서 무시한다 — 카드 모양은 글래스 카드가 정한다.)
+/// `AlertDialog` 대체 — 새 디자인 카드 + 같은 title/content/actions 구성. 호출부는 그대로 둔다.
+///
+/// 배치: 톤 배지 → 제목 → 내용(가운데 정렬) → **마지막 버튼은 그라데이션 알약(주 동작)**,
+/// 나머지 버튼은 그 아래 옅은 글자 버튼. 호출부가 넘긴 `TextButton(child: Text(...))`에서 글자와
+/// 눌림 동작만 꺼내 다시 그린다(그 모양이 아니면 받은 위젯을 그대로 둔다).
+/// 주 버튼 글자가 붉은색으로 지정돼 있으면(탈퇴·삭제) 위험 톤으로 본다 — [tone]으로 직접 정할 수도 있다.
+/// (`shape`는 받아서 무시한다.)
 class GlassAlertDialog extends StatelessWidget {
   const GlassAlertDialog({
     super.key,
@@ -351,6 +463,8 @@ class GlassAlertDialog extends StatelessWidget {
     this.content,
     this.actions,
     this.shape,
+    this.tone,
+    this.icon,
   });
 
   final Widget? title;
@@ -358,39 +472,106 @@ class GlassAlertDialog extends StatelessWidget {
   final List<Widget>? actions;
   final ShapeBorder? shape;
 
+  /// 비우면 주 버튼 글자색으로 정한다(붉으면 위험, 아니면 일반).
+  final GlowTone? tone;
+
+  /// 배지 아이콘. 비우면 톤 기본값.
+  final IconData? icon;
+
+  static ({String label, VoidCallback? onPressed, Color? color})? _parse(Widget w) {
+    if (w is! TextButton) return null;
+    final child = w.child;
+    if (child is! Text) return null;
+    final label = child.data ?? child.textSpan?.toPlainText();
+    if (label == null) return null;
+    return (label: label, onPressed: w.onPressed, color: child.style?.color);
+  }
+
+  static bool _isReddish(Color? c) => c != null && c.r > 0.6 && c.g < 0.45 && c.b < 0.45;
+
   @override
   Widget build(BuildContext context) {
+    final list = actions ?? const <Widget>[];
+    final primary = list.isEmpty ? null : _parse(list.last);
+    final t = tone ?? (_isReddish(primary?.color) ? GlowTone.danger : GlowTone.neutral);
+    final badgeIcon = icon ??
+        switch (t) {
+          GlowTone.danger => Icons.warning_amber_rounded,
+          GlowTone.success => Icons.check_rounded,
+          GlowTone.neutral => Icons.notifications_active_rounded,
+        };
+    final secondary = list.isEmpty ? const <Widget>[] : list.sublist(0, list.length - 1);
+
     return GlassDialogCard(
+      tone: t,
       child: DefaultTextStyle.merge(
         // 색을 따로 지정하지 않은 글자는 모드에 맞게(다크: 밝은 글자).
         style: TextStyle(color: GlassColors.title),
+        textAlign: TextAlign.center,
         child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (title != null)
-              DefaultTextStyle(
-                style: Theme.of(context).textTheme.titleLarge ?? const TextStyle(),
-                child: title!,
-              ),
-            if (title != null && content != null) const SizedBox(height: 16),
-            if (content != null)
-              Flexible(child: SingleChildScrollView(child: content!)),
-            if (actions != null && actions!.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              OverflowBar(
-                alignment: MainAxisAlignment.end,
-                spacing: 8,
-                overflowAlignment: OverflowBarAlignment.end,
-                overflowSpacing: 8,
-                children: actions!,
-              ),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(child: ToneBadge(tone: t, icon: badgeIcon, size: 56)),
+              if (title != null)
+                DefaultTextStyle.merge(
+                  style: (Theme.of(context).textTheme.titleLarge ?? const TextStyle())
+                      .copyWith(color: GlassColors.title, fontWeight: FontWeight.w800),
+                  textAlign: TextAlign.center,
+                  child: title!,
+                ),
+              if (title != null && content != null) const SizedBox(height: 12),
+              if (content != null)
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: DefaultTextStyle.merge(
+                      style: TextStyle(color: GlassColors.body, height: 1.5),
+                      textAlign: TextAlign.center,
+                      child: content!,
+                    ),
+                  ),
+                ),
+              if (list.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                if (primary != null)
+                  GlowPillButton(label: primary.label, onPressed: primary.onPressed, tone: t)
+                else
+                  Align(alignment: Alignment.centerRight, child: list.last),
+                if (secondary.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    children: [
+                      for (final w in secondary)
+                        if (_parse(w) case final a?)
+                          TextButton(
+                            onPressed: a.onPressed,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(96, 48),
+                              foregroundColor: GlassColors.body,
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Text(
+                              a.label,
+                              style: TextStyle(
+                                color: GlassColors.body,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          )
+                        else
+                          w,
+                    ],
+                  ),
+                ],
+              ],
             ],
-          ],
+          ),
         ),
-      ),
       ),
     );
   }

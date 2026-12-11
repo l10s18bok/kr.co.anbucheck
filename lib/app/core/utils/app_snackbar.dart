@@ -4,49 +4,71 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anbucheck/app/core/theme/app_colors.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
+import 'package:anbucheck/app/core/widgets/glow_widgets.dart';
 
-/// 스낵바 의미 톤. 텍스트·아이콘 색만 분기한다(면은 글래스, 모드 대응).
+/// 스낵바 의미 톤 — 배지 색·아이콘·남은 시간 막대 색을 정한다.
 enum SnackType {
-  /// 기본 톤 — 단순 안내·중립 메시지 (기존 동작 유지).
+  /// 기본 톤 — 단순 안내·중립 메시지.
   neutral,
 
   /// 정보 톤 — 성공·정상 결과 안내 (예: "구독이 복원되었습니다").
   info,
 
-  /// 에러 톤 — 실패·문제 발생 안내 (예: "결제에 실패했습니다").
+  /// 에러 톤 — 실패·문제 발생 안내 (예: "결제에 실패했습니다"). 배지가 한 번 흔들린다.
   error,
 }
 
 class AppSnackbar {
-  // 다이얼로그와 같은 글래스 면(반투명 + 블러). 면·글자색은 모드를 따른다(2026-10-20 사용자 결정 —
-  // 이전의 "모드와 무관한 고정 톤" 규칙을 다이얼로그와 같은 모드 대응으로 바꿨다).
-  static Color get _bg => AppColors.isDark
-      ? const Color(0xFF24262B).withValues(alpha: 0.78)
-      : Colors.white.withValues(alpha: 0.78);
+  // 2026-12-11 새 디자인(사용자 결정): 다이얼로그와 같은 결 — 라이트/다크를 구분한 그라데이션 카드,
+  // 1px 테두리 없이 톤 색 둘레 빛, 왼쪽에 톤 배지(튀어나오며 등장), 아래에 남은 시간 막대,
+  // 살짝 튀어 오르며 들어온다. 뒤에는 오로라 배경(확인 스낵바·scrim=false는 제외).
   static const _duration = Duration(seconds: 3);
 
-  static final _shadows = [
-    BoxShadow(
-      color: Colors.black.withValues(alpha: 0.16),
-      blurRadius: 40,
-      offset: const Offset(0, 16),
-    ),
-  ];
-
-  static Color _fgFor(SnackType type) {
-    final dark = AppColors.isDark;
-    return switch (type) {
-      SnackType.neutral => dark ? Colors.white : const Color(0xFF1A1C1C),
-      SnackType.info => dark ? const Color(0xFF64B5F6) : const Color(0xFF1565C0),
-      SnackType.error => dark ? const Color(0xFFFF8A80) : const Color(0xFFB71C1C),
-    };
-  }
-
-  static IconData? _iconFor(SnackType type) => switch (type) {
-        SnackType.neutral => null,
-        SnackType.info => Icons.info_outline_rounded,
-        SnackType.error => Icons.error_outline_rounded,
+  static GlowTone _toneFor(SnackType type) => switch (type) {
+        SnackType.neutral => GlowTone.neutral,
+        SnackType.info => GlowTone.success,
+        SnackType.error => GlowTone.danger,
       };
+
+  static IconData _iconFor(SnackType type) => switch (type) {
+        SnackType.neutral => Icons.notifications_rounded,
+        SnackType.info => Icons.check_rounded,
+        SnackType.error => Icons.priority_high_rounded,
+      };
+
+  static Widget _badge(SnackType type) => Padding(
+        padding: const EdgeInsets.only(left: 12),
+        child: ToneBadge(
+          tone: _toneFor(type),
+          icon: _iconFor(type),
+          size: 38,
+          shake: type == SnackType.error,
+        ),
+      );
+
+  static Gradient get _cardGradient => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: GlowPalette.card(dark: AppColors.isDark),
+      );
+
+  static List<BoxShadow> _glow(SnackType type) =>
+      GlowPalette.cardGlow(dark: AppColors.isDark, tone: _toneFor(type));
+
+  static TextStyle get _titleStyle =>
+      TextStyle(color: GlassColors.title, fontSize: 16, fontWeight: FontWeight.w800, height: 1.3);
+  static TextStyle get _bodyStyle => TextStyle(color: GlassColors.body, fontSize: 14.5, height: 1.45);
+
+  /// 본문 + 남은 시간 막대.
+  static Widget _body(String text, SnackType type, Duration duration, {TextStyle? style}) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(text, style: style ?? _bodyStyle),
+          const SizedBox(height: 12),
+          CountdownBar(duration: duration, tone: _toneFor(type)),
+        ],
+      );
 
   // ── 스낵바가 떠 있는 동안 화면 전체에 깔리는 글래스 배경(블러 + 깨진 유리) ──
   // 모달이 아니라 터치는 그대로 통과한다(IgnorePointer). 스낵바보다 먼저 삽입해야 스낵바가 위에 그려진다.
@@ -107,24 +129,33 @@ class AppSnackbar {
     TextButton? mainButton,
     SnackType type = SnackType.neutral,
   }) {
-    final fg = _fgFor(type);
-    final icon = _iconFor(type);
     _showScrim(duration);
     Get.snackbar(
       title,
       message,
+      // 제목이 비면(대부분의 호출) 빈 줄을 남기지 않고, 본문을 제목색·굵게 보여 준다.
+      titleText: title.isEmpty ? const SizedBox.shrink() : Text(title, style: _titleStyle),
+      messageText: Padding(
+        padding: EdgeInsets.only(top: title.isEmpty ? 0 : 2),
+        child: _body(message, type, duration,
+            style: title.isEmpty
+                ? _bodyStyle.copyWith(color: GlassColors.title, fontWeight: FontWeight.w600)
+                : null),
+      ),
       snackPosition: position,
       duration: duration,
-      backgroundColor: _bg,
-      colorText: fg,
-      barBlur: 24,
-      borderColor: GlassColors.border,
-      borderWidth: GlassColors.borderWidth,
-      boxShadows: _shadows,
-      borderRadius: 20,
+      backgroundGradient: _cardGradient,
+      backgroundColor: Colors.white, // 그라데이션의 불투명도 역할 — 투명이면 면이 사라진다
+      barBlur: 20,
+      boxShadows: _glow(type),
+      borderRadius: 24,
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       mainButton: mainButton,
-      icon: icon == null ? null : Icon(icon, color: fg, size: 24),
+      icon: _badge(type),
+      shouldIconPulse: false,
+      animationDuration: const Duration(milliseconds: 520),
+      forwardAnimationCurve: Curves.easeOutBack,
       snackbarStatus: _onStatus,
     );
   }
@@ -138,22 +169,24 @@ class AppSnackbar {
     SnackType type = SnackType.neutral,
     bool scrim = true,
   }) {
-    final fg = _fgFor(type);
-    final icon = _iconFor(type);
     if (scrim) _showScrim(duration);
     Get.rawSnackbar(
       message: text,
       snackPosition: position,
       duration: duration,
-      backgroundColor: _bg,
-      messageText: Text(text, style: TextStyle(color: fg)),
-      barBlur: 24,
-      borderColor: GlassColors.border,
-      borderWidth: GlassColors.borderWidth,
-      boxShadows: _shadows,
-      borderRadius: 20,
+      backgroundGradient: _cardGradient,
+      backgroundColor: Colors.white, // 그라데이션의 불투명도 역할 — 투명이면 면이 사라진다
+      messageText: _body(text, type, duration,
+          style: _bodyStyle.copyWith(color: GlassColors.title, fontWeight: FontWeight.w600)),
+      barBlur: 20,
+      boxShadows: _glow(type),
+      borderRadius: 24,
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      icon: icon == null ? null : Icon(icon, color: fg, size: 24),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      icon: _badge(type),
+      shouldIconPulse: false,
+      animationDuration: const Duration(milliseconds: 520),
+      forwardAnimationCurve: Curves.easeOutBack,
       snackbarStatus: _onStatus,
     );
   }
@@ -170,7 +203,6 @@ class AppSnackbar {
     SnackPosition position = SnackPosition.BOTTOM,
     Duration duration = const Duration(seconds: 10),
   }) {
-    final fg = _fgFor(SnackType.neutral);
     final done = Completer<bool>();
     late final SnackbarController controller;
 
@@ -206,36 +238,52 @@ class AppSnackbar {
     controller = Get.rawSnackbar(
       snackPosition: position,
       duration: duration,
-      backgroundColor: _bg,
+      backgroundGradient: _cardGradient,
+      backgroundColor: Colors.white, // 그라데이션의 불투명도 역할 — 투명이면 면이 사라진다
       messageText: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(text, style: TextStyle(color: fg, fontSize: 15)),
-          const SizedBox(height: 4),
+          Text(text, style: _bodyStyle.copyWith(color: GlassColors.title, fontSize: 15, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               TextButton(
                 onPressed: () => answer(false),
-                child: Text(cancelLabel),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(64, 48),
+                  foregroundColor: GlassColors.body,
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(cancelLabel,
+                    style: TextStyle(color: GlassColors.body, fontWeight: FontWeight.w600)),
               ),
-              TextButton(
-                onPressed: () => answer(true),
-                child: Text(confirmLabel,
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(width: 6),
+              Flexible(
+                child: GlowPillButton(
+                  label: confirmLabel,
+                  onPressed: () => answer(true),
+                  height: 48,
+                  fontSize: 15,
+                  expand: false,
+                ),
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          CountdownBar(duration: duration),
         ],
       ),
-      barBlur: 24,
-      borderColor: GlassColors.border,
-      borderWidth: GlassColors.borderWidth,
-      boxShadows: _shadows,
-      borderRadius: 20,
+      icon: _badge(SnackType.neutral),
+      shouldIconPulse: false,
+      barBlur: 20,
+      boxShadows: _glow(SnackType.neutral),
+      borderRadius: 24,
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
+      padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+      animationDuration: const Duration(milliseconds: 520),
+      forwardAnimationCurve: Curves.easeOutBack,
       snackbarStatus: (status) {
         // 시간 초과·밀어서 닫기·뒤로 가기로 닫힐 때도 막을 걷는다(닫히기 시작할 때 바로).
         if (status == SnackbarStatus.CLOSING || status == SnackbarStatus.CLOSED) {
