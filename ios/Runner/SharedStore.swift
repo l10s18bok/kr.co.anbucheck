@@ -95,6 +95,8 @@ enum SharedStore {
     guard !title.isEmpty else { return }
     let action = UNNotificationAction(
       identifier: shareLocationActionId, title: title, options: [.foreground])
+    // ⚠️ options에 `.customDismissAction`을 넣지 말 것 — 넣으면 밀어서 지운 것도 앱에 와서
+    // `AppDelegate.repostReceiptIfNeeded`가 되살린다(사용자가 못 지우는 알림이 된다).
     let category = UNNotificationCategory(
       identifier: receiptCategoryId, actions: [action], intentIdentifiers: [], options: [])
     UNUserNotificationCenter.current().setNotificationCategories([category])

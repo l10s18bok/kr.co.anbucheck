@@ -86,6 +86,13 @@ import GoogleMaps
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
     let userInfo = notification.request.content.userInfo
+    // 전달 완료 알림(확장 표시 `anbu_receipt`) — 탭 뒤 다시 올린 것이든 앱이 켜져 있을 때 온 것이든
+    // **배너·소리 없이 알림센터에만** 둔다(확장이 단 .passive와 같은 강도, iOS 14엔 .passive가 없어 여기서 막는다).
+    // 새 FCM 수신이 아니므로 대시보드 갱신도 부르지 않는다.
+    if userInfo["anbu_receipt"] != nil {
+      completionHandler([.list])
+      return
+    }
     let isFcmPush = userInfo["gcm.message_id"] != nil
     if isFcmPush, let vc = getFlutterVC() {
       let channel = FlutterMethodChannel(name: "kr.co.anbucheck/fcm", binaryMessenger: vc.engine.binaryMessenger)
@@ -113,6 +120,7 @@ import GoogleMaps
     if response.actionIdentifier == SharedStore.shareLocationActionId {
       AppDelegate.shareTapAt = Date()
     }
+    AppDelegate.repostReceiptIfNeeded(response)
 
     if let vc = getFlutterVC() {
       // Dart에서 lat/lng 등 부가 데이터까지 라우팅 분기에 활용하도록 userInfo 전체를
@@ -140,6 +148,34 @@ import GoogleMaps
 
   /// 영수증 버튼을 누른 시각 — `takeShareTap`이 한 번 꺼내 간다.
   static var shareTapAt: Date?
+
+  /// 전달 완료 알림을 **탭했을 때** 같은 알림을 조용히 다시 올린다(2026-12-11 사용자 결정).
+  ///
+  /// iOS는 사용자가 알림 본문이나 [📍 위치 전달하기]를 탭하면 **시스템이** 알림센터에서 치우고, 앱이 막을 API가 없다.
+  /// Android처럼 "사용자가 직접 지울 때까지" 남겨 버튼을 다시 누를 수 있게 하려는 우회다.
+  /// - **탭(본문·버튼)일 때만** 다시 올린다. 밀어서 지운 것은 앱에 오지 않는다 — 카테고리에 `.customDismissAction`이
+  ///   없기 때문이다. ⚠️ 그 옵션을 넣지 말 것(넣으면 지운 알림이 되살아나 "못 지우는 알림"이 된다 — 심사 위험).
+  /// - 표시 강도는 원본과 같다 — 소리 없음·`.passive`, 앱이 켜져 있으면 `willPresent`가 `[.list]`로 막는다.
+  /// - 식별자는 원본 그대로 — 다음 날 확장 알림(서버 `apns-collapse-id` 칸)이 같은 칸을 덮어써 쌓이지 않게.
+  /// - 시스템이 탭한 알림을 치우는 것과 겹치지 않게 **잠깐 뒤에** 올린다(같은 식별자라 먼저 올리면 함께 지워질 수 있다).
+  static func repostReceiptIfNeeded(_ response: UNNotificationResponse) {
+    guard response.actionIdentifier != UNNotificationDismissActionIdentifier else { return }
+    let request = response.notification.request
+    guard request.content.userInfo["anbu_receipt"] != nil,
+          let content = request.content.mutableCopy() as? UNMutableNotificationContent
+    else { return }
+    content.sound = nil
+    content.badge = nil
+    if #available(iOS 15.0, *) {
+      content.interruptionLevel = .passive
+    }
+    let again = UNNotificationRequest(identifier: request.identifier, content: content, trigger: nil)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+      UNUserNotificationCenter.current().add(again) { error in
+        if let error = error { NSLog("[Anbu] 전달 완료 알림 다시 올리기 실패: \(error.localizedDescription)") }
+      }
+    }
+  }
 
   /// 표시 중인 알림 정리 채널 — 엔진 수명 동안 유지해야 하므로 프로퍼티로 보관.
   private var notificationChannel: FlutterMethodChannel?
