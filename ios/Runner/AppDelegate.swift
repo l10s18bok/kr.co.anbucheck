@@ -40,6 +40,7 @@ import GoogleMaps
 
     // 확장이 쓸 값(device_token·예약시각 등)을 App Group으로 내보낸다
     SharedStore.exportToExtension()
+    observeSceneLifecycle()
 
     // 포그라운드 알림 배너 표시를 위해 delegate 설정
     UNUserNotificationCenter.current().delegate = self
@@ -50,22 +51,28 @@ import GoogleMaps
     return result
   }
 
-  /// 백그라운드 진입 시 최신값을 확장에 넘긴다.
-  /// 확장은 앱이 없는 동안 실행되므로, 이 시점의 값이 확장이 보게 될 값이다.
-  override func applicationDidEnterBackground(_ application: UIApplication) {
-    SharedStore.exportToExtension()
-    super.applicationDidEnterBackground(application)
-  }
-
-  /// 포그라운드 복귀 시 확장이 보낸 사실을 먼저 흡수한다(Dart의 onResumed보다 앞선다).
-  override func applicationWillEnterForeground(_ application: UIApplication) {
-    SharedStore.importFromExtension()
-    // ⚠️ import만으로는 부족하다. 포그라운드 마커(계측 ①)가 여기서 갱신되지 않으면,
-    // 백그라운드에 있던 앱을 오늘 처음 띄운 경우 마커가 어제 날짜로 남아 확장이
-    // `fg=N`으로 잘못 읽는다. 콜드 런치(42행)와 백그라운드 진입(56행)은 이미
-    // export를 타지만 이 경로만 빠져 있었다.
-    SharedStore.exportToExtension()
-    super.applicationWillEnterForeground(application)
+  /// 씬 생명주기 관찰 등록 — 백그라운드 진입·포그라운드 복귀 때 확장과 값을 주고받는다.
+  ///
+  /// ⚠️ **이 앱은 씬 기반(Info.plist `UIApplicationSceneManifest` + `SceneDelegate`)이라
+  /// `applicationDidEnterBackground`/`applicationWillEnterForeground`가 호출되지 않는다**
+  /// (2026-12-11 시뮬레이터 실측: 콜드 실행 export만 반영되고 전환 때는 0회). 예전에는 그 두
+  /// 메서드에 export/import를 두어 **콜드 실행과 예약 재설정(`armOfflineFallback`) 때만** 값이 넘어갔다.
+  /// ⚠️ `SceneDelegate`에 `sceneWillEnterForeground`를 직접 구현하지 말 것 — `FlutterSceneDelegate`가
+  /// 헤더에 선언하지 않은 채 구현하고 있어, Swift에서 같은 이름을 쓰면 super 호출 없이 **덮어써**
+  /// Flutter 엔진의 생명주기 전달(Dart `AppLifecycleState`)이 끊길 수 있다. 그래서 씬 알림을 관찰한다.
+  private func observeSceneLifecycle() {
+    let nc = NotificationCenter.default
+    // 백그라운드 진입 — 확장은 앱이 없는 동안 실행되므로 이 시점의 값이 확장이 보게 될 값이다.
+    nc.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+      SharedStore.exportToExtension()
+    }
+    // 포그라운드 복귀 — 확장이 보낸 사실을 먼저 흡수한다(Dart는 재개 처리에서 prefs를 reload해 읽는다).
+    // ⚠️ import만으로는 부족하다. 포그라운드 마커(계측 ①)가 여기서 갱신되지 않으면, 백그라운드에 있던 앱을
+    // 오늘 처음 띄운 경우 마커가 어제 날짜로 남아 확장이 `fg=N`으로 잘못 읽는다.
+    nc.addObserver(forName: UIScene.willEnterForegroundNotification, object: nil, queue: .main) { _ in
+      SharedStore.importFromExtension()
+      SharedStore.exportToExtension()
+    }
   }
 
   /// SceneDelegate 환경에서 FlutterViewController 조회

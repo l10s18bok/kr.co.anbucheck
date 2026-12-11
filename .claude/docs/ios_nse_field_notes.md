@@ -1841,3 +1841,22 @@ nse already-sent unlocked=N fg=Y lag=-254m type=trigger motion=N motion15=N rec=
 ⚠️ **수용한 대가(사용자 결정)**: 그날은 +45분 재알림(소리)이 없다 — 보호자 +2h 경고 전 대상자에게 가는 안내는 0분 원본
 하나다. 사용자가 원본을 밀어 지우면 다시 알려 주는 것도 없다. 되돌리려면 이 분기만 빼면 된다.
 
+
+## 25. ★ 씬 기반 앱이라 `applicationDidEnterBackground`/`WillEnterForeground`가 불리지 않았다 (2026-12-11, 시뮬레이터 실측)
+
+이 앱은 Info.plist `UIApplicationSceneManifest` + `SceneDelegate: FlutterSceneDelegate`라 **AppDelegate의 두 메서드가
+호출되지 않는다.** 그 안에 있던 `exportToExtension()`(백그라운드 진입)과 `importFromExtension()`+`export`(포그라운드
+복귀)가 **한 번도 돌지 않았다** — 값이 넘어간 것은 콜드 실행(`didFinishLaunching`)과 예약 재설정(`armOfflineFallback`
+채널) 때뿐이었다.
+
+실측(iPhone 17 Pro 시뮬레이터, iOS 26.4): App Group `hb_app_fg_date`를 `2000-01-01`로 덮고 설정 앱으로 전환 → 그대로,
+다시 앱으로 → 그대로. 콜드 실행만 오늘로 바뀌었다. 처음 드러난 증상은 새로 설치한 뒤 전달 완료 알림에 [📍 위치 전달하기]
+버튼이 안 붙은 것이다(번역 캐시는 스플래시에서 생기는데 export가 그 전 콜드 실행 때만 돌았다).
+
+**수정**: `AppDelegate.observeSceneLifecycle()` — `UIScene.didEnterBackgroundNotification`·`willEnterForegroundNotification`을
+관찰해 같은 일을 한다. 수정 후 같은 시험에서 전환마다 갱신, `nse_sent_date` 흡수도 포그라운드 복귀 때 확인.
+⚠️ `SceneDelegate`에 `sceneWillEnterForeground`를 직접 구현하지 말 것 — `FlutterSceneDelegate`는 헤더에 선언하지 않은 채
+구현하고 있어 Swift에서 같은 이름을 쓰면 super 없이 덮어써 Dart 생명주기 전달이 끊길 수 있다.
+
+**영향 범위(지난 기간)**: G+S 기기는 대시보드가 뜰 때마다 `LocalAlarmService.schedule()` → `armOfflineFallback`이 export를
+불러 대부분 가려졌다. 확장 → 앱 흡수는 콜드 실행 때만 일어났다 — 그 때문에 생긴 중복 전송이 있었는지는 확인하지 않았다. 이 절은 실기기 재현 전이다.
