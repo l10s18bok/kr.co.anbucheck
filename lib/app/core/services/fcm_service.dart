@@ -164,6 +164,28 @@ Future<void> _handleNotificationTap(String type,
   final shared =
       await _noteHeartbeatTap(type, data, receipt: receipt, share: share);
   _clearTrayIfGuardianTap(type);
+  // 스플래시가 아직 서비스를 준비하는 중(앱을 연 직후 다른 알림을 한 번 더 탭한 경우) —
+  // 지금 화면을 옮기면 구독 상태 서비스 등이 등록되기 전이라 화면이 깨진다("SubscriptionService
+  // not found", 2026-12-11 에뮬레이터). 콜드 런치 탭과 똑같이 기억만 해 두고 Splash 라우팅이 소비한다.
+  if (Get.currentRoute == AppRoutes.splash) {
+    if (shared) {
+      FcmService.pendingLaunchShare = true; // 위치 버튼 — 화면을 옮기지 않는다
+    } else if (type == LocalAlarmService.alarmPayload ||
+        type == LocalAlarmService.safetyNetPayload ||
+        type == LocalAlarmService.sendFailedPayload) {
+      FcmService.pendingLaunchNotificationType = type;
+      await _captureHeartbeatStateForSafetyNet();
+      FcmService.pendingSafetyNetDialog = true;
+    } else {
+      FcmService.pendingLaunchFcmType = type;
+      FcmService.pendingLaunchFcmSentAt = data?['sent_at']?.toString();
+      if (type == 'subject_safety_net' || type == 'heartbeat_push') {
+        await _captureHeartbeatStateForSafetyNet();
+        FcmService.pendingSafetyNetDialog = true;
+      }
+    }
+    return;
+  }
   switch (type) {
     // ── FCM 푸시 알림(emergency 포함): 전부 알림 목록으로 (+자동 새로고침) ──
     case 'alert':
