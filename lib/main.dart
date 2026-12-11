@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,7 +7,6 @@ import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:get/get.dart';
 import 'package:anbucheck/app.dart';
 import 'package:anbucheck/app/core/services/theme_service.dart';
-import 'package:anbucheck/app/core/services/ad_service.dart';
 import 'package:anbucheck/app/core/services/heartbeat_worker_service.dart';
 import 'package:anbucheck/app/core/services/stability_service.dart';
 import 'package:anbucheck/app/core/services/fold_state_service.dart';
@@ -45,13 +42,10 @@ void main() async {
   Get.put(StabilityService());
   // 폴더블 접힘 상태 — 폰에서는 항상 unknown이며 실패해도 앱 시작에 영향 없음.
   Get.put(FoldStateService().start(), permanent: true);
-  // AdMob 초기화 — Android 전용.
-  // iOS는 ATT 권한 흐름이 권한 화면(PermissionController)에서 제어되므로
-  // 여기서 초기화하면 ATT 팝업이 Splash 이전에 뜨는 문제가 발생한다.
-  // iOS 신규/재설치 사용자: PermissionController.requestPermissions() 에서 ATT → init.
-  // iOS 기존 토큰 보유 사용자: SplashController._initialize() 에서 init.
-  if (!Platform.isIOS) {
-    await Get.putAsync(() => AdService().init(), permanent: true);
-  }
+  // AdMob 초기화는 여기서 하지 않는다(2026-12-12) — 광고 동의 확인 + 광고 엔진 준비가 1~1.5초 걸려
+  // 첫 화면이 그만큼 늦게 떴다(아이콘 없는 시작 화면이 오래 보임).
+  // · Android: SplashController._initialize()가 최소 스플래시 시간(2초)과 나란히 초기화한다.
+  // · iOS: ATT 흐름 때문에 권한 화면(신규·재설치) 또는 스플래시(기존 사용자)에서 초기화한다.
+  // 배너는 AdService가 등록(=초기화 완료)될 때까지 로드를 미룬다(BannerAdWidget._loadAd).
   runApp(const App());
 }

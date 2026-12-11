@@ -96,8 +96,8 @@ abstract class AppColors {
 abstract class GuardianPalette {
   static bool get _dark => AppColors.isDark;
 
-  /// 화면 바탕
-  static Color get surface => _dark ? const Color(0xFF0F1220) : const Color(0xFFF3F4FB);
+  /// 화면 바탕 — 라이트는 연한 하늘(2026-12-12 사용자 선택, 이전 라벤더 #F3F4FB)
+  static Color get surface => _dark ? const Color(0xFF0F1220) : const Color(0xFFEAF2FF);
 
   /// 카드 면
   static Color get card => _dark ? const Color(0xFF1A1F33) : const Color(0xFFFFFFFF);

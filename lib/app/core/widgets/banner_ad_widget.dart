@@ -147,9 +147,10 @@ class _BannerAdWidgetState extends State<BannerAdWidget>
   }
 
   void _loadAd() async {
-    // iOS: AdService(MobileAds.initialize) 등록 전에 BannerAd.load()를 호출하면
-    // GMA SDK가 ATT 팝업을 트리거한다. 등록될 때까지 2초 간격으로 재시도.
-    if (Platform.isIOS && !Get.isRegistered<AdService>()) {
+    // AdService(광고 동의 확인 + MobileAds.initialize)가 등록될 때까지 2초 간격으로 재시도.
+    // · iOS: 등록 전에 BannerAd.load()를 호출하면 GMA SDK가 ATT 팝업을 트리거한다.
+    // · Android: 초기화가 스플래시로 옮겨졌다(2026-12-12) — 동의 확인 전에 광고를 요청하지 않게.
+    if (!Get.isRegistered<AdService>()) {
       _retryTimer?.cancel();
       _retryTimer = Timer(const Duration(seconds: 2), () {
         _retryTimer = null;

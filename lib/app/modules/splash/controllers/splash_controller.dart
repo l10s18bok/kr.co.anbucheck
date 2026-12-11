@@ -50,9 +50,12 @@ class SplashController extends BaseController {
     FlutterNativeSplash.remove();
 
     // 서비스 초기화 + 최소 스플래시 시간 보장 (애니메이션 1회 완료)
+    // Android 광고 초기화도 여기서 나란히 한다 — main()에서 하면 첫 화면이 1~1.5초 늦게 뜬다(2026-12-12).
     await Future.wait([
       _initServices(),
       Future.delayed(const Duration(milliseconds: 2000)),
+      if (!Platform.isIOS && !Get.isRegistered<AdService>())
+        Get.putAsync(() => AdService().init(), permanent: true),
     ]);
 
     // 1. 버전 체크 (실패해도 계속 진행) — 런치 경로에 따라 분기:
@@ -296,6 +299,7 @@ class SplashController extends BaseController {
         ),
       ),
       barrierDismissible: false,
+      backdrop: GlassBackdropStyle.plain, // 어두운 스플래시 위 — 빛 덩어리·물결 없이 흐림만
     );
   }
 
@@ -314,6 +318,7 @@ class SplashController extends BaseController {
         onLater: () => Get.back(),
       ),
       barrierDismissible: true,
+      backdrop: GlassBackdropStyle.plain, // 어두운 스플래시 위 — 빛 덩어리·물결 없이 흐림만
     );
   }
 

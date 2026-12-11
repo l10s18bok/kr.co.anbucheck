@@ -344,19 +344,30 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
               // 제목 줄의 작은 버튼으로 줄인다. 접힘 상태는 변할 수 있어 Obx로 감싼다.
               Obx(() {
                 final compact = _compact(context, wide, controller.subjects.isNotEmpty);
+                // 대상자가 한 명도 없으면 "보호 대상자 리스트" 제목은 숨긴다 — 비어 있는 목록의 제목이
+                // 된다(2026-12-12 사용자 요청). 아래 간격도 함께 뺀다.
+                final hasSubjects = controller.subjects.isNotEmpty;
                 if (!compact) {
-                  return Text(
-                    'guardian_subject_list'.tr,
-                    style: AppTextTheme.bodyLarge(fw: FontWeight.w600),
+                  if (!hasSubjects) return const SizedBox.shrink();
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: AppSpacing.md),
+                    child: Text(
+                      'guardian_subject_list'.tr,
+                      style: AppTextTheme.bodyLarge(fw: FontWeight.w600),
+                    ),
                   );
                 }
-                return Row(
+                return Padding(
+                  padding: EdgeInsets.only(bottom: AppSpacing.md),
+                  child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        'guardian_subject_list'.tr,
-                        style: AppTextTheme.bodyLarge(fw: FontWeight.w600),
-                      ),
+                      child: hasSubjects
+                          ? Text(
+                              'guardian_subject_list'.tr,
+                              style: AppTextTheme.bodyLarge(fw: FontWeight.w600),
+                            )
+                          : const SizedBox.shrink(),
                     ),
                     // 새 번역 키 없이 기존 'add_subject_button'(새로운 보호 대상자 추가)을 재사용.
                     // 광고 자리에 추가 박스가 보이는 동안은 중복이라 숨긴다.
@@ -372,9 +383,9 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                             ),
                     ),
                   ],
+                  ),
                 );
               }),
-              SizedBox(height: AppSpacing.md),
 
               // 대상자 카드 — 좁은 화면(폰)은 슬라이드, 넓은 화면(폴더블 펼침 등)에서
               // 고정 크기 카드가 한 줄에 모두 들어가면 한 줄 표시, 넘치면 슬라이드로 폴백.
