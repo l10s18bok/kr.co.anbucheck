@@ -814,9 +814,10 @@ class SubjectStatus {
   ///   - 그 외       → "운동 필요"
   String activityLabelFor(List<int?> steps) {
     if (!isNormal) return 'guardian_safety_needed'.tr;
-    // 구독 만료로 가린 카드: 가려진 0으로 판정하면 "운동 필요"가 실제 판정처럼 보이므로 "활동량"만 남긴다
-    if (masked) return 'guardian_activity_prefix'.tr;
-    return activityLabelFromSteps(steps);
+    // 구독 만료로 가린 카드: 가려진 0으로 판정하면 "운동 필요"가 실제 판정처럼 보이므로 "7일 활동량"만 남긴다
+    if (masked) return 'guardian_activity_prefix_7d'.tr;
+    // 카드는 7일 평균 — 라벨이 기간을 밝힌다("7일 활동량 : 활동적", 2026-12-11). 보호자 Push는 그날 값("오늘 활동량")
+    return activityLabelFromSteps(steps, prefixKey: 'guardian_activity_prefix_7d');
   }
 }
 
@@ -825,9 +826,9 @@ enum ActivityTier { collecting, needsExercise, active, veryActive }
 
 /// 걸음수 배열(7일 또는 30일) → 활동량 등급.
 ///
-/// ⚠️ **서버와 같은 규칙이어야 한다** — 서버 `services/activity_level.py`가 걸음수 비공개 대상자의
-/// 보호자 Push에 같은 판정("활동량 : 활동적")을 붙인다. 기준(유효 3일·6000·3000)을 한쪽만 바꾸면
-/// 같은 날 푸시와 카드가 어긋난다 — 바꿀 땐 두 곳을 함께.
+/// ⚠️ **기준값(6000·3000)은 서버와 같아야 한다** — 서버 `services/activity_level.py`가 걸음수 비공개
+/// 대상자의 보호자 Push에 같은 기준을 **그날 걸음수**로 적용한다("오늘 활동량 : 활동적", 2026-12-11).
+/// 카드는 7일 평균("7일 활동량")이라 같은 날 둘의 등급이 다를 수 있다(의도). 기준값을 바꿀 땐 두 곳을 함께.
 /// null(가입 전 날)은 제외, 0(기록 없는 날)은 유효값으로 센다.
 ActivityTier activityTierFromSteps(List<int?> steps) {
   final valid = steps.whereType<int>().toList();
@@ -841,8 +842,11 @@ ActivityTier activityTierFromSteps(List<int?> steps) {
 /// 경고 등급과 무관하게 걸음수 배열만으로 활동량 라벨 산출.
 /// [SubjectStatus.activityLabelFor]와 [내 걸음수] 다이얼로그가 공유한다 —
 /// 본인에게는 대상자 카드 같은 경고 등급 개념이 없어 등급 분기 없이 이 함수만 쓴다.
-String activityLabelFromSteps(List<int?> steps) {
-  final prefix = '${'guardian_activity_prefix'.tr}${labelSeparator(koSpaced: true)}';
+/// [prefixKey]: 카드는 `guardian_activity_prefix_7d`("7일 활동량"), 30일 차트·[내 걸음수]는 기본값
+/// ("활동량" + 뒤에 "(30일간의 평균 활동량)").
+String activityLabelFromSteps(List<int?> steps,
+    {String prefixKey = 'guardian_activity_prefix'}) {
+  final prefix = '${prefixKey.tr}${labelSeparator(koSpaced: true)}';
   final key = switch (activityTierFromSteps(steps)) {
     ActivityTier.collecting => 'guardian_activity_collecting',
     ActivityTier.veryActive => 'guardian_activity_very_active',

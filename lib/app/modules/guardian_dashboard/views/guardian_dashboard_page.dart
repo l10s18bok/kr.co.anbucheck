@@ -438,12 +438,6 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                     borderColor: statusColor,
                     backgroundColor: bgColor,
                     activityLabel: subject.activityLabelFor(steps),
-                    // 라벨 옆 "?" — 등급이 실제로 나올 때만(경고 카드는 이 줄이 없고, 가림·수집 중은 평균이 없다)
-                    onActivityHelp: isNormal &&
-                            !subject.masked &&
-                            activityTierFromSteps(steps) != ActivityTier.collecting
-                        ? _showActivityHelpDialog
-                        : null,
                     lastCheck: subject.lastCheck,
                     showChart: isNormal,
                     showActionButtons: !isNormal,
@@ -647,9 +641,6 @@ class _SubjectCard extends StatefulWidget {
   final Color borderColor;
   final Color backgroundColor;
   final String? activityLabel;
-
-  /// 활동량 라벨 옆 "?" 탭 → "7일간의 평균 활동량" 안내. null이면 "?"를 그리지 않는다.
-  final VoidCallback? onActivityHelp;
   final String lastCheck;
   final bool showChart;
   final bool showActionButtons;
@@ -693,7 +684,6 @@ class _SubjectCard extends StatefulWidget {
     required this.borderColor,
     required this.backgroundColor,
     this.activityLabel,
-    this.onActivityHelp,
     required this.lastCheck,
     this.showChart = false,
     this.showActionButtons = false,
@@ -917,7 +907,7 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
             // 정상: 활동량 라벨 + 달력 토글 + 걸음수 막대 차트
             if (widget.showChart) ...[
               SizedBox(height: 0.h),
-              // 줄 높이를 달력 버튼(22.w + 4.w×2)에 맞춰 고정 — "?"·달력이 있는 카드와 없는 카드(수집 중·비공개)를
+              // 줄 높이를 달력 버튼(22.w + 4.w×2)에 맞춰 고정 — 달력이 있는 카드와 없는 카드(수집 중·비공개)를
               // 넘길 때 라벨과 애니메이션 위치가 위아래로 흔들리지 않게
               ConstrainedBox(
                 constraints: BoxConstraints(minHeight: 30.w),
@@ -926,43 +916,19 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
                   if (widget.activityLabel != null)
                     Expanded(
                       // ⚠️ 이 줄은 **항상 한 줄**이다(두 줄로 접히면 카드 안 그래프가 낮아지고 모양이 어색하다 — 사용자 결정 2026-12-03).
-                      // "?" 좌우 여백은 자리가 있을 때만 넉넉히(한국어 등), 모자라면 좁힌다(독일어·태국어 "운동 필요" +
-                      // 달력 버튼). 그래도 모자라면 라벨 글자를 살짝 줄인다 — 말줄임은 값(등급)이 잘려서 쓰지 않는다.
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final label = _LabelValueText(
+                      // 라벨이 "7일 활동량 : …"으로 기간을 직접 밝혀 옆의 "?"(7일 평균 안내)는 없앴다(2026-12-11).
+                      // 자리가 모자라면 라벨 글자를 살짝 줄인다 — 말줄임은 값(등급)이 잘려서 쓰지 않는다.
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _LabelValueText(
                             text: widget.activityLabel!,
                             labelColor: AppColors.textSecondary,
                             valueColor: AppColors.isDark ? Colors.white : null,
                             singleLine: true,
-                          );
-                          if (widget.onActivityHelp == null) {
-                            return Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: FittedBox(fit: BoxFit.scaleDown, child: label),
-                            );
-                          }
-                          final tp = TextPainter(
-                            text: label.span(),
-                            textDirection: Directionality.of(context),
-                            textScaler: MediaQuery.textScalerOf(context),
-                            maxLines: 1,
-                          )..layout();
-                          final roomy = tp.width + _ActivityHelpButton.widthFor(_ActivityHelpButton.roomyPad) <=
-                              constraints.maxWidth;
-                          tp.dispose();
-                          return Row(
-                            children: [
-                              Flexible(
-                                child: FittedBox(fit: BoxFit.scaleDown, child: label),
-                              ),
-                              _ActivityHelpButton(
-                                onTap: widget.onActivityHelp!,
-                                hPad: roomy ? _ActivityHelpButton.roomyPad : _ActivityHelpButton.tightPad,
-                              ),
-                            ],
-                          );
-                        },
+                          ),
+                        ),
                       ),
                     )
                   else
@@ -1644,65 +1610,6 @@ class _LabelValueText extends StatelessWidget {
       ],
     );
   }
-}
-
-/// 활동량 라벨 옆 "?" — 탭하면 [_showActivityHelpDialog].
-///
-/// ⚠️ 세로는 옆 달력 버튼(22.w + 4.w×2)을 넘기지 않는다 — 카드 높이가 200.h 고정이라 더 크면
-/// 아래 차트·애니메이션이 줄어든다. 터치 여유는 좌우 패딩으로만 준다.
-class _ActivityHelpButton extends StatelessWidget {
-  final VoidCallback onTap;
-
-  /// 좌우 여백 — 자리가 있으면 [roomyPad](터치 여유), 라벨이 한 줄에 안 들어가면 [tightPad].
-  final double hPad;
-
-  const _ActivityHelpButton({required this.onTap, required this.hPad});
-
-  static double get roomyPad => 14.w;
-  static double get tightPad => 4.w;
-  static double get iconSize => 18.w;
-
-  /// 이 여백일 때 버튼이 차지하는 폭.
-  static double widthFor(double hPad) => iconSize + hPad * 2;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 6.w),
-        child: Icon(
-          Icons.help_outline_rounded,
-          size: iconSize,
-          // 라벨 회색과 구분되는 보호자 테마 남색(다크는 밝은 남색)
-          color: AppColors.isDark ? const Color(0xFF9FA8FF) : const Color(0xFF4355B9),
-        ),
-      ),
-    );
-  }
-}
-
-/// "?" 탭 → 카드 활동량이 무엇을 뜻하는지(7일 평균) 알려 주는 다이얼로그.
-Future<void> _showActivityHelpDialog() {
-  return AppDialog.show<void>(
-    GlassAlertDialog(
-      title: Text(
-        'guardian_activity_prefix'.tr,
-        style: AppTextTheme.headlineSmall(fw: FontWeight.w700, color: GlassColors.title),
-      ),
-      content: Text(
-        'guardian_activity_avg_7d'.tr,
-        style: AppTextTheme.bodyMedium(color: GlassColors.body),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Get.back<void>(),
-          child: Text('common_confirm'.tr),
-        ),
-      ],
-    ),
-  );
 }
 
 /// 등급별 인원 카운터의 항목 하나 — 색 점 + "등급: N".

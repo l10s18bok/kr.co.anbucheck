@@ -56,7 +56,7 @@
 - 구독 만료는 **표시 마스킹**이다(`/subjects`는 정상 호출, `_mapSubjects`에서 치환). 만료 보호자에게 **SOS 포함 Push를 보내지 않는 것은 의도**(2026-11-07) — SOS만 예외로 "수정"하지 말 것. heartbeat 경로와 `safety_home`에는 구독 read-gate 없음(PRD §9.8)
 - `safety_home` 보고/긴급은 `guardianCount > 0`으로만 게이팅, **시각 변경 버튼은 항상 활성**
 - 별칭은 Push 본문 **앞에** ` · `로만 붙인다(문장 안 삽입·제목 부착 금지). 동기화는 스냅샷 비교 하나(`syncAliasesIfChanged`)(PRD §9.6.1·§12.3)
-- 걸음수 공개(`share_steps`)는 **표시만** 바꾼다 — 스위치가 예약 재설정·heartbeat·걸음수 수집을 건드리지 말 것. 서버 DB 기본값은 `true` 유지(신규 비공개는 새 앱이 `false`를 실어서). 활동량 등급 규칙은 앱 `activityTierFromSteps`·서버 `activity_level.py`를 함께 바꾼다(PRD-FrontEnd 「걸음수 공개 설정」)
+- 걸음수 공개(`share_steps`)는 **표시만** 바꾼다 — 스위치가 예약 재설정·heartbeat·걸음수 수집을 건드리지 말 것. 서버 DB 기본값은 `true` 유지(신규 비공개는 새 앱이 `false`를 실어서). 활동량 등급 **기준값**은 앱 `activityTierFromSteps`·서버 `activity_level.py`를 함께 바꾼다 — 입력은 다르다: 카드는 7일 평균, 보호자 Push는 그날 걸음수(`오늘 활동량 : 활동적`, 2026-12-11)(PRD-FrontEnd 「걸음수 공개 설정」)
 - 정기 heartbeat에 위치를 싣지 않는다. 위치는 대상자가 직접 한 동작에서만 포그라운드로 1회 — 긴급 버튼, 안부 알림 탭 위치 공유(`LocationShareService`·`POST /location-share`, PRD-FrontEnd §2.5.3). 위치 공유는 **안부 경로와 섞지 않는다**(`HeartbeatService`·보류 큐·`last_seen` 무관). 백그라운드 위치 권한·`Always`·`Background Modes: location` 금지
 
 G+S 진입·컨트롤러 역할, 구독 게이팅·무료체험 종료 알림, 트레이 정리 구현의 원문은 **`.claude/docs/app_behavior_notes.md`**.
