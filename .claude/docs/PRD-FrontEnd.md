@@ -1188,7 +1188,7 @@ Day 8+: 추가 알림 없음 (향후 정책 변경 가능)
 
 | 탭한 알림 | 동작 |
 |---|---|
-| **오늘의 전달 완료** — iOS 확장 영수증, Android 영수증(알람·워커·앱), v2 영수증 | 기존 경로(안부 홈 이동·"이미 전달됨" 안내)를 그대로 타고, **확인 없이 바로** 위치를 보낸다. 본문 다음 줄의 "이 알림을 터치하면 현재 위치도 보호자에게 전달됩니다"(`nse_delivered_location_hint`)가 미리 알린다(사용자 결정 — 지우려고 탭하는 경우는 고려하지 않음) |
+| **오늘의 전달 완료** — iOS 확장 영수증, Android 영수증(알람·워커·앱), v2 영수증 | 기존 경로(안부 홈 이동·"이미 전달됨" 안내)를 그대로 타고, **확인 없이 바로** 위치를 보낸다. 본문 "이 알림을 터치하면 현재 위치도 보호자에게 전달됩니다"(`nse_delivered_location_hint`)가 미리 알린다 — 2026-12-11부터 본문은 이 안내 문장 **하나만**(제목 "안부 전달 완료"와 겹치는 "오늘의 안부를 보호자에게 전달했습니다"는 뺐다. `nse_delivered_body`는 안내가 캐시되지 않은 기기의 대체 본문으로만 남는다)(사용자 결정 — 지우려고 탭하는 경우는 고려하지 않음) |
 | **미전송** — 서버 안전망(`subject_safety_net`, iOS 확장 실패 시 `heartbeat_push` 원본), iOS 오프라인, 전송 실패, `gs_deadman` · **어제 이전 전달 완료 알림** | 기존처럼 안부를 자동 재전송한 뒤 "현재 위치도 보호자에게 전달할까요?" **버튼 스낵바**([취소]·[전달하기], 10초) → [전달하기]일 때만 보낸다. 답하지 않으면 보내지 않는다 |
 
 - **구분 표시 = 영수증 날짜**: 세 지점 모두 영수증을 띄운 **기기 로컬 날짜**(`yyyy-MM-dd`)를 싣는다. iOS 확장은 성공 시 `userInfo`에 `anbu_receipt: "<날짜>"`(type은 `heartbeat_push` 그대로라 표시가 없으면 원본 알림과 구분 불가), Android 영수증은 payload `receipt_<날짜>`(`LocalAlarmService.receiptPayloadPrefix`), v2 영수증은 탭 타입 `receipt_<날짜>`(Kotlin `TAP_TYPE_RECEIPT_PREFIX`). Dart 진입점이 각각 `safety_net`/`subject_safety_net`으로 바꿔 기존 라우팅을 그대로 쓰고, 날짜가 **탭한 시점의 오늘**과 같을 때만 바로 보낸다. 어제 이전 영수증은 미전송 알림처럼 물어본 뒤 보낸다(2026-12-07 사용자 결정 — 어제 알림을 탭한 것인지 앱이 알 수 있으므로). 어느 쪽이든 보내는 것은 **지금** 위치다
@@ -3015,7 +3015,7 @@ WorkManager/BGTaskScheduler 콜백은 별도 isolate에서 실행되므로 GetX 
 | 쓰는 곳 | 캐시 키 | 한국어 기본값 |
 |---|---|---|
 | Android 전송 실패 알림 · iOS 오프라인 폴백 | `offline_alarm_title`, `offline_alarm_body` | 💗 안부를 아직 전하지 못했습니다 / 이 알림을 한 번 눌러 주세요… |
-| iOS 확장 전송 성공 문구 | `nse_delivered_title`, `nse_delivered_body` | ✅ 안부 전달 완료 / 오늘의 안부를 보호자에게 전달했습니다. |
+| 전달 완료 영수증(iOS 확장·Android) | `nse_delivered_title`, `nse_delivered_location_hint` (`nse_delivered_body`는 안내 미캐시 시 대체 본문) | ✅ 안부 전달 완료 / 이 알림을 터치하면 현재 위치도 보호자에게 전달됩니다. |
 | Android 채널명 | `noti_channel_name` | 안부 알림 |
 
 > 2026-10-05: 캐시에 쓰기만 되고 읽히지 않던 `local_alarm_*`(iOS `gs_deadman` 예약 중단 이후 미사용)·`wellbeing_check_*`·`notification_send_failed_*`는 번역 파일과 캐시 목록에서 삭제했다.

@@ -119,7 +119,8 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
         // 위치 공유 안내(2026-12-07) — **캐시돼 있을 때만** 붙이고 그때만 영수증 탭 타입을 쓴다.
         // 안내 없는 영수증을 탭해 위치가 바로 나가지 않게(업데이트 후 앱을 아직 안 연 기기 → 일반 탭 = 물어본 뒤 보내기).
         val hint = cached("nse_delivered_location_hint", "")
-        val body = if (hint.isEmpty()) delivered else "$delivered\n$hint"
+        // 안내가 있으면 본문은 안내 문장 하나만(2026-12-11, Dart 영수증과 같은 규칙).
+        val body = if (hint.isEmpty()) delivered else hint
         // 탭 타입에 영수증 날짜를 싣는다 — Dart가 오늘 영수증만 바로 보내고 어제 이전 것은 물어본다.
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val intent = if (hint.isEmpty()) launchIntent()
@@ -130,7 +131,7 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(body)
-            .setStyle(Notification.BigTextStyle().bigText(body)) // 펼치면 안내 문장까지 보인다
+            .setStyle(Notification.BigTextStyle().bigText(body)) // 긴 언어에서도 안내 문장이 잘리지 않게
             .setAutoCancel(true)
             .setContentIntent(intent)
             .build()

@@ -284,7 +284,10 @@ class LocalAlarmService {
       // 위치 공유 안내(2026-12-07) — **캐시돼 있을 때만** 붙이고 그때만 payload를 영수증으로 둔다.
       // 안내 없는 영수증을 탭해 위치가 바로 나가지 않게(캐시가 비면 일반 안전망 탭 = 물어본 뒤 보내기).
       final hint = await NotificationTextCache.get('nse_delivered_location_hint');
-      final body = hint.isEmpty ? delivered : '$delivered\n$hint';
+      // 안내가 있으면 본문은 안내 문장 **하나만**(2026-12-11 사용자 결정) — "오늘의 안부를 보호자에게
+      // 전달했습니다"는 제목 "안부 전달 완료"와 겹쳐 뺐다. 접힌 상태에서도 위치 안내가 바로 보인다.
+      // `nse_delivered_body`는 안내가 아직 캐시되지 않은 기기의 대체 본문으로만 남긴다.
+      final body = hint.isEmpty ? delivered : hint;
       await _plugin!.show(
         id: _receiptId,
         title: title,
@@ -301,7 +304,7 @@ class LocalAlarmService {
             onlyAlertOnce: true,
             icon: '@mipmap/ic_launcher',
             tag: _receiptTag,
-            // 펼치면 안내 문장까지 보인다.
+            // 긴 언어에서도 안내 문장이 잘리지 않게 펼침을 허용한다.
             styleInformation: BigTextStyleInformation(body),
           ),
         ),

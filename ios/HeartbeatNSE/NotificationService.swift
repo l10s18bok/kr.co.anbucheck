@@ -383,7 +383,9 @@ final class NotificationService: UNNotificationServiceExtension {
         if hint.isEmpty {
             body.body = delivered
         } else {
-            body.body = delivered + "\n" + hint
+            // 본문은 안내 문장 하나만(2026-12-11 사용자 결정, Android 영수증과 같은 규칙).
+            // `delivered`는 안내가 아직 캐시되지 않은 기기의 대체 본문으로만 쓴다.
+            body.body = hint
             var info = body.userInfo
             // 값 = 영수증을 띄운 기기 로컬 날짜. **오늘 영수증만** 바로 보내고, 어제 이전 영수증은
             // 미전송 알림처럼 물어본 뒤 보낸다(2026-12-07 사용자 결정).
