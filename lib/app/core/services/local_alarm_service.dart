@@ -193,8 +193,9 @@ class LocalAlarmService {
     await clearReceipts();
   }
 
-  /// 표시 중인 전달 영수증 제거. Android는 영수증 칸(태그+ID 0, Kotlin v2와 공유),
-  /// 버튼으로 위치를 보낸 뒤에도 부른다 — v2 영수증의 `Notification.Action`은 눌러도 알림이 저절로 지워지지 않는다.
+  /// 표시 중인 전달 영수증 제거 — **대상자 역할이 끝났을 때만**([cancel]) 부른다.
+  /// 그 밖에는 앱이 영수증을 지우지 않는다(탭·버튼·위치 공유 뒤에도 남김, 2026-12-11) — 사용자가 직접 지우거나
+  /// 다음 날 영수증이 같은 칸을 덮어쓸 때까지 남는다. Android는 영수증 칸(태그+ID 0, Kotlin v2와 공유),
   /// iOS는 확장이 `anbu_receipt` 표시를 단 알림(AppDelegate `clearReceipts`). 실패는 삼킨다.
   /// iOS: 영수증 [📍 위치 전달하기] 버튼으로 앱이 열렸는가(AppDelegate가 남긴 표시를 한 번 꺼낸다).
   static Future<bool> takeIosShareTap() async {
@@ -330,6 +331,9 @@ class LocalAlarmService {
             playSound: false,
             enableVibration: false,
             onlyAlertOnce: true,
+            // 탭해도 지우지 않는다(2026-12-11) — 사용자가 직접 밀어 지우기 전까지 남아 버튼을 다시 누를 수 있게.
+            // 칸이 하나(태그+ID 0)라 다음 날 것이 덮어써 쌓이지 않는다.
+            autoCancel: false,
             icon: '@mipmap/ic_launcher',
             tag: _receiptTag,
             // 긴 언어에서도 안내 문장이 잘리지 않게 펼침을 허용한다.
@@ -342,7 +346,8 @@ class LocalAlarmService {
                       shareLocationActionId,
                       action,
                       showsUserInterface: true,
-                      cancelNotification: true,
+                      // 눌러도 알림을 남긴다 — 위치를 보낸 뒤에도 다시 보낼 수 있게(사용자가 지울 때까지).
+                      cancelNotification: false,
                     ),
                   ]
                 : null,

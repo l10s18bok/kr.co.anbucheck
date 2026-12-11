@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:anbucheck/app/core/services/local_alarm_service.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/emergency_remote_datasource.dart';
@@ -66,8 +64,7 @@ class LocationShareService {
     }
 
     if (pending == _PendingTap.share) {
-      // v2 영수증의 버튼은 눌러도 알림이 저절로 지워지지 않는다 — 보낸 영수증은 치운다(Dart 영수증·iOS는 이미 사라짐).
-      if (Platform.isAndroid) unawaited(LocalAlarmService.clearReceipts());
+      // 보낸 뒤에도 전달 완료 알림은 지우지 않는다(2026-12-11) — 사용자가 지울 때까지 남아 다시 보낼 수 있다.
       await _share();
     } else {
       final ok = await _askConfirm();

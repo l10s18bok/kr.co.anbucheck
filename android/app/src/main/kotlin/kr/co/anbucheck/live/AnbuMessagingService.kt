@@ -135,11 +135,13 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body)) // 긴 언어에서도 안내 문장이 잘리지 않게
-            .setAutoCancel(true)
+            // 탭해도 지우지 않는다(2026-12-11) — 사용자가 직접 밀어 지우기 전까지 남아 [📍 위치 전달하기]를
+            // 언제든 다시 누를 수 있어야 한다. 칸이 하나라 다음 날 것이 덮어써 쌓이지 않는다.
+            .setAutoCancel(false)
             .setContentIntent(intent)
         if (withButton) {
             // ⚠️ requestCode를 본문 PendingIntent와 다르게 — 같으면 FLAG_UPDATE_CURRENT가 extra를 덮어써
-            // 본문 탭도 위치를 보낸다. Action은 눌러도 알림이 저절로 지워지지 않아 Dart가 공유 뒤 영수증 칸을 지운다.
+            // 본문 탭도 위치를 보낸다. 버튼을 눌러도 알림은 남는다(공유 뒤에도 지우지 않는다 — 다시 보낼 수 있게).
             launchIntent(TAP_TYPE_RECEIPT_SHARE_PREFIX + today, TAP_REQUEST_CODE_RECEIPT_SHARE)?.let {
                 builder.addAction(Notification.Action.Builder(null, action, it).build())
             }
