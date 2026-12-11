@@ -16,7 +16,7 @@ class GuardianNotificationSettingsPage extends GetWidget<GuardianNotificationSet
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: GuardianPalette.surface,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -45,7 +45,7 @@ class GuardianNotificationSettingsPage extends GetWidget<GuardianNotificationSet
               Container(
                 padding: EdgeInsets.all(AppSpacing.lg),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerLowest,
+                  color: GuardianPalette.card,
                   borderRadius: BorderRadius.circular(16.r),
                 ),
                 child: Row(
@@ -126,7 +126,7 @@ class GuardianNotificationSettingsPage extends GetWidget<GuardianNotificationSet
               Container(
                 padding: EdgeInsets.all(AppSpacing.lg),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerLowest,
+                  color: GuardianPalette.card,
                   borderRadius: BorderRadius.circular(16.r),
                 ),
                 child: Column(
@@ -224,7 +224,7 @@ class _AlertToggleTile extends StatelessWidget {
       padding: EdgeInsets.only(bottom: AppSpacing.sm),
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.surfaceContainerLowest,
+          color: GuardianPalette.card,
           borderRadius: BorderRadius.circular(14.r),
         ),
         child: IntrinsicHeight(
@@ -271,7 +271,7 @@ class _AlertToggleTile extends StatelessWidget {
                         bottom: 8.h,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerLowest,
+                        color: GuardianPalette.card,
                         borderRadius: BorderRadius.only(
                           bottomRight: Radius.circular(14.r),
                         ),

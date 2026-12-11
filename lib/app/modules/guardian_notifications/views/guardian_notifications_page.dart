@@ -30,7 +30,7 @@ class GuardianNotificationsPage
         if (!didPop) BackPressHandler.onBackPressed();
       },
       child: Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: GuardianPalette.surface,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -66,8 +66,8 @@ class GuardianNotificationsPage
             child: Obx(() => IconButton(
               icon: Icon(Icons.refresh_rounded,
                   color: controller.isLoading
-                      ? const Color(0xFF4355B9).withValues(alpha: 0.4)
-                      : const Color(0xFF4355B9),
+                      ? GuardianPalette.accent.withValues(alpha: 0.4)
+                      : GuardianPalette.accent,
                   size: 24.w),
               onPressed: controller.isLoading ? null : controller.load,
             )),
@@ -102,7 +102,7 @@ class GuardianNotificationsPage
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextTheme.labelMedium(
-                            color: const Color(0xFF4355B9),
+                            color: GuardianPalette.accent,
                             fw: FontWeight.w600)),
                   ),
                   IconButton(
@@ -426,7 +426,7 @@ class _NotificationCard extends StatelessWidget {
                   Text(
                     _formatTime(item.receivedAt),
                     style: AppTextTheme.labelMedium(
-                        color: const Color(0xFF4355B9), fw: FontWeight.w500),
+                        color: GuardianPalette.accent, fw: FontWeight.w500),
                   ),
               ],
             ),
@@ -482,7 +482,7 @@ class _NotificationCard extends StatelessWidget {
                     padding: EdgeInsets.only(right: 12.w, top: 6.h, bottom: 6.h),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    foregroundColor: const Color(0xFF4355B9),
+                    foregroundColor: GuardianPalette.accent,
                   ),
                   icon: const Icon(Icons.map_outlined, size: 18),
                   label: Text('notifications_view_location'.tr),

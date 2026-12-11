@@ -92,7 +92,7 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
         BackPressHandler.onBackPressed();
       },
       child: Scaffold(
-        backgroundColor: AppColors.surface,
+        backgroundColor: GuardianPalette.surface,
         // Obx는 PreferredSizeWidget이 아니라 appBar에 직접 넣을 수 없어 PreferredSize로 감싼다.
         // [내 걸음수] 버튼 노출 여부에 따라 제목 정렬이 바뀌어야 하므로 AppBar 전체가 반응형이다.
         appBar: PreferredSize(
@@ -411,6 +411,11 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                     dark
                         ? const Color(0xFF4E0000).withValues(alpha: 0.6)
                         : const Color(0xFFFFEBEE).withValues(alpha: 0.6),
+                  // 정상 — 걸음수 공개는 연초록, 비공개(그래프 대신 활동량 애니메이션)는 연보라로 구분(2026-12-12).
+                  _ when !subject.shareSteps =>
+                    dark
+                        ? const Color(0xFF232A5C).withValues(alpha: 0.6)
+                        : const Color(0xFFE4E6FF).withValues(alpha: 0.85),
                   _ =>
                     dark
                         ? const Color(0xFF0A3A2A).withValues(alpha: 0.5)
@@ -571,8 +576,8 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                                   height: 6.w,
                                   decoration: BoxDecoration(
                                     color: isActive
-                                        ? const Color(0xFF4355B9)
-                                        : const Color(0xFF4355B9).withValues(alpha: 0.2),
+                                        ? GuardianPalette.accent
+                                        : GuardianPalette.accent.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(3.r),
                                   ),
                                 );
@@ -798,7 +803,7 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
                 ),
                 child: Column(
                   children: [
-                    Container(height: 7.w, color: const Color(0xFF4355B9)),
+                    Container(height: 7.w, color: GuardianPalette.accent),
                     Expanded(
                       child: Center(
                         child: Text(
@@ -945,6 +950,7 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
                         localTime: widget.localTime,
                         animate: true,
                         active: widget.isActive,
+                        bricks: true,
                       )
                     : _PrivateStepsArea(
                         tier: widget.activityTier,
@@ -1130,12 +1136,17 @@ class _StepsBarChart extends StatefulWidget {
   /// (대상자 카드 PageView에서 해당 카드가 현재 페이지가 될 때). 다이얼로그는 항상 true.
   final bool active;
 
+  /// true면 막대를 벽돌을 쌓은 모양으로 그린다(2026-12-11, 대상자 카드 7일 그래프).
+  /// 솟아오르는 동안 벽돌이 한 장씩 쌓여 보인다. 30일 다이얼로그는 막대가 좁아 켜지 않는다.
+  final bool bricks;
+
   const _StepsBarChart({
     required this.steps,
     required this.isShowing30Days,
     this.localTime = false,
     this.animate = false,
     this.active = true,
+    this.bricks = false,
   });
 
   @override
@@ -1352,8 +1363,10 @@ class _StepsBarChartState extends State<_StepsBarChart>
                   ? [0]
                   : [],
               barRods: [
-                BarChartRodData(
-                  toY: _rodHeight(steps[i], maxY) * _progress(i, steps.length),
+                _rod(
+                  value: steps[i],
+                  height: _rodHeight(steps[i], maxY) * _progress(i, steps.length),
+                  maxY: maxY,
                   width: _rodWidth(steps.length),
                   color: _rodColor(
                     steps[i],
@@ -1361,13 +1374,56 @@ class _StepsBarChartState extends State<_StepsBarChart>
                     emptyColor,
                     isToday: i == steps.length - 1,
                   ),
-                  borderRadius: BorderRadius.circular(2),
                 ),
               ],
             ),
         ],
       ),
       ),
+    );
+  }
+
+  /// 벽돌 한 장 높이 = 최댓값의 1/[_brickRows] — 가장 높은 막대가 이 장수만큼 쌓인다.
+  static const int _brickRows = 8;
+
+  /// 막대 하나. [bricks]면 투명 막대 위에 벽돌(사이에 틈)을 아래부터 쌓는다 — 높이가 자라는 동안
+  /// 벽돌이 한 장씩 늘어나 쌓이는 모습이 된다. 벽돌은 한 장 건너 살짝 진하게 해 결을 낸다.
+  /// null/0 막대(한 장보다 얇다)는 기존처럼 한 덩어리로 그린다.
+  BarChartRodData _rod({
+    required int? value,
+    required double height,
+    required double maxY,
+    required double width,
+    required Color color,
+  }) {
+    if (!widget.bricks || value == null || value == 0 || height <= 0) {
+      return BarChartRodData(
+        toY: height,
+        width: width,
+        color: color,
+        borderRadius: BorderRadius.circular(2),
+      );
+    }
+    final unit = maxY / _brickRows;
+    final gap = unit * 0.18;
+    // 한 장 건너 아주 살짝만 진하게 — 차이가 크면 벽돌이 아니라 줄무늬로 보인다.
+    final deeper = color.withValues(alpha: math.min(1.0, color.a + 0.08));
+    final items = <BarChartRodStackItem>[];
+    var k = 0;
+    for (double y = 0; y < height - 0.0001; y += unit, k++) {
+      final top = math.min(y + unit, height);
+      // 다 쌓인 벽돌은 윗면에 틈을 남기고, 아직 자라는 맨 위 벽돌은 틈 없이 그대로.
+      final brickTop = top - y >= unit - 0.0001 ? top - gap : top;
+      // 틈보다 얇은 조각(다 솟은 막대 맨 위의 자투리)은 그리지 않는다 — 가는 선처럼 보인다.
+      if (brickTop - y < gap) continue;
+      items.add(BarChartRodStackItem(y, brickTop, k.isEven ? color : deeper));
+    }
+    return BarChartRodData(
+      toY: height,
+      width: width,
+      color: Colors.transparent,
+      rodStackItems: items,
+      borderRadius: BorderRadius.circular(2),
     );
   }
 

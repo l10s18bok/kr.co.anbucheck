@@ -24,7 +24,7 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
       behavior: HitTestBehavior.opaque,
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
-        backgroundColor: AppColors.surface,
+        backgroundColor: GuardianPalette.surface,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
@@ -118,7 +118,7 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                           color: AppColors.textTertiary,
                         ),
                         filled: true,
-                        fillColor: AppColors.surfaceContainerLowest,
+                        fillColor: GuardianPalette.card,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12.r),
                           borderSide: BorderSide(
@@ -192,7 +192,7 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                           color: AppColors.textTertiary,
                         ),
                         filled: true,
-                        fillColor: AppColors.surfaceContainerLowest,
+                        fillColor: GuardianPalette.card,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12.r),
                           borderSide: BorderSide(
@@ -251,7 +251,7 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                           color: AppColors.textTertiary,
                         ),
                         filled: true,
-                        fillColor: AppColors.surfaceContainerLowest,
+                        fillColor: GuardianPalette.card,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12.r),
                           borderSide: BorderSide(

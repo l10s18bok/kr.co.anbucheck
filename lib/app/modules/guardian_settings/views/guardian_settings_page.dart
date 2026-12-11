@@ -32,7 +32,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
       child: Obx(() {
         Get.find<ThemeService>().isDarkMode.value;
         return Scaffold(
-          backgroundColor: AppColors.surface,
+          backgroundColor: GuardianPalette.surface,
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             elevation: 0,
@@ -103,7 +103,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                       width: double.infinity,
                       padding: EdgeInsets.all(AppSpacing.lg),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerLowest,
+                        color: GuardianPalette.card,
                         borderRadius: BorderRadius.circular(16.r),
                       ),
                       child: Row(
@@ -136,7 +136,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                     width: double.infinity,
                     padding: EdgeInsets.all(AppSpacing.lg),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceContainerLowest,
+                      color: GuardianPalette.card,
                       borderRadius: BorderRadius.circular(16.r),
                     ),
                     child: Column(

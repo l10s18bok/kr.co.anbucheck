@@ -87,3 +87,39 @@ abstract class AppColors {
   static Color get glassSurface =>
       _isDark ? const Color(0xCC121212) : const Color(0xCCF9F9F9);
 }
+
+/// 보호자 화면(대시보드·연결·알림·설정과 그 하위 화면) 전용 색 — 2026-12-11.
+///
+/// 배치는 그대로 두고 색만 새 다이얼로그 결(라이트 남보라 / 다크 깊은 남색 + 민트)에 맞춘다.
+/// [AppColors]의 surface 계열은 대상자 화면·온보딩과 공유하므로 건드리지 않고 여기서 따로 정한다.
+/// 상태색(주의·경고·긴급·정상)·알림 등급색·오늘 막대색은 뜻을 가진 색이라 여기 없다.
+abstract class GuardianPalette {
+  static bool get _dark => AppColors.isDark;
+
+  /// 화면 바탕
+  static Color get surface => _dark ? const Color(0xFF0F1220) : const Color(0xFFF3F4FB);
+
+  /// 카드 면
+  static Color get card => _dark ? const Color(0xFF1A1F33) : const Color(0xFFFFFFFF);
+
+  /// 카드 안 한 단계 위 면(아바타 바탕·아이콘 원)
+  static Color get cardRaised => _dark ? const Color(0xFF262C45) : const Color(0xFFE9EBF8);
+
+  /// 사용자 요청으로 남겨 둔 카드 테두리(연결 카드)
+  static Color get cardBorder => _dark ? const Color(0xFF2E3552) : const Color(0xFFD9DCF0);
+
+  /// 강조색 — 라이트 인디고, 다크는 어두운 바탕에서 또렷한 연보라
+  static Color get accent => _dark ? const Color(0xFF9AA5FF) : const Color(0xFF4355B9);
+
+  /// 하단 탭
+  static Color get navBar => _dark ? const Color(0xFF161A2C) : const Color(0xFFFFFFFF);
+  static Color get navSelected => _dark ? const Color(0xFF70F5E2) : const Color(0xFF4355B9);
+  static Color get navUnselected => _dark ? const Color(0xFF555C7E) : const Color(0xFFA9AECB);
+
+  /// 움직이는 빛(하단 탭 윗선·추가 버튼 점선) 그라데이션
+  static List<Color> get glow =>
+      _dark ? const [Color(0xFF70F5E2), Color(0xFF9AA5FF)] : const [Color(0xFF4355B9), Color(0xFF7C6CF0)];
+
+  /// 점선 기본색
+  static Color get dash => _dark ? const Color(0xFF4A5275) : const Color(0xFFB8BEDF);
+}

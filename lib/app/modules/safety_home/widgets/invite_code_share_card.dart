@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:anbucheck/app/core/theme/app_spacing.dart';
@@ -15,7 +17,8 @@ import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 /// 대상자 화면에서 보호자 모드 색을 그대로 쓰면 모드 구분이 흐려진다.
 ///
 /// 카드 내부의 복사/공유만 원형 아이콘 버튼으로 눌리는 요소임을 드러낸다.
-class InviteCodeShareCard extends StatelessWidget {
+/// 배경의 반투명 원 두 개는 천천히 떠다닌다(2026-12-12 사용자 요청).
+class InviteCodeShareCard extends StatefulWidget {
   final String inviteCode;
   final bool isDark;
   final VoidCallback onCopy;
@@ -28,6 +31,27 @@ class InviteCodeShareCard extends StatelessWidget {
     required this.onCopy,
     required this.onShare,
   });
+
+  @override
+  State<InviteCodeShareCard> createState() => _InviteCodeShareCardState();
+}
+
+class _InviteCodeShareCardState extends State<InviteCodeShareCard>
+    with SingleTickerProviderStateMixin {
+  // 원이 한 바퀴 떠도는 주기. 움직임은 모두 이 주기의 정수 배라 경계에서 튀지 않는다.
+  late final AnimationController _drift =
+      AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
+
+  @override
+  void dispose() {
+    _drift.dispose();
+    super.dispose();
+  }
+
+  String get inviteCode => widget.inviteCode;
+  bool get isDark => widget.isDark;
+  VoidCallback get onCopy => widget.onCopy;
+  VoidCallback get onShare => widget.onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -50,16 +74,46 @@ class InviteCodeShareCard extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            // 은은한 원형 액센트 (ClipRRect로 카드 밖은 잘려나감)
-            Positioned(
-              right: -34.w,
-              top: -46.w,
-              child: _accentCircle(132.w, 0.07),
-            ),
-            Positioned(
-              right: 46.w,
-              bottom: -56.w,
-              child: _accentCircle(118.w, 0.05),
+            // 은은한 원형 액센트 (ClipRRect로 카드 밖은 잘려나감) — 천천히 떠다닌다.
+            // 이 층만 다시 그리고 글자·버튼은 그대로 둔다(RepaintBoundary), 터치는 통과(IgnorePointer).
+            Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: _drift,
+                    builder: (_, _) {
+                      final a = _drift.value * 2 * math.pi;
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            right: -34.w,
+                            top: -46.w,
+                            child: Transform.translate(
+                              offset: Offset(math.sin(a) * 22.w, math.cos(a) * 14.w),
+                              child: Transform.scale(
+                                scale: 1 + 0.06 * math.sin(a * 2),
+                                child: _accentCircle(132.w, 0.07),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            right: 46.w,
+                            bottom: -56.w,
+                            child: Transform.translate(
+                              offset: Offset(-math.cos(a) * 30.w, math.sin(a * 2) * 10.w),
+                              child: Transform.scale(
+                                scale: 1 + 0.08 * math.cos(a),
+                                child: _accentCircle(118.w, 0.05),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
             ),
             Padding(
               // 좌우 여백은 반드시 같은 값을 쓴다 — 우측만 좁히면 아이콘 버튼은

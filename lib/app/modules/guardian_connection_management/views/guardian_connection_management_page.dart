@@ -29,7 +29,7 @@ class GuardianConnectionManagementPage
         if (!didPop) BackPressHandler.onBackPressed();
       },
       child: Scaffold(
-        backgroundColor: AppColors.surface,
+        backgroundColor: GuardianPalette.surface,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
@@ -87,7 +87,7 @@ class GuardianConnectionManagementPage
                                           'max': '${controller.maxSubjects}',
                                         }),
                                     style: AppTextTheme.headlineSmall(
-                                      color: const Color(0xFF4355B9),
+                                      color: GuardianPalette.accent,
                                       fw: FontWeight.w700,
                                     ),
                                   ),
@@ -106,7 +106,7 @@ class GuardianConnectionManagementPage
                                   child: Icon(
                                     Icons.add_circle_outline_rounded,
                                     size: 26.w,
-                                    color: const Color(0xFF4355B9),
+                                    color: GuardianPalette.accent,
                                   ),
                                 ),
                               ),
@@ -146,7 +146,7 @@ class GuardianConnectionManagementPage
                       child: Container(
                         // 리스트 영역을 별도 패널로 띄우지 않고 바탕화면과 같은 색으로 둔다
                         // — 카드(surfaceContainerLowest = 흰색)만 떠 보이게 하려는 의도.
-                        color: AppColors.surface,
+                        color: GuardianPalette.surface,
                         child: controller.subjects.isEmpty
                             ? Center(
                                 child: Column(
@@ -185,7 +185,7 @@ class GuardianConnectionManagementPage
               ),
               if (controller.isLoading)
                 Container(
-                  color: AppColors.surface,
+                  color: GuardianPalette.surface,
                   child: const Center(
                     child: CircularProgressIndicator(color: Color(0xFF4355B9)),
                   ),
@@ -465,7 +465,7 @@ class _SubjectListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFF4355B9);
+    final accent = GuardianPalette.accent;
     return Padding(
       padding: EdgeInsets.only(bottom: AppSpacing.md),
       // 카드 전체가 long-press drag 시작 영역 — 아이콘은 탭으로 그대로 동작한다.
@@ -478,10 +478,10 @@ class _SubjectListTile extends StatelessWidget {
             vertical: AppSpacing.md,
           ),
           decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
+            color: GuardianPalette.card,
             borderRadius: BorderRadius.circular(16.r),
             // 사용자 요청(2026-12-08)으로 카드 테두리를 둔다 — 디자인 시스템의 "1px 경계 금지" 예외.
-            border: Border.all(color: AppColors.outlineVariant),
+            border: Border.all(color: GuardianPalette.cardBorder),
           ),
           child: Row(
             // 사람 아이콘은 카드 높이의 가운데에.
@@ -506,7 +506,7 @@ class _SubjectListTile extends StatelessWidget {
                       ),
                       child: CircleAvatar(
                         radius: 22.r,
-                        backgroundColor: AppColors.surfaceContainerHigh,
+                        backgroundColor: GuardianPalette.cardRaised,
                         // 사람 아이콘·안전코드는 눈에 띄게 보호자 강조색으로.
                         child: Icon(Icons.person, size: 24.w, color: accent),
                       ),

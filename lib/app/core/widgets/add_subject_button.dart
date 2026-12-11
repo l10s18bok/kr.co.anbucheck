@@ -30,9 +30,7 @@ class AddSubjectButton extends StatelessWidget {
       onTap: onTap,
       child: CustomPaint(
         painter: _DashedBorderPainter(
-          color: dark
-              ? Colors.white.withValues(alpha: 0.6)
-              : AppColors.onSurfaceVariant.withValues(alpha: 0.5),
+          color: GuardianPalette.dash,
           radius: 14.r,
           dashWidth: 6,
           dashSpace: 4,
@@ -65,14 +63,12 @@ class AddSubjectButton extends StatelessWidget {
                 width: compact ? 32 : 36.w,
                 height: compact ? 32 : 36.w,
                 decoration: BoxDecoration(
-                  color: dark
-                      ? const Color(0xFF5A5F69)
-                      : AppColors.surfaceContainerLow,
+                  color: GuardianPalette.cardRaised,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(Icons.add,
                     size: 20.w,
-                    color: dark ? Colors.white : AppColors.onSurfaceVariant),
+                    color: GuardianPalette.accent),
               ),
               SizedBox(height: compact ? 6 : 10.h),
               Text(
@@ -100,14 +96,12 @@ class AddSubjectChipButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = AppColors.isDark;
-    final color = dark ? Colors.white : AppColors.onSurfaceVariant;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: CustomPaint(
         painter: _DashedBorderPainter(
-          color: color.withValues(alpha: dark ? 0.35 : 0.3),
+          color: GuardianPalette.dash,
           radius: 10,
           dashWidth: 5,
           dashSpace: 3.5,
@@ -118,7 +112,7 @@ class AddSubjectChipButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.add_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
+              Icon(Icons.add_rounded, size: 20, color: GuardianPalette.accent),
               const SizedBox(width: 6),
               Text(
                 'add_subject_button'.tr,
