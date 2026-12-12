@@ -363,7 +363,7 @@ abstract class TrTr {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'Saati değiştir',
     'heartbeat_schedule_change_title_ios': 'Haber saatini değiştir',
-    'schedule_row_subtitle': 'Saat · Adım paylaşımı',
+    'schedule_row_subtitle': 'Saat ve adım paylaşımı ayarları',
     'heartbeat_daily_time': 'Her gün @time',
     'heartbeat_scheduled_today': 'Haberiniz her gün @time civarında koruyucularınıza iletilir.',
     'heartbeat_change_failed_title': 'Saat değiştirilemedi',

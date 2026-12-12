@@ -230,14 +230,14 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
                   )),
               SizedBox(height: AppSpacing.vmd),
 
-              // 안부 시각 시계 + 상태 + 시각 변경(항상 활성)을 한 카드에.
+              // 시계(보고 전 = 예약 시각, 보고 후 = 보고된 시각) + 상태 + 시각 변경(항상 활성)을 한 카드에.
               // 알림 탭 강조(테두리 깜빡임·흔들림)는 없앴다(2026-12-12 사용자 결정 — 이 화면 애니메이션은 시계 바늘 하나).
               FitGrow(child: Obx(() => DayOrbitCard(
                     state: controller.checkCardState,
                     title: controller.checkCardTitle,
                     body: controller.checkCardBody,
-                    hour: controller.heartbeatHour.value,
-                    minute: controller.heartbeatMinute.value,
+                    hour: controller.clockTime.hour,
+                    minute: controller.clockTime.minute,
                     heartbeatTime: controller.heartbeatTime.value,
                     onScheduleTap: controller.showTimePickerDialog,
                   ))),

@@ -10,7 +10,7 @@ import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 
 /// 안부 홈 새 디자인(샘플, 2026-12-12) — "오늘의 궤도".
 ///
-/// · [DayOrbitCard]: 안부 예약 시각을 가리키는 시계 — 시침·분침 + 시침 자리의 상태 표식.
+/// · [DayOrbitCard]: 안부 예약 시각(오늘 보고했으면 보고된 시각)을 가리키는 시계 — 시침·분침 + 시침 자리의 상태 표식.
 ///   궤도 아래에 시각 변경 알약 버튼을 붙인다(항상 활성).
 /// · [PulseActionButton]: 안전 보고 — 채움 없이 청록 그라데이션 테두리.
 /// · [SosActionButton]: 긴급 요청 — 채움 없이 진홍 그라데이션 테두리.
@@ -22,6 +22,9 @@ abstract class _OrbitColors {
   static Color get tealDeep => dark ? const Color(0xFF2BA897) : const Color(0xFF00564D);
   static Color get amber => dark ? const Color(0xFFFFB74D) : const Color(0xFFE65100);
   static Color get slate => dark ? const Color(0xFF9FB8B4) : const Color(0xFF4F6B67);
+
+  /// 검정 계통 — 순수 검정(#000000)은 쓰지 않는다(디자인 시스템)
+  static const Color ink = Color(0xFF1A1C1C);
 
   static Color get track => dark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFF00796B).withValues(alpha: 0.09);
   static Color get tick => dark ? Colors.white.withValues(alpha: 0.22) : const Color(0xFF00564D).withValues(alpha: 0.25);
@@ -45,8 +48,10 @@ class DayOrbitCard extends StatefulWidget {
   final String state;
   final String title;
   final String body;
+  /// 시계 바늘이 가리킬 시각 — 보고 전은 예약 시각, 보고 후는 보고된 시각
   final int hour;
   final int minute;
+  /// 시각 변경 버튼에 쓰는 예약 시각 문구(보고 여부와 무관)
   final String heartbeatTime;
   final VoidCallback onScheduleTap;
 
@@ -57,7 +62,7 @@ class DayOrbitCard extends StatefulWidget {
 class _DayOrbitCardState extends State<DayOrbitCard>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   // 이 화면의 유일한 애니메이션(2026-12-12 사용자 요청) — 화면에 들어올 때마다 바늘이 12시에서
-  // 안부 시각까지 돈다. 시각을 바꾸면 이전 시각에서 새 시각까지 시계 방향으로 돈다.
+  // 표시 시각까지 돈다. 표시 시각이 바뀌면(시각 변경·보고 완료) 이전 시각에서 새 시각까지 시계 방향으로 돈다.
   // "들어올 때": 새로 열릴 때 + 위에 덮인 화면에서 돌아올 때 + 앱이 다시 앞으로 올 때.
   late final AnimationController _intro =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
@@ -75,7 +80,7 @@ class _DayOrbitCardState extends State<DayOrbitCard>
     _replay();
   }
 
-  /// 12시에서 안부 시각까지 다시 돈다(분침은 한 바퀴 돌고 멈춘다).
+  /// 12시에서 표시 시각까지 다시 돈다(분침은 한 바퀴 돌고 멈춘다).
   void _replay() {
     _hourFrom = 0;
     _minFrom = 0;
@@ -129,6 +134,10 @@ class _DayOrbitCardState extends State<DayOrbitCard>
         _ => _OrbitColors.slate,
       };
 
+  /// 테두리 호·상태 표식 원의 색 — 보고 전(예정·대기 중)은 검정 계통, 보고 후는 상태 색(2026-12-12 사용자 요청).
+  /// 다크 모드는 어두운 바탕에서 검정이 보이지 않아 기존 상태 색을 그대로 쓴다.
+  Color get _ring => widget.state == 'reported' || _OrbitColors.dark ? _accent : _OrbitColors.ink;
+
   @override
   Widget build(BuildContext context) {
     // 배경 없는 구성(2026-12-12): 위 줄은 왼쪽 궤도 / 오른쪽 상태 문구, 아래 줄은 카드 폭 전체의
@@ -153,6 +162,7 @@ class _DayOrbitCardState extends State<DayOrbitCard>
                   minFrom: _minFrom,
                   minTo: _minTo,
                   accent: _accent,
+                  ring: _ring,
                 ),
               ),
             ),
@@ -189,8 +199,8 @@ class _DayOrbitCardState extends State<DayOrbitCard>
   }
 }
 
-/// 안부 시각을 가리키는 12시간 시계(2026-12-12) — 시침·분침이 예약 시각을 가리키고,
-/// 시침이 가리키는 테두리 자리에 상태 표식(예정 흰 원 / 보고 완료 체크 / 대기 중 느낌표)을 둔다.
+/// 12시간 시계(2026-12-12) — 시침·분침이 예약 시각(보고 후에는 보고된 시각)을 가리키고,
+/// 시침이 가리키는 테두리 자리에 상태 표식(예정 검정 원·다크는 흰 원 / 보고 완료 체크 / 대기 중 느낌표)을 둔다.
 class _OrbitPainter extends CustomPainter {
   _OrbitPainter({
     required this.intro,
@@ -200,12 +210,18 @@ class _OrbitPainter extends CustomPainter {
     required this.minFrom,
     required this.minTo,
     required this.accent,
+    required this.ring,
   }) : super(repaint: intro);
 
   final Animation<double> intro;
   final String state;
   final double hourFrom, hourTo, minFrom, minTo;
+
+  /// 바늘 색
   final Color accent;
+
+  /// 테두리 호·상태 표식 원의 색
+  final Color ring;
 
   static double _angle(double turn) => turn * 2 * math.pi - math.pi / 2;
   static Offset _dir(double a) => Offset(math.cos(a), math.sin(a));
@@ -248,7 +264,8 @@ class _OrbitPainter extends CustomPainter {
             startAngle: 0,
             endAngle: 2 * math.pi,
             transform: const GradientRotation(-math.pi / 2),
-            colors: [accent.withValues(alpha: 0.08), accent.withValues(alpha: 0.55)],
+            // 검정은 0.55로 옅게 하면 회색으로 보여 더 진하게 끝낸다
+            colors: [ring.withValues(alpha: 0.08), ring.withValues(alpha: ring == _OrbitColors.ink ? 0.9 : 0.55)],
             stops: [0, (hourTurn % 1).clamp(0.05, 1.0)],
           ).createShader(rect),
       );
@@ -308,20 +325,22 @@ class _OrbitPainter extends CustomPainter {
       sp,
       dotR * 1.35 * show,
       Paint()
-        ..color = accent.withValues(alpha: 0.35)
+        ..color = ring.withValues(alpha: 0.35)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
     );
-    canvas.drawCircle(sp, dotR * show, Paint()..color = state == 'pending' ? Colors.white : accent);
-    if (state == 'pending') {
+    // 다크 모드의 예정 표식만 흰 원 + 테두리 — 나머지는 ring 색으로 채운다
+    final hollow = state == 'pending' && _OrbitColors.dark;
+    canvas.drawCircle(sp, dotR * show, Paint()..color = hollow ? Colors.white : ring);
+    if (hollow) {
       canvas.drawCircle(
         sp,
         dotR * show,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = stroke * 0.22
-          ..color = accent,
+          ..color = ring,
       );
-    } else {
+    } else if (state != 'pending') {
       // 보고 완료 = 체크, 대기 중 = 느낌표 점
       final ink = Paint()
         ..color = Colors.white
@@ -352,7 +371,8 @@ class _OrbitPainter extends CustomPainter {
       old.hourTo != hourTo ||
       old.minFrom != minFrom ||
       old.minTo != minTo ||
-      old.accent != accent;
+      old.accent != accent ||
+      old.ring != ring;
 }
 
 /// 버튼 테두리 — 채움 없이 그라데이션 선만 긋는다(움직이지 않는다).

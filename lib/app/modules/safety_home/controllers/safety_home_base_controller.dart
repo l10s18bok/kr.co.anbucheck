@@ -208,6 +208,20 @@ abstract class SafetyHomeBaseController extends BaseController
     return 'waiting';
   }
 
+  /// 시계 바늘이 가리킬 시각 — 오늘 보고했으면 **실제 보고된 시각**(본문 문구와 같은 값),
+  /// 아직이면 안부 예약 시각. 보고 시각 기록을 읽을 수 없으면 예약 시각으로 둔다.
+  ({int hour, int minute}) get clockTime {
+    if (checkCardState == 'reported') {
+      final parts = lastHeartbeatTime.split(':');
+      if (parts.length == 2) {
+        final hour = int.tryParse(parts[0]);
+        final minute = int.tryParse(parts[1]);
+        if (hour != null && minute != null) return (hour: hour, minute: minute);
+      }
+    }
+    return (hour: heartbeatHour.value, minute: heartbeatMinute.value);
+  }
+
   String get checkCardTitle {
     switch (checkCardState) {
       case 'reported':

@@ -363,7 +363,7 @@ abstract class RuRu {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'Изменить время',
     'heartbeat_schedule_change_title_ios': 'Изменить время отметки',
-    'schedule_row_subtitle': 'Время · Показ шагов',
+    'schedule_row_subtitle': 'Настройка времени и показа шагов',
     'heartbeat_daily_time': 'Каждый день в @time',
     'heartbeat_scheduled_today': 'Ваша отметка уходит доверенным лицам каждый день около @time.',
     'heartbeat_change_failed_title': 'Не удалось изменить время',

@@ -363,7 +363,7 @@ abstract class PlPl {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'Zmień godzinę',
     'heartbeat_schedule_change_title_ios': 'Zmień godzinę znaku życia',
-    'schedule_row_subtitle': 'Godzina · Pokazywanie kroków',
+    'schedule_row_subtitle': 'Ustawienia godziny i pokazywania kroków',
     'heartbeat_daily_time': 'Codziennie o @time',
     'heartbeat_scheduled_today': 'Twój znak życia trafia do opiekunów codziennie około @time.',
     'heartbeat_change_failed_title': 'Nie udało się zmienić godziny',

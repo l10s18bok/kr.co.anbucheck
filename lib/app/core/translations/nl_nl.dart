@@ -363,7 +363,7 @@ abstract class NlNl {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'Tijd wijzigen',
     'heartbeat_schedule_change_title_ios': 'Tijd van de check-in wijzigen',
-    'schedule_row_subtitle': 'Tijd · Stappen tonen',
+    'schedule_row_subtitle': 'Tijd en weergave van stappen instellen',
     'heartbeat_daily_time': 'Elke dag om @time',
     'heartbeat_scheduled_today': 'Uw check-in gaat elke dag rond @time naar uw contactpersonen.',
     'heartbeat_change_failed_title': 'Tijd wijzigen mislukt',

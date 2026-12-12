@@ -363,7 +363,7 @@ abstract class EnUs {
     // ── Heartbeat ──
     'heartbeat_schedule_change': 'Change wellness check time',
     'heartbeat_schedule_change_title_ios': 'Change wellness check time',
-    'schedule_row_subtitle': 'Wellness check time · Step sharing',
+    'schedule_row_subtitle': 'Wellness check time · Step sharing settings',
     'heartbeat_daily_time': 'Daily at @time',
     'heartbeat_scheduled_today': 'Your wellness check will be sent to your guardians around @time every day.',
     'heartbeat_change_failed_title': 'Couldn\'t change the time',
