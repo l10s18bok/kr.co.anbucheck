@@ -399,7 +399,7 @@ abstract class PtBr {
     'nse_delivered_title': '✅ Check-in enviado',
     'nse_delivered_body': 'O check-in de hoje foi enviado aos seus cuidadores.',
     'nse_delivered_action': '[📍 Enviar localização]',
-    'nse_delivered_action_hint_android': 'Para enviar também sua localização atual aos seus cuidadores, toque em [Enviar localização] abaixo.',
+    'nse_delivered_action_hint_android': 'Expanda esta notificação ou toque nela e mantenha pressionado para ver o botão [Enviar localização]. Toque nele para enviar também sua localização atual aos seus cuidadores.',
     'nse_delivered_action_hint_ios': 'Para enviar também sua localização atual aos seus cuidadores, toque e segure esta notificação e toque em [Enviar localização].',
     'offline_alarm_title': '💗 Seu check-in ainda não foi enviado',
     'offline_alarm_body': 'Toque nesta notificação uma vez.\nAssim seu check-in chega aos seus cuidadores.',

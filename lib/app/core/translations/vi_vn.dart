@@ -399,7 +399,7 @@ abstract class ViVn {
     'nse_delivered_title': '✅ Đã gửi tin bình an',
     'nse_delivered_body': 'Tin bình an hôm nay đã được gửi cho người chăm sóc.',
     'nse_delivered_action': '[📍 Gửi vị trí]',
-    'nse_delivered_action_hint_android': 'Để gửi cả vị trí hiện tại cho người chăm sóc, hãy chạm vào [Gửi vị trí] bên dưới.',
+    'nse_delivered_action_hint_android': 'Hãy mở rộng thông báo này hoặc nhấn và giữ để thấy nút [Gửi vị trí]. Chạm vào nút đó để gửi cả vị trí hiện tại cho người chăm sóc.',
     'nse_delivered_action_hint_ios': 'Để gửi cả vị trí hiện tại cho người chăm sóc, hãy chạm và giữ thông báo này rồi chạm vào [Gửi vị trí].',
     'offline_alarm_title': '💗 Chưa gửi được tin bình an',
     'offline_alarm_body': 'Vui lòng chạm vào thông báo này một lần.\nKhi chạm, tin bình an sẽ được gửi đến người chăm sóc.',

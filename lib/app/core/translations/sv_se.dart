@@ -399,7 +399,7 @@ abstract class SvSe {
     'nse_delivered_title': '✅ Incheckning skickad',
     'nse_delivered_body': 'Dagens incheckning har skickats till dina kontaktpersoner.',
     'nse_delivered_action': '[📍 Skicka plats]',
-    'nse_delivered_action_hint_android': 'Om du även vill skicka din nuvarande plats till dina kontaktpersoner trycker du på [Skicka plats] nedan.',
+    'nse_delivered_action_hint_android': 'Expandera aviseringen eller tryck länge på den för att se knappen [Skicka plats]. Tryck på den om du även vill skicka din nuvarande plats till dina kontaktpersoner.',
     'nse_delivered_action_hint_ios': 'Om du även vill skicka din nuvarande plats till dina kontaktpersoner håller du in den här notisen och trycker på [Skicka plats].',
     'offline_alarm_title': '💗 Din incheckning har inte skickats än',
     'offline_alarm_body': 'Tryck en gång på den här aviseringen.\nDå skickas din incheckning till dina kontaktpersoner.',

@@ -399,7 +399,7 @@ abstract class PlPl {
     'nse_delivered_title': '✅ Znak życia wysłany',
     'nse_delivered_body': 'Dzisiejszy znak życia trafił do opiekunów.',
     'nse_delivered_action': '[📍 Wyślij lokalizację]',
-    'nse_delivered_action_hint_android': 'Aby wysłać opiekunom również swoją bieżącą lokalizację, dotknij [Wyślij lokalizację] poniżej.',
+    'nse_delivered_action_hint_android': 'Rozwiń to powiadomienie albo naciśnij je i przytrzymaj, aby zobaczyć przycisk [Wyślij lokalizację]. Dotknij go, aby wysłać opiekunom również swoją bieżącą lokalizację.',
     'nse_delivered_action_hint_ios': 'Aby wysłać opiekunom również swoją bieżącą lokalizację, przytrzymaj to powiadomienie i dotknij [Wyślij lokalizację].',
     'offline_alarm_title': '💗 Znak życia nie został jeszcze wysłany',
     'offline_alarm_body': 'Dotknij raz tego powiadomienia.\nWtedy znak życia trafi do opiekunów.',

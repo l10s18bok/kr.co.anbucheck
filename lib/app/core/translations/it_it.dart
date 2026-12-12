@@ -401,7 +401,7 @@ abstract class ItIt {
     'nse_delivered_title': '✅ Check-in inviato',
     'nse_delivered_body': 'Il check-in di oggi è stato inviato ai Suoi caregiver.',
     'nse_delivered_action': '[📍 Invia posizione]',
-    'nse_delivered_action_hint_android': 'Per inviare anche la Sua posizione attuale ai Suoi caregiver, tocchi [Invia posizione] qui sotto.',
+    'nse_delivered_action_hint_android': 'Espanda questa notifica o la tenga premuta per vedere il pulsante [Invia posizione]. Lo tocchi per inviare anche la Sua posizione attuale ai Suoi caregiver.',
     'nse_delivered_action_hint_ios': 'Per inviare anche la Sua posizione attuale ai Suoi caregiver, tenga premuta questa notifica e tocchi [Invia posizione].',
     'offline_alarm_title': '💗 Il Suo check-in non è ancora stato inviato',
     'offline_alarm_body': 'Tocchi una volta questa notifica.\nCosì il Suo check-in arriverà ai caregiver.',

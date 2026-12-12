@@ -399,7 +399,7 @@ abstract class NlNl {
     'nse_delivered_title': '✅ Check-in verstuurd',
     'nse_delivered_body': 'De check-in van vandaag is naar uw contactpersonen verstuurd.',
     'nse_delivered_action': '[📍 Locatie sturen]',
-    'nse_delivered_action_hint_android': 'Om ook uw huidige locatie naar uw contactpersonen te sturen, tikt u hieronder op [Locatie sturen].',
+    'nse_delivered_action_hint_android': 'Vouw deze melding uit of houd deze ingedrukt om de knop [Locatie sturen] te zien. Tik erop om ook uw huidige locatie naar uw contactpersonen te sturen.',
     'nse_delivered_action_hint_ios': 'Om ook uw huidige locatie naar uw contactpersonen te sturen, houdt u deze melding ingedrukt en tikt u op [Locatie sturen].',
     'offline_alarm_title': '💗 Uw check-in is nog niet verstuurd',
     'offline_alarm_body': 'Tik één keer op deze melding.\nDan gaat uw check-in naar uw contactpersonen.',

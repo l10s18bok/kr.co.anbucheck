@@ -416,7 +416,7 @@ abstract class KoKr {
     'nse_delivered_title': '✅ 안부 전달 완료',
     'nse_delivered_body': '오늘의 안부를 보호자에게 전달했습니다.',
     'nse_delivered_action': '[📍 위치 전달하기]',
-    'nse_delivered_action_hint_android': '현재 위치도 전달하려면 아래 [위치 전달하기]를 누르세요.',
+    'nse_delivered_action_hint_android': '이 알림을 펼치거나 길게 누르면 [위치 전달하기] 버튼이 보입니다. 누르면 현재 위치도 전달됩니다.',
     'nse_delivered_action_hint_ios': '현재 위치도 전달하려면 알림을 길게 눌러 [위치 전달하기]를 누르세요.',
     'offline_alarm_title': '💗 안부를 아직 전하지 못했습니다',
     'offline_alarm_body': '이 알림을 한 번 눌러 주세요.\n눌러 주시면 보호자에게 안부를 전합니다.',

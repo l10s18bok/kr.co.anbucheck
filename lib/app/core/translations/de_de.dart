@@ -401,7 +401,7 @@ abstract class DeDe {
     'nse_delivered_title': '✅ Lebenszeichen gesendet',
     'nse_delivered_body': 'Das heutige Lebenszeichen wurde an Ihre Kontaktpersonen gesendet.',
     'nse_delivered_action': '[📍 Standort senden]',
-    'nse_delivered_action_hint_android': 'Um auch Ihren aktuellen Standort an Ihre Kontaktpersonen zu senden, tippen Sie unten auf [Standort senden].',
+    'nse_delivered_action_hint_android': 'Wenn Sie diese Benachrichtigung maximieren oder lange gedrückt halten, sehen Sie die Schaltfläche [Standort senden]. Tippen Sie darauf, um auch Ihren aktuellen Standort an Ihre Kontaktpersonen zu senden.',
     'nse_delivered_action_hint_ios': 'Um auch Ihren aktuellen Standort an Ihre Kontaktpersonen zu senden, halten Sie diese Benachrichtigung gedrückt und tippen Sie auf [Standort senden].',
     'offline_alarm_title': '💗 Ihr Lebenszeichen wurde noch nicht gesendet',
     'offline_alarm_body': 'Bitte tippen Sie einmal auf diese Benachrichtigung.\nDann wird Ihr Lebenszeichen an Ihre Kontaktpersonen gesendet.',

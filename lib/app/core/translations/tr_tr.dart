@@ -399,7 +399,7 @@ abstract class TrTr {
     'nse_delivered_title': '✅ Haber iletildi',
     'nse_delivered_body': 'Bugünkü haberiniz koruyucularınıza iletildi.',
     'nse_delivered_action': '[📍 Konumu gönder]',
-    'nse_delivered_action_hint_android': 'Anlık konumunuzu da koruyucularınıza göndermek için aşağıdaki [Konumu gönder] düğmesine dokunun.',
+    'nse_delivered_action_hint_android': 'Bu bildirimi genişletin veya basılı tutun; [Konumu gönder] düğmesi görünür. Anlık konumunuzu da koruyucularınıza göndermek için bu düğmeye dokunun.',
     'nse_delivered_action_hint_ios': 'Anlık konumunuzu da koruyucularınıza göndermek için bu bildirimi basılı tutun ve [Konumu gönder] düğmesine dokunun.',
     'offline_alarm_title': '💗 Haberiniz henüz iletilmedi',
     'offline_alarm_body': 'Lütfen bu bildirime bir kez dokunun.\nDokunduğunuzda haberiniz koruyucularınıza iletilir.',

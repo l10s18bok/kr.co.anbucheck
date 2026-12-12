@@ -399,7 +399,7 @@ abstract class IdId {
     'nse_delivered_title': '✅ Kabar terkirim',
     'nse_delivered_body': 'Kabar hari ini sudah dikirim ke pendamping Anda.',
     'nse_delivered_action': '[📍 Kirim lokasi]',
-    'nse_delivered_action_hint_android': 'Untuk mengirim juga lokasi Anda saat ini ke pendamping, ketuk [Kirim lokasi] di bawah.',
+    'nse_delivered_action_hint_android': 'Luaskan notifikasi ini atau tekan lama untuk melihat tombol [Kirim lokasi]. Ketuk tombol itu untuk mengirim juga lokasi Anda saat ini ke pendamping.',
     'nse_delivered_action_hint_ios': 'Untuk mengirim juga lokasi Anda saat ini ke pendamping, sentuh lama notifikasi ini, lalu ketuk [Kirim lokasi].',
     'offline_alarm_title': '💗 Kabar Anda belum terkirim',
     'offline_alarm_body': 'Silakan ketuk notifikasi ini sekali.\nSetelah diketuk, kabar Anda akan sampai ke pendamping.',
