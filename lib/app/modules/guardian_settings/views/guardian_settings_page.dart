@@ -480,37 +480,29 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
           ? 'settings_days_until_renewal'
           : 'settings_days_until_trial_end';
 
-      // 멤버십 카드(2026-12-12, 사용자 요청): 다른 박스는 모두 투명한 종이 카드지만 이 카드만
-      // 채워진 카드로 세운다 — 색은 원래 멤버십 카드 색(구독 인디고 / 무료 체험 회색, 라이트·다크 공통)
-      // + 흰 글자 + 안전 코드 카드와 같은 큰 원 장식.
+      // 멤버십 카드(2026-12-12, 사용자 요청): 안전 코드 카드와 같은 문법 — 바탕은 투명 + 얇은 테두리,
+      // 원 두 개만 원래 멤버십 카드 색(구독 인디고 / 무료 체험 회색, 라이트·다크 공통)으로 채운다.
       final List<Color> cardColors = isPremium
           ? const [Color(0xFF4355B9), Color(0xFF5C6BC0)] // 인디고
           : const [Color(0xFF607D8B), Color(0xFF90A4AE)]; // 회색
-      const line = Colors.white;
-      const onCard = Colors.white;
-      final onCardSub = Colors.white.withValues(alpha: 0.78);
+      final line = cardColors.first;
+      final onCard = AppColors.onSurface;
+      final onCardSub = AppColors.onSurfaceVariant;
       return Container(
         width: double.infinity,
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20.r),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: cardColors,
-          ),
-        ),
+        decoration: PaperStyle.box(line: line, radius: 20.r),
         child: Stack(
           children: [
             Positioned(
               right: -40.w,
               top: -46.w,
-              child: _MembershipCircle(size: 150.w, alpha: 0.10),
+              child: _MembershipCircle(size: 150.w, colors: cardColors),
             ),
             Positioned(
               right: 70.w,
               bottom: -70.w,
-              child: _MembershipCircle(size: 130.w, alpha: 0.07),
+              child: _MembershipCircle(size: 130.w, colors: cardColors.reversed.toList()),
             ),
             Padding(
         padding: EdgeInsets.all(AppSpacing.sp4),
@@ -556,13 +548,14 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                     padding: EdgeInsets.only(bottom: 4.h, left: 12.w),
                     child: Container(
                       padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                      // 연한 원 위에 놓이므로 버튼과 같은 카드색 채움 + 흰 글자로 띄운다.
                       decoration: BoxDecoration(
-                        color: line,
+                        gradient: LinearGradient(colors: cardColors),
                         borderRadius: BorderRadius.circular(12.r),
                       ),
                       child: Text(
                         daysLabelKey.trParams({'days': '$days'}),
-                        style: AppTextTheme.labelSmall(color: cardColors.first, fw: FontWeight.w800),
+                        style: AppTextTheme.labelSmall(color: Colors.white, fw: FontWeight.w800),
                       ),
                     ),
                   ),
@@ -572,7 +565,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
             if (isPremium) ...[
               _PremiumButton(
                 onCard: true,
-                cardColor: cardColors.first,
+                cardColors: cardColors,
                 label: 'settings_manage_subscription'.tr,
                 filled: false,
                 onTap: () => launchUrl(
@@ -586,7 +579,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
               ),
               // 이용약관 + 개인정보처리방침 링크 (Apple 3.1.2(c) 요건 — iOS 전용)
               // 프리미엄 상태에서도 구독 UI에 인접하게 표시
-              if (Platform.isIOS) _buildLegalLinks(darkBg: true),
+              if (Platform.isIOS) _buildLegalLinks(darkBg: false),
             ]
             else if (!iapAvailable || iap?.productDetails.value == null) ...[
               // 스토어 미가용 또는 상품 미등록 (Play Console anbu_yearly 등록 전,
@@ -611,7 +604,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                 ),
               _PremiumButton(
                 onCard: true,
-                cardColor: cardColors.first,
+                cardColors: cardColors,
                 label: 'subscription_subscribe'.tr,
                 filled: true,
                 loading: processing,
@@ -620,14 +613,14 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
               SizedBox(height: AppSpacing.sm),
               _PremiumButton(
                 onCard: true,
-                cardColor: cardColors.first,
+                cardColors: cardColors,
                 label: 'subscription_restore'.tr,
                 filled: false,
                 loading: processing,
                 onTap: processing ? null : controller.restoreSubscription,
               ),
               // 이용약관 + 개인정보처리방침 링크 (Apple 3.1.2(c) 요건 — iOS 전용)
-              if (Platform.isIOS) _buildLegalLinks(darkBg: true),
+              if (Platform.isIOS) _buildLegalLinks(darkBg: false),
             ],
           ],
         ),
@@ -775,7 +768,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
   /// Wrap 사용 — 긴 언어(태국어·러시아어 등)에서 Row overflow 방지.
   /// [darkBg]: true면 흰색 텍스트(그라디언트 카드), false면 어두운 텍스트(만료 카드).
   Widget _buildLegalLinks({required bool darkBg}) {
-    // darkBg: 멤버십 카드(채워진 그라데이션) 위 → 흰색 계열, 만료 카드(종이) 위 → 보조 글자색.
+    // darkBg: 채워진 카드 위 → 흰색 계열, 종이 카드(멤버십·만료) 위 → 보조 글자색.
     final textColor = darkBg ? Colors.white.withValues(alpha: 0.85) : AppColors.onSurfaceVariant;
     return Padding(
       padding: EdgeInsets.only(top: AppSpacing.sm),
@@ -822,11 +815,12 @@ class _PremiumButton extends StatelessWidget {
   final bool loading;
   final VoidCallback? onTap;
 
-  /// 멤버십 카드(그라데이션) 위 버튼 — 주 버튼은 흰 채움 + 카드색 글자, 보조는 흰 테두리 + 흰 글자.
+  /// 멤버십 카드 위 버튼 — 주 버튼은 카드색 그라데이션 + 흰 글자, 보조는 카드색 얇은 테두리.
+  /// 아래쪽 원과 겹치므로 둘 다 불투명하게 칠한다(보조는 페이지 바탕색이라 원 밖에서는 투명해 보인다).
   final bool onCard;
 
-  /// [onCard]일 때 주 버튼 글자색(카드의 바탕색)
-  final Color cardColor;
+  /// [onCard]일 때 카드 색 [시작, 끝]
+  final List<Color> cardColors;
 
   const _PremiumButton({
     required this.label,
@@ -834,7 +828,7 @@ class _PremiumButton extends StatelessWidget {
     required this.onTap,
     this.loading = false,
     this.onCard = false,
-    this.cardColor = const Color(0xFF4355B9),
+    this.cardColors = const [Color(0xFF4355B9), Color(0xFF5C6BC0)],
   });
 
   @override
@@ -844,9 +838,7 @@ class _PremiumButton extends StatelessWidget {
     // 단순 disabled(!iapAvailable 등)에서만 흐려짐.
     final opacity = (disabled && !loading) ? 0.6 : 1.0;
     // 종이 디자인(2026-12-12): 채움 없이 테두리만 — 주 버튼은 강조색, 보조 버튼은 중립 테두리. 글자는 검정 계열.
-    final contentColor = onCard
-        ? (filled ? cardColor : Colors.white)
-        : AppColors.onSurface;
+    final contentColor = onCard && filled ? Colors.white : AppColors.onSurface;
     return GestureDetector(
       onTap: onTap,
       child: Opacity(
@@ -855,14 +847,19 @@ class _PremiumButton extends StatelessWidget {
           width: double.infinity,
           padding: EdgeInsets.symmetric(vertical: 10.h),
           decoration: BoxDecoration(
-            color: onCard && filled ? Colors.white : Colors.transparent,
-            border: Border.all(
-              color: onCard
-                  ? Colors.white.withValues(alpha: filled ? 1 : 0.7)
-                  : (filled ? GuardianPalette.accent : PaperStyle.neutralLine),
-              // 주 버튼은 안부 홈 「도움이 필요해요」와 같은 굵은 선으로 위계를 세운다.
-              width: filled ? PaperStyle.lineStrong : PaperStyle.line,
-            ),
+            color: onCard ? (filled ? null : PaperStyle.background) : Colors.transparent,
+            gradient: onCard && filled
+                ? LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: cardColors)
+                : null,
+            border: onCard && filled
+                ? null
+                : Border.all(
+                    color: onCard
+                        ? cardColors.first
+                        : (filled ? GuardianPalette.accent : PaperStyle.neutralLine),
+                    // 주 버튼은 안부 홈 「도움이 필요해요」와 같은 굵은 선으로 위계를 세운다.
+                    width: filled ? PaperStyle.lineStrong : PaperStyle.line,
+                  ),
             borderRadius: BorderRadius.circular(24.r),
           ),
           alignment: Alignment.center,
@@ -899,11 +896,16 @@ class _PremiumButton extends StatelessWidget {
   }
 }
 
-/// 멤버십 카드 장식 원 — 안전 코드 카드의 원과 같은 문법(흰색 옅은 채움).
+/// 멤버십 카드 장식 원 — 원래 멤버십 카드(버튼) 색을 아주 연하게 채운다(바탕은 투명).
+/// 반투명으로 칠하면 노란 화면 바탕과 섞여 탁해지므로 라이트는 흰색 쪽, 다크는 바탕색 쪽으로 섞은 불투명 색을 쓴다.
 class _MembershipCircle extends StatelessWidget {
   final double size;
-  final double alpha;
-  const _MembershipCircle({required this.size, required this.alpha});
+  final List<Color> colors;
+  const _MembershipCircle({required this.size, required this.colors});
+
+  static Color _pale(Color c) => AppColors.isDark
+      ? Color.lerp(c, PaperStyle.background, 0.72)!
+      : Color.lerp(c, Colors.white, 0.84)!;
 
   @override
   Widget build(BuildContext context) {
@@ -912,7 +914,11 @@ class _MembershipCircle extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Colors.white.withValues(alpha: alpha),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [for (final c in colors) _pale(c)],
+        ),
       ),
     );
   }
