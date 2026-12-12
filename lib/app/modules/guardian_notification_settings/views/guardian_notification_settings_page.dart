@@ -44,10 +44,7 @@ class GuardianNotificationSettingsPage extends GetWidget<GuardianNotificationSet
               // 전체 알림 받기
               Container(
                 padding: EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: GuardianPalette.card,
-                  borderRadius: BorderRadius.circular(16.r),
-                ),
+                decoration: PaperStyle.box(radius: 16.r),
                 child: Row(
                   children: [
                     Expanded(
@@ -125,10 +122,7 @@ class GuardianNotificationSettingsPage extends GetWidget<GuardianNotificationSet
               // 방해금지모드
               Container(
                 padding: EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: GuardianPalette.card,
-                  borderRadius: BorderRadius.circular(16.r),
-                ),
+                decoration: PaperStyle.box(radius: 16.r),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -218,14 +212,30 @@ class _AlertToggleTile extends StatelessWidget {
     this.enabled = true,
   });
 
+  Color get _line => value ? iconColor : PaperStyle.neutralLine;
+
+  /// 끌 수 없는 등급(긴급)은 짙은 검정 바탕으로 따로 세운다(2026-12-12 사용자 요청).
+  /// 순수 검정 금지 규칙에 따라 #1A1C1C, 글자는 밝게.
+  bool get _locked => !enabled;
+  static const _lockedBg = Color(0xFF1A1C1C);
+
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(bottom: AppSpacing.sm),
+      // 종이 디자인(2026-12-12): 대시보드 대상자 카드·알림 카드와 같은 문법 — 등급색 왼쪽 굵은 테두리.
+      // 꺼진 등급은 테두리·아이콘을 중립색으로 낮춰 켜짐/꺼짐이 스위치 말고도 한눈에 보이게 한다.
+      // (둥근 모서리는 네 변 색이 같아야 그려진다 — 색은 하나로, 굵기만 왼쪽을 키운다.)
       child: Container(
         decoration: BoxDecoration(
-          color: GuardianPalette.card,
+          color: _locked ? _lockedBg : null,
           borderRadius: BorderRadius.circular(14.r),
+          border: Border(
+            left: BorderSide(color: _line, width: 4.w),
+            top: BorderSide(color: _line, width: PaperStyle.line),
+            right: BorderSide(color: _line, width: PaperStyle.line),
+            bottom: BorderSide(color: _line, width: PaperStyle.line),
+          ),
         ),
         child: IntrinsicHeight(
           child: Row(
@@ -235,7 +245,7 @@ class _AlertToggleTile extends StatelessWidget {
               SizedBox(
                 width: 56.w,
                 child: Center(
-                  child: Icon(icon, size: 24.w, color: iconColor),
+                  child: Icon(icon, size: 24.w, color: value ? iconColor : AppColors.textTertiary),
                 ),
               ),
               // 우측: 타이틀 + 스위치 / 설명
@@ -251,13 +261,22 @@ class _AlertToggleTile extends StatelessWidget {
                       child: Row(
                         children: [
                           Expanded(
-                            child: Text(title, style: AppTextTheme.bodyLarge(fw: FontWeight.w600)),
+                            child: Text(title, style: AppTextTheme.bodyLarge(color: _locked ? Colors.white : null, fw: FontWeight.w600)),
                           ),
-                          Switch(
-                            value: value,
-                            onChanged: enabled ? onChanged : null,
-                            activeThumbColor: const Color(0xFF4355B9),
-                          ),
+                          // 끌 수 없는 등급(긴급)은 흐린 스위치 대신 자물쇠 — 회색 스위치가 "꺼짐"으로
+                          // 읽히던 오해를 없앤다. 설명 문구("해제할 수 없습니다")는 그대로 아래에 있다.
+                          if (enabled)
+                            Switch(
+                              value: value,
+                              onChanged: onChanged,
+                              activeThumbColor: const Color(0xFF4355B9),
+                            )
+                          else
+                            SizedBox(
+                              width: 48.w,
+                              height: 48.w,
+                              child: Icon(Icons.lock_rounded, size: 20.w, color: iconColor),
+                            ),
                         ],
                       ),
                     ),
@@ -271,12 +290,12 @@ class _AlertToggleTile extends StatelessWidget {
                         bottom: 8.h,
                       ),
                       decoration: BoxDecoration(
-                        color: GuardianPalette.card,
+                        color: Colors.transparent,
                         borderRadius: BorderRadius.only(
                           bottomRight: Radius.circular(14.r),
                         ),
                       ),
-                      child: Text(subtitle, style: AppTextTheme.bodySmall(color: AppColors.textTertiary)),
+                      child: Text(subtitle, style: AppTextTheme.bodySmall(color: _locked ? Colors.white70 : AppColors.textTertiary)),
                     ),
                   ],
                 ),

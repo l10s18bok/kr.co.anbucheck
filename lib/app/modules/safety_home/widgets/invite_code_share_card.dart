@@ -1,9 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:anbucheck/app/core/theme/app_colors.dart';
 import 'package:anbucheck/app/core/theme/app_spacing.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
+import 'package:anbucheck/app/modules/safety_home/widgets/day_orbit_widgets.dart';
 
 /// 안전 코드 표시 + 복사/공유 히어로 카드 — S/G+S 공통
 ///
@@ -17,7 +17,10 @@ import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 /// 대상자 화면에서 보호자 모드 색을 그대로 쓰면 모드 구분이 흐려진다.
 ///
 /// 카드 내부의 복사/공유만 원형 아이콘 버튼으로 눌리는 요소임을 드러낸다.
-/// 배경의 반투명 원 두 개는 천천히 떠다닌다(2026-12-12 사용자 요청).
+///
+/// 2026-12-12 사용자 요청: 채움 없이 **투명 배경 + 네이비~아주르 테두리**만 남기고, 배경 원 두 개는
+/// 비슷하지만 조금 다른 파랑으로 옅게 채운다(움직이지 않는다). 글자는 화면의 다른 글자처럼 검정 계열.
+/// 위 네이비~아주르 계열 이유는 이제 테두리·원·아이콘 색에 그대로 적용된다.
 class InviteCodeShareCard extends StatefulWidget {
   final String inviteCode;
   final bool isDark;
@@ -36,18 +39,7 @@ class InviteCodeShareCard extends StatefulWidget {
   State<InviteCodeShareCard> createState() => _InviteCodeShareCardState();
 }
 
-class _InviteCodeShareCardState extends State<InviteCodeShareCard>
-    with SingleTickerProviderStateMixin {
-  // 원이 한 바퀴 떠도는 주기. 움직임은 모두 이 주기의 정수 배라 경계에서 튀지 않는다.
-  late final AnimationController _drift =
-      AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
-
-  @override
-  void dispose() {
-    _drift.dispose();
-    super.dispose();
-  }
-
+class _InviteCodeShareCardState extends State<InviteCodeShareCard> {
   String get inviteCode => widget.inviteCode;
   bool get isDark => widget.isDark;
   VoidCallback get onCopy => widget.onCopy;
@@ -57,72 +49,41 @@ class _InviteCodeShareCardState extends State<InviteCodeShareCard>
   Widget build(BuildContext context) {
     final hasCode = inviteCode.isNotEmpty;
     final radius = BorderRadius.circular(16.r);
+    final blue = _blue(isDark);
 
     return ClipRRect(
       borderRadius: radius,
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: isDark
-                ? const [Color(0xFF0A2138), Color(0xFF123F63)]
-                : const [Color(0xFF123C63), Color(0xFF1D6FA5)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
           borderRadius: radius,
+          border: Border.all(color: blue, width: PaperStyle.line),
         ),
         child: Stack(
+          // 화면 맞춤으로 카드가 높아지면 내용은 세로 가운데에 둔다.
+          alignment: AlignmentDirectional.centerStart,
           children: [
-            // 은은한 원형 액센트 (ClipRRect로 카드 밖은 잘려나감) — 천천히 떠다닌다.
-            // 이 층만 다시 그리고 글자·버튼은 그대로 둔다(RepaintBoundary), 터치는 통과(IgnorePointer).
-            Positioned.fill(
-              child: IgnorePointer(
-                child: RepaintBoundary(
-                  child: AnimatedBuilder(
-                    animation: _drift,
-                    builder: (_, _) {
-                      final a = _drift.value * 2 * math.pi;
-                      return Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Positioned(
-                            right: -34.w,
-                            top: -46.w,
-                            child: Transform.translate(
-                              offset: Offset(math.sin(a) * 22.w, math.cos(a) * 14.w),
-                              child: Transform.scale(
-                                scale: 1 + 0.06 * math.sin(a * 2),
-                                child: _accentCircle(132.w, 0.07),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            right: 46.w,
-                            bottom: -56.w,
-                            child: Transform.translate(
-                              offset: Offset(-math.cos(a) * 30.w, math.sin(a * 2) * 10.w),
-                              child: Transform.scale(
-                                scale: 1 + 0.08 * math.cos(a),
-                                child: _accentCircle(118.w, 0.05),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
+            // 원형 액센트 — 테두리와 비슷하지만 조금 다른 색으로 안을 옅게 채운다(ClipRRect로 카드 밖은
+            // 잘려나감). 움직이지 않는다.
+            // 터치는 통과(IgnorePointer).
+            Positioned(
+              right: -34.w,
+              top: -32.w,
+              child: IgnorePointer(child: _accentCircle(132.w, blue, _fillA(isDark))),
+            ),
+            Positioned(
+              right: 76.w,
+              bottom: -56.w,
+              child: IgnorePointer(child: _accentCircle(118.w, blue, _fillB(isDark))),
             ),
             Padding(
               // 좌우 여백은 반드시 같은 값을 쓴다 — 우측만 좁히면 아이콘 버튼은
               // 여유로워지지만 그 아래 큰 코드 텍스트가 카드 모서리에 붙어 보인다.
               padding: EdgeInsets.fromLTRB(
                 AppSpacing.sp4,
-                AppSpacing.lg,
+                AppSpacing.md,
                 AppSpacing.sp4,
-                AppSpacing.xl,
+                AppSpacing.lg,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -130,27 +91,29 @@ class _InviteCodeShareCardState extends State<InviteCodeShareCard>
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
+                        // 말줄임 대신 한 줄 그대로 축소 — 좁은 화면에서도 글자가 잘리지 않게
+                        child: OneLineText(
                           'SAFETY SHARE CODE',
                           style: AppTextTheme.labelSmall(
-                            color: Colors.white.withValues(alpha: 0.75),
+                            color: AppColors.onSurfaceVariant,
                             fw: FontWeight.w700,
                           ).copyWith(letterSpacing: 1.4),
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       _CircleIconButton(
                         icon: Icons.copy_rounded,
+                        color: blue,
                         onTap: onCopy,
                       ),
                       SizedBox(width: AppSpacing.sm),
                       _CircleIconButton(
                         icon: Icons.share_rounded,
+                        color: blue,
                         onTap: onShare,
                       ),
                     ],
                   ),
-                  SizedBox(height: AppSpacing.vmd),
+                  SizedBox(height: AppSpacing.vsm),
                   // 긴 코드/큰 글씨 접근성에서도 줄바꿈 없이 축소되도록 FittedBox
                   SizedBox(
                     width: double.infinity,
@@ -160,11 +123,11 @@ class _InviteCodeShareCardState extends State<InviteCodeShareCard>
                       child: Text(
                         hasCode ? inviteCode : '---  ----',
                         style: TextStyle(
-                          fontSize: 42.sp,
+                          fontSize: 36.sp,
                           fontWeight: FontWeight.w800,
                           color: hasCode
-                              ? Colors.white
-                              : Colors.white.withValues(alpha: 0.35),
+                              ? AppColors.onSurface
+                              : AppColors.onSurface.withValues(alpha: 0.3),
                           letterSpacing: 3,
                           height: 1.1,
                         ),
@@ -180,41 +143,45 @@ class _InviteCodeShareCardState extends State<InviteCodeShareCard>
     );
   }
 
-  Widget _accentCircle(double size, double alpha) => Container(
+  /// 테두리·원·아이콘 색 — 예전 카드 채움색(네이비~아주르)에서 가져왔다.
+  static Color _blue(bool dark) => dark ? const Color(0xFF7DB7E8) : const Color(0xFF1D6FA5);
+
+  /// 원 채움색 — 테두리 파랑과 같은 계열에서 하나는 하늘색 쪽, 하나는 남색 쪽으로 살짝 비켜 둔다.
+  /// 반투명으로 칠하면 노란 화면 바탕과 섞여 탁한 회녹색이 되므로 불투명한 옅은 색을 쓴다.
+  static Color _fillA(bool dark) => dark ? const Color(0xFF15304A) : const Color(0xFFDCEBF8);
+  static Color _fillB(bool dark) => dark ? const Color(0xFF1C2346) : const Color(0xFFE3E6F7);
+
+  Widget _accentCircle(double size, Color line, Color fill) => Container(
     width: size,
     height: size,
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: alpha),
+      color: fill,
       shape: BoxShape.circle,
+      border: Border.all(color: line.withValues(alpha: 0.25), width: 1.2),
     ),
   );
 }
 
-/// 히어로 카드 위의 반투명 원형 아이콘 버튼 (복사/공유)
+/// 카드 위의 원형 아이콘 버튼 (복사/공유) — 채움 없이 테두리만
 class _CircleIconButton extends StatelessWidget {
   final IconData icon;
+  final Color color;
   final VoidCallback onTap;
 
-  const _CircleIconButton({required this.icon, required this.onTap});
+  const _CircleIconButton({required this.icon, required this.color, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white.withValues(alpha: 0.18),
-      // 히어로 카드 자체는 테두리 없이 두되, 그 위의 "버튼"만 테두리를 갖는다.
-      shape: CircleBorder(
-        side: BorderSide(
-          color: Colors.white.withValues(alpha: 0.4),
-          width: 1.2,
-        ),
-      ),
+      color: Colors.transparent,
+      shape: CircleBorder(side: BorderSide(color: color, width: PaperStyle.line)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: SizedBox(
-          width: 42.w,
-          height: 42.w,
-          child: Icon(icon, size: 20.w, color: Colors.white),
+          width: 36.w,
+          height: 36.w,
+          child: Icon(icon, size: 18.w, color: color),
         ),
       ),
     );

@@ -98,12 +98,11 @@ class GuardianNotificationsPage
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
+                    // 종이 디자인: 대시보드 「보호 대상자 리스트」와 같은 굵은 소제목.
                     child: Text('notifications_today'.tr,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTextTheme.labelMedium(
-                            color: GuardianPalette.accent,
-                            fw: FontWeight.w600)),
+                        style: AppTextTheme.bodyLarge(fw: FontWeight.w800)),
                   ),
                   IconButton(
                     icon: Icon(Icons.help_outline_rounded,
@@ -384,10 +383,21 @@ class _NotificationCard extends StatelessWidget {
           top: AppSpacing.md,
           bottom: AppSpacing.lg,
         ),
-        decoration: BoxDecoration(
-          color: _backgroundColor,
-          borderRadius: BorderRadius.circular(16.r),
-        ),
+        // 종이 디자인(2026-12-12): 정상·정보는 채움 없이 등급색 얇은 테두리만.
+        // 주의·경고·긴급은 대시보드 대상자 카드와 같은 문법 — 옅은 등급 바탕 + 왼쪽만 굵은 테두리로
+        // 목록을 훑을 때 눈이 먼저 멈추게 한다.
+        decoration: _isAlert
+            ? BoxDecoration(
+                color: _alertBackground,
+                borderRadius: BorderRadius.circular(16.r),
+                border: Border(
+                  left: BorderSide(color: _iconColor, width: 4.w),
+                  top: BorderSide(color: _iconColor, width: PaperStyle.lineStrong),
+                  right: BorderSide(color: _iconColor, width: PaperStyle.lineStrong),
+                  bottom: BorderSide(color: _iconColor, width: PaperStyle.lineStrong),
+                ),
+              )
+            : PaperStyle.box(line: _iconColor, radius: 16.r),
         // 2단 구조 — 1단: 아이콘 · 등급 라벨 · 시각(같은 라인, 상하 중앙 정렬)
         //            2단: 알림 본문(카드 좌우 패딩에 그대로 맞춰 전체 폭 사용)
         //
@@ -404,7 +414,7 @@ class _NotificationCard extends StatelessWidget {
                   width: 36.w,
                   height: 36.w,
                   decoration: BoxDecoration(
-                    color: _iconColor.withValues(alpha: 0.15),
+                    color: PaperStyle.iconTint(_iconColor),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(_icon, size: 20.w, color: _iconColor),
@@ -461,7 +471,9 @@ class _NotificationCard extends StatelessWidget {
               SizedBox(height: 8.h),
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton.icon(
+                // 종이 디자인: 위치 보기는 카드 안 유일한 동작이라 등급색 테두리 알약 버튼으로 세운다.
+                // 문구 앞에 이미 🗺️가 있어 별도 지도 아이콘은 두지 않는다.
+                child: OutlinedButton(
                   onPressed: () {
                     AppNav.toNamed(
                       AppRoutes.guardianEmergencyMap,
@@ -477,15 +489,15 @@ class _NotificationCard extends StatelessWidget {
                       },
                     );
                   },
-                  style: TextButton.styleFrom(
-                    // 좌측 패딩 0 — 본문 텍스트와 좌측 시작점을 맞춘다.
-                    padding: EdgeInsets.only(right: 12.w, top: 6.h, bottom: 6.h),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    foregroundColor: GuardianPalette.accent,
+                  style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.symmetric(horizontal: 16.w),
+                    minimumSize: Size(48.w, 44.h),
+                    foregroundColor: AppColors.onSurface,
+                    side: BorderSide(color: _iconColor, width: PaperStyle.line),
+                    shape: const StadiumBorder(),
                   ),
-                  icon: const Icon(Icons.map_outlined, size: 18),
-                  label: Text('notifications_view_location'.tr),
+                  child: Text('notifications_view_location'.tr,
+                      style: AppTextTheme.labelMedium(fw: FontWeight.w700)),
                 ),
               ),
             ],
@@ -556,16 +568,18 @@ class _NotificationCard extends StatelessWidget {
     };
   }
 
-  Color get _backgroundColor {
+  bool get _isAlert =>
+      _displayLevel == _DisplayLevel.urgent ||
+      _displayLevel == _DisplayLevel.warning ||
+      _displayLevel == _DisplayLevel.caution;
+
+  /// 주의·경고·긴급 카드 바탕 — 대시보드 대상자 카드와 같은 값(라이트), 다크는 기존 색.
+  Color get _alertBackground {
     final dark = AppColors.isDark;
     return switch (_displayLevel) {
-      _DisplayLevel.urgent  => dark ? const Color(0xFF4E0000) : const Color(0xFFFFEBEE),
-      _DisplayLevel.warning => dark ? const Color(0xFF4E2000) : const Color(0xFFFFE0B2),
-      _DisplayLevel.caution => dark ? const Color(0xFF2E2E00) : const Color(0xFFFFF9C4),
-      _DisplayLevel.info    => item.isBatteryRelated
-          ? (dark ? const Color(0xFF2A1540) : const Color(0xFFEDE7F6))
-          : (dark ? const Color(0xFF1A2540) : const Color(0xFFE3F2FD)),
-      _DisplayLevel.normal  => dark ? const Color(0xFF0A3A2A) : const Color(0xFFE8F5E9),
+      _DisplayLevel.urgent  => dark ? const Color(0xFF4E0000) : const Color(0xFFFFDCE0),
+      _DisplayLevel.warning => dark ? const Color(0xFF4E2000) : const Color(0xFFFFDDB2),
+      _ => dark ? const Color(0xFF2E2E00) : const Color(0xFFFFF4B8),
     };
   }
 

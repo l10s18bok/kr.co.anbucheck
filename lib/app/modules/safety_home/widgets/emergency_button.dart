@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:anbucheck/app/core/theme/app_colors.dart';
 import 'package:get/get.dart';
 import 'package:anbucheck/app/modules/safety_home/widgets/solid_action_button.dart';
 
@@ -42,10 +43,9 @@ class EmergencyButton extends StatelessWidget {
       gradientBegin: Alignment.bottomLeft,
       gradientEnd: Alignment.topRight,
       borderColor: const Color(0xFF571818),
-      // 아이콘 배지만 흰색으로 뒤집어 아이콘 자체를 붉은색으로 강조한다.
-      // (라벨은 붉은 배경 위 붉은 글씨가 되어 읽히지 않으므로 흰색 유지)
-      iconBackgroundColor: Colors.white,
-      iconColor: const Color(0xFF8F3030),
+      // 종이 디자인(2026-12-12): 안부 홈 [도움이 필요해요]와 같은 진홍 테두리(굵게) — 채움 없음.
+      foregroundColor: AppColors.isDark ? const Color(0xFFFF7A8F) : const Color(0xFFB0213A),
+      borderWidth: PaperStyle.lineStrong,
       descriptionMaxLines: descriptionMaxLines,
       isBusy: isSending,
       enabled: enabled,

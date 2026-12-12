@@ -17,12 +17,10 @@ import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_role.d
 import 'package:anbucheck/app/modules/safety_home/controllers/subject_home_controller.dart';
 import 'package:anbucheck/app/modules/safety_home/widgets/activity_permission_warning.dart';
 import 'package:anbucheck/app/modules/safety_home/widgets/battery_optimization_warning.dart';
-import 'package:anbucheck/app/modules/safety_home/widgets/check_state_card.dart';
-import 'package:anbucheck/app/modules/safety_home/widgets/emergency_button.dart';
+import 'package:anbucheck/app/modules/safety_home/widgets/day_orbit_widgets.dart';
+import 'package:anbucheck/app/modules/safety_home/widgets/fit_to_height.dart';
 import 'package:anbucheck/app/modules/safety_home/widgets/invite_code_share_card.dart';
 import 'package:anbucheck/app/modules/safety_home/widgets/location_permission_warning.dart';
-import 'package:anbucheck/app/modules/safety_home/widgets/manual_report_button.dart';
-import 'package:anbucheck/app/modules/safety_home/widgets/schedule_row_button.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 
 /// 안전 홈 페이지 — S 모드와 G+S 모드 통합 페이지
@@ -45,7 +43,8 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
 
     final scaffold = Scaffold(
       key: isSubject ? scaffoldKey : null,
-      backgroundColor: AppColors.surface,
+      // 이 화면만 밝은 노랑 바탕(2026-12-12) — 다크는 공통 바탕
+      backgroundColor: PaperStyle.background,
       drawer: isSubject ? _buildDrawer(scaffoldKey) : null,
       appBar: _buildAppBar(scaffoldKey, isSubject),
       body: _buildBody(isSubject),
@@ -172,28 +171,41 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
   // ── Body ──────────────────────────────────────────────────────────
 
   Widget _buildBody(bool isSubject) {
+    // 광고는 스크롤 밖 맨 아래에 고정 — 내용 길이·스크롤 위치와 무관하게 항상 보이게(2026-12-12).
     return SafeArea(
-      child: RefreshIndicator(
+      child: Column(
+        children: [
+          // 내용이 화면 높이를 넘으면 모든 상자를 같은 비율로 줄여 한 화면에 맞춘다(FitToHeight, 2026-12-12).
+          // 새로고침(당겨서)은 그대로 되도록 스크롤 뷰 안에 화면 높이만 한 상자를 둔다.
+          Expanded(child: LayoutBuilder(builder: (context, box) => RefreshIndicator(
         onRefresh: controller.pullToRefresh,
         color: const Color(0xFF00685E),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.symmetric(horizontal: AppSpacing.horizontalMargin),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: SizedBox(
+            height: box.maxHeight,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: FitToHeight(
+          // 남는 높이는 FitGrow 상자(안전 코드·궤도·보고·긴급)가 각자 높이 비율로 나눠 가진다.
+          child: FitColumn(
             children: [
               SizedBox(height: AppSpacing.vxs),
 
               // 헤더 텍스트
-              Obx(() => Text(
-                    'subject_home_share_title'.tr,
-                    style: AppTextTheme.headlineMedium(
-                      color: Get.find<ThemeService>().isDarkMode.value
-                          ? const Color(0xFF80CBC4)
-                          : const Color(0xFF00685E),
-                    ),
-                  )),
-              SizedBox(height: AppSpacing.vsm),
+              Obx(() {
+                Get.find<ThemeService>().isDarkMode.value; // 테마 전환 시 다시 그리기
+                return OneLineText(
+                  'subject_home_share_title'.tr,
+                  // 줄 높이 여백을 없애 글자 아래 간격이 다른 박스 간격과 같게 보이게 한다(2026-12-12)
+                  style: AppTextTheme.headlineSmall(color: AppColors.onSurface, fw: FontWeight.w800)
+                      .copyWith(height: 1.0),
+                );
+              }),
+              // 박스 사이 간격은 모두 AppSpacing.vmd 하나로 같게 둔다(2026-12-12 사용자 요청) —
+              // 경고 박스도 자기 위·아래 여백을 같은 값으로 갖는다.
+              SizedBox(height: AppSpacing.vmd),
 
               // 배터리 사용 제한 해제 권장 (S/G+S 공통, Android 전용)
               // 제한 없음 상태이거나 iOS면 SizedBox.shrink로 공간 미사용
@@ -204,75 +216,67 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
                   )),
 
               // 안전코드 공유 카드
-              Obx(() => InviteCodeShareCard(
+              FitGrow(child: Obx(() => InviteCodeShareCard(
                     inviteCode: controller.inviteCode,
                     isDark: Get.find<ThemeService>().isDarkMode.value,
                     onCopy: controller.copyInviteCode,
                     onShare: controller.shareInviteCode,
-                  )),
+                  ))),
 
               // 활동 권한 거부 경고 (양쪽 공통 — S 누락 위젯이 통합으로 자동 적용)
               Obx(() => ActivityPermissionWarning(
                     denied: controller.activityPermissionDenied.value,
                     onTap: controller.requestActivityPermissionAgain,
                   )),
-              SizedBox(height: AppSpacing.vlg),
+              SizedBox(height: AppSpacing.vmd),
 
-              // 안부 확인 상태 카드
-              Obx(() => CheckStateCard(
+              // 안부 시각 시계 + 상태 + 시각 변경(항상 활성)을 한 카드에.
+              // 알림 탭 강조(테두리 깜빡임·흔들림)는 없앴다(2026-12-12 사용자 결정 — 이 화면 애니메이션은 시계 바늘 하나).
+              FitGrow(child: Obx(() => DayOrbitCard(
                     state: controller.checkCardState,
                     title: controller.checkCardTitle,
                     body: controller.checkCardBody,
-                    isDark: Get.find<ThemeService>().isDarkMode.value,
-                  )),
-              SizedBox(height: AppSpacing.vlg),
+                    hour: controller.heartbeatHour.value,
+                    minute: controller.heartbeatMinute.value,
+                    heartbeatTime: controller.heartbeatTime.value,
+                    onScheduleTap: controller.showTimePickerDialog,
+                  ))),
+              SizedBox(height: AppSpacing.vmd),
 
-              // 안부 확인 시각 변경 — **항상 활성**(보고/긴급과 달리 게이팅하지 않는다).
-              // 이건 누군가에게 무엇을 보내는 동작이 아니라 설정이라, 보호자가 0명이어도
-              // 오해를 만들 여지가 없다. 게다가 이 스케줄은 보호자 유무와 무관하게 이미
-              // 동작 중이다(WorkManager 발화 → heartbeat 전송 → 걸음수 이력 적재) —
-              // 이미 적용 중인 값을 못 바꾸게 막는 게 오히려 앞뒤가 안 맞는다.
-              // ⚠️ 되돌리지 말 것: 막아두면 "연결부터 하고 설정은 나중에"를 강제하게 되고,
-              // 야간 노동자가 기본값 18:00인 채로 보호자를 연결하면 그 시각엔 자고 있어
-              // steps=0 + 화면 꺼짐 → suspicious=true → **보호자의 첫 알림이 거짓 경고**가 된다.
-              Obx(
-                () => ScheduleRowButton(
-                  heartbeatTime: controller.heartbeatTime.value,
-                  enabled: true,
-                  isDark: Get.find<ThemeService>().isDarkMode.value,
-                  onTap: controller.showTimePickerDialog,
-                ),
-              ),
-              SizedBox(height: AppSpacing.vlg),
-
-              // 안전 보고 버튼 — 연결된 보호자가 있을 때만 활성 (구독 무관)
-              Obx(() => ManualReportButton(
+              // 안전 보고 — 연결된 보호자가 있을 때만 활성 (구독 무관)
+              FitGrow(child: Obx(() => PulseActionButton(
                     isReporting: controller.isReporting.value,
                     enabled: _isReportEnabled,
-                    isDark: Get.find<ThemeService>().isDarkMode.value,
                     onPressed: controller.reportNow,
-                  )),
-              SizedBox(height: AppSpacing.vlg),
+                  ))),
+              SizedBox(height: AppSpacing.vmd),
 
-              // 긴급 도움 요청 버튼 — enabled 조건 동일
-              Obx(() => EmergencyButton(
+              // 긴급 도움 요청 — enabled 조건 동일
+              FitGrow(child: Obx(() => SosActionButton(
                     isSending: controller.isSendingEmergency.value,
                     enabled: _isReportEnabled,
                     onPressed: () => _showEmergencyConfirm(),
-                  )),
+                  ))),
 
               // 위치 권한 경고 (양쪽 공통)
               Obx(() => LocationPermissionWarning(
                     denied: controller.locationPermissionDenied.value,
                     onTap: controller.requestLocationPermissionAgain,
                   )),
-              SizedBox(height: AppSpacing.vlg),
-
-              const BannerAdWidget(),
-              SizedBox(height: AppSpacing.vlg),
+              SizedBox(height: AppSpacing.vsm),
             ],
           ),
+              ),
+            ),
+          ),
         ),
+      ))),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+                AppSpacing.horizontalMargin, AppSpacing.vxs, AppSpacing.horizontalMargin, AppSpacing.vxs),
+            child: const BannerAdWidget(),
+          ),
+        ],
       ),
     );
   }

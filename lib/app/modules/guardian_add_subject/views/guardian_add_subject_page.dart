@@ -58,7 +58,8 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                   children: [
                     Text(
                       'add_subject_guide_title'.tr,
-                      style: AppTextTheme.headlineLarge(),
+                      // 24 → 20(2026-12-12, 사용자 요청) — 굵기는 그대로.
+                      style: AppTextTheme.headlineMedium(fw: FontWeight.w700),
                     ),
                     SizedBox(height: AppSpacing.sm),
                     Text(
@@ -81,12 +82,16 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // 고유 코드 입력
-                    Text(
-                      'add_subject_code_label'.tr,
-                      key: controller.codeKey,
-                      style: AppTextTheme.labelMedium(
-                        color: AppColors.onSurface,
-                        fw: FontWeight.w600,
+                    _StepLabel(
+                      step: 1,
+                      done: () => controller.isCodeValid,
+                      child: Text(
+                        'add_subject_code_label'.tr,
+                        key: controller.codeKey,
+                        style: AppTextTheme.labelMedium(
+                          color: AppColors.onSurface,
+                          fw: FontWeight.w700,
+                        ),
                       ),
                     ),
                     SizedBox(height: AppSpacing.sm),
@@ -97,7 +102,9 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                       textInputAction: TextInputAction.next,
                       onSubmitted: (_) => controller.aliasFocus.requestFocus(),
                       onChanged: controller.onCodeChanged,
-                      style: AppTextTheme.bodyLarge(),
+                      // 안전 코드는 안부 홈 코드 카드처럼 굵고 자간을 벌려 한 글자씩 읽히게.
+                      style: AppTextTheme.bodyLarge(fw: FontWeight.w700)
+                          .copyWith(letterSpacing: 2),
                       keyboardType: TextInputType.visiblePassword,
                       textCapitalization: TextCapitalization.characters,
                       autocorrect: false,
@@ -116,23 +123,21 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                         hintText: '123-4567',
                         hintStyle: AppTextTheme.bodyLarge(
                           color: AppColors.textTertiary,
-                        ),
+                        ).copyWith(letterSpacing: 2),
                         filled: true,
-                        fillColor: GuardianPalette.card,
+                        fillColor: Colors.transparent, // 종이 디자인: 입력칸도 채움 없이 테두리만
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12.r),
                           borderSide: BorderSide(
-                            color: AppColors.outlineVariant.withValues(
-                              alpha: 0.3,
-                            ),
+                            color: PaperStyle.neutralLine,
+                            width: PaperStyle.line,
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12.r),
                           borderSide: BorderSide(
-                            color: AppColors.outlineVariant.withValues(
-                              alpha: 0.3,
-                            ),
+                            color: PaperStyle.neutralLine,
+                            width: PaperStyle.line,
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
@@ -166,12 +171,16 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                     SizedBox(height: AppSpacing.sp6),
 
                     // 대상자 별칭
-                    Text(
-                      'add_subject_alias_label'.tr,
-                      key: controller.aliasKey,
-                      style: AppTextTheme.labelMedium(
-                        color: AppColors.onSurface,
-                        fw: FontWeight.w600,
+                    _StepLabel(
+                      step: 2,
+                      done: () => controller.isAliasValid,
+                      child: Text(
+                        'add_subject_alias_label'.tr,
+                        key: controller.aliasKey,
+                        style: AppTextTheme.labelMedium(
+                          color: AppColors.onSurface,
+                          fw: FontWeight.w700,
+                        ),
                       ),
                     ),
                     SizedBox(height: AppSpacing.sm),
@@ -192,21 +201,19 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                           color: AppColors.textTertiary,
                         ),
                         filled: true,
-                        fillColor: GuardianPalette.card,
+                        fillColor: Colors.transparent, // 종이 디자인: 입력칸도 채움 없이 테두리만
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12.r),
                           borderSide: BorderSide(
-                            color: AppColors.outlineVariant.withValues(
-                              alpha: 0.3,
-                            ),
+                            color: PaperStyle.neutralLine,
+                            width: PaperStyle.line,
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12.r),
                           borderSide: BorderSide(
-                            color: AppColors.outlineVariant.withValues(
-                              alpha: 0.3,
-                            ),
+                            color: PaperStyle.neutralLine,
+                            width: PaperStyle.line,
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
@@ -221,12 +228,16 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                     SizedBox(height: AppSpacing.sp6),
 
                     // 대상자 연락처 (선택)
-                    Text(
-                      'add_subject_phone_label'.tr,
-                      key: controller.phoneKey,
-                      style: AppTextTheme.labelMedium(
-                        color: AppColors.onSurface,
-                        fw: FontWeight.w600,
+                    _StepLabel(
+                      step: 3,
+                      done: null,
+                      child: Text(
+                        'add_subject_phone_label'.tr,
+                        key: controller.phoneKey,
+                        style: AppTextTheme.labelMedium(
+                          color: AppColors.onSurface,
+                          fw: FontWeight.w700,
+                        ),
                       ),
                     ),
                     SizedBox(height: AppSpacing.sm),
@@ -251,21 +262,19 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                           color: AppColors.textTertiary,
                         ),
                         filled: true,
-                        fillColor: GuardianPalette.card,
+                        fillColor: Colors.transparent, // 종이 디자인: 입력칸도 채움 없이 테두리만
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12.r),
                           borderSide: BorderSide(
-                            color: AppColors.outlineVariant.withValues(
-                              alpha: 0.3,
-                            ),
+                            color: PaperStyle.neutralLine,
+                            width: PaperStyle.line,
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12.r),
                           borderSide: BorderSide(
-                            color: AppColors.outlineVariant.withValues(
-                              alpha: 0.3,
-                            ),
+                            color: PaperStyle.neutralLine,
+                            width: PaperStyle.line,
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
@@ -307,16 +316,19 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                           onPressed: controller.isFormValid
                               ? controller.connectSubject
                               : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF4355B9),
-                            disabledBackgroundColor: const Color(
-                              0xFF4355B9,
-                            ).withValues(alpha: 0.3),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16.r),
-                            ),
-                            elevation: 0,
+                          // 종이 디자인(2026-12-12): 채움 없이 테두리에만 버튼 색, 글자는 검정 계열
+                          style: ButtonStyle(
+                            backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+                            elevation: const WidgetStatePropertyAll(0),
+                            shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+                            foregroundColor: WidgetStateProperty.resolveWith((st) =>
+                                st.contains(WidgetState.disabled) ? AppColors.textTertiary : AppColors.onSurface),
+                            iconColor: WidgetStateProperty.resolveWith((st) =>
+                                st.contains(WidgetState.disabled) ? AppColors.textTertiary : GuardianPalette.accent),
+                            shape: WidgetStateProperty.resolveWith((st) => PaperStyle.buttonShape(
+                                  st.contains(WidgetState.disabled) ? AppColors.outlineVariant : GuardianPalette.accent,
+                                  radius: 16.r,
+                                )),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -351,6 +363,43 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
         ),
         bottomNavigationBar: const GuardianBottomNav(currentIndex: 1),
       ),
+    );
+  }
+}
+
+/// 입력 단계 라벨 — 번호 동그라미 + 라벨(종이 디자인, 2026-12-12).
+/// [done]이 참이 되면 번호가 체크로 바뀌어 "이 칸은 됐다"를 보여 준다(연락처처럼 선택 칸은 null).
+class _StepLabel extends StatelessWidget {
+  final int step;
+  final bool Function()? done;
+  final Widget child;
+
+  const _StepLabel({required this.step, required this.done, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = GuardianPalette.accent;
+    Widget badge(bool ok) => AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: 22.w,
+          height: 22.w,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: ok ? accent : PaperStyle.iconTint(accent),
+            border: Border.all(color: accent, width: PaperStyle.line),
+          ),
+          child: ok
+              ? Icon(Icons.check_rounded, size: 14.w, color: AppColors.isDark ? const Color(0xFF1A1C1C) : Colors.white)
+              : Text('$step',
+                  style: AppTextTheme.labelSmall(color: accent, fw: FontWeight.w800)),
+        );
+    return Row(
+      children: [
+        done == null ? badge(false) : Obx(() => badge(done!())),
+        SizedBox(width: 8.w),
+        Flexible(child: child),
+      ],
     );
   }
 }

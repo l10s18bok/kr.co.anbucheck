@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:anbucheck/app/core/services/theme_service.dart';
+import 'package:anbucheck/app/core/widgets/glow_widgets.dart';
 import 'package:anbucheck/app/core/theme/app_colors.dart';
 import 'package:anbucheck/app/core/theme/app_spacing.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
@@ -137,10 +138,8 @@ class GsSwitchMockup extends StatelessWidget {
         Container(
           width: double.infinity,
           padding: EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(16.r),
-          ),
+          // 종이 디자인(2026-12-12): 채움 없이 메뉴 색(인디고) 얇은 테두리
+          decoration: PaperStyle.box(line: const Color(0xFF4355B9), radius: 16.r),
           child: Row(
             children: [
               Icon(Icons.family_restroom_rounded,
@@ -173,15 +172,16 @@ class AddSubjectMockup extends StatelessWidget {
     return InputDecoration(
       hintText: hintText,
       hintStyle: AppTextTheme.bodyLarge(color: AppColors.textTertiary),
+      // 종이 디자인(2026-12-12): 실제 대상자 연결 화면과 같은 채움 없는 입력칸
       filled: true,
-      fillColor: AppColors.surfaceContainerLowest,
+      fillColor: Colors.transparent,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12.r),
-        borderSide: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+        borderSide: BorderSide(color: PaperStyle.neutralLine, width: PaperStyle.line),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12.r),
-        borderSide: BorderSide(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+        borderSide: BorderSide(color: PaperStyle.neutralLine, width: PaperStyle.line),
       ),
     );
   }
@@ -193,21 +193,18 @@ class AddSubjectMockup extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'add_subject_code_label'.tr,
-            style: AppTextTheme.labelMedium(color: AppColors.onSurface, fw: FontWeight.w600),
-          ),
+          _MockStepLabel(step: 1, label: 'add_subject_code_label'.tr),
           SizedBox(height: AppSpacing.sm),
           TextField(
             readOnly: true,
-            style: AppTextTheme.bodyLarge(),
-            decoration: _decoration(hintText: '123-4567'),
+            style: AppTextTheme.bodyLarge(fw: FontWeight.w700).copyWith(letterSpacing: 2),
+            decoration: _decoration(hintText: '123-4567').copyWith(
+              hintStyle: AppTextTheme.bodyLarge(color: AppColors.textTertiary)
+                  .copyWith(letterSpacing: 2),
+            ),
           ),
           SizedBox(height: AppSpacing.sp6),
-          Text(
-            'add_subject_alias_label'.tr,
-            style: AppTextTheme.labelMedium(color: AppColors.onSurface, fw: FontWeight.w600),
-          ),
+          _MockStepLabel(step: 2, label: 'add_subject_alias_label'.tr),
           SizedBox(height: AppSpacing.sm),
           TextField(
             readOnly: true,
@@ -220,16 +217,18 @@ class AddSubjectMockup extends StatelessWidget {
             height: 56.h,
             child: ElevatedButton(
               onPressed: _noop,
+              // 종이 디자인: 실제 화면의 활성 버튼과 같은 채움 없는 강조색 테두리
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4355B9),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
+                backgroundColor: Colors.transparent,
+                foregroundColor: AppColors.onSurface,
+                shadowColor: Colors.transparent,
+                shape: PaperStyle.buttonShape(GuardianPalette.accent, radius: 16.r),
                 elevation: 0,
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.link_rounded, size: 20.w),
+                  Icon(Icons.link_rounded, size: 20.w, color: GuardianPalette.accent),
                   SizedBox(width: 8.w),
                   Text('add_subject_connect'.tr, style: AppTextTheme.labelLarge()),
                 ],
@@ -306,7 +305,7 @@ class _NotificationsPreviewMockupState extends State<NotificationsPreviewMockup>
                 bodyKey: 'noti_caution_suspicious_body',
                 icon: Icons.info_rounded,
                 color: Color(0xFFFFC107),
-                backgroundColor: Color(0xFFFFF9C4),
+                alert: true,
               )),
         ),
         SizedBox(height: AppSpacing.md),
@@ -319,7 +318,6 @@ class _NotificationsPreviewMockupState extends State<NotificationsPreviewMockup>
                 bodyParams: {'steps': NumberText.format(3482)},
                 icon: Icons.directions_walk_rounded,
                 color: const Color(0xFF4355B9),
-                backgroundColor: const Color(0xFFE3F2FD),
               )),
         ),
       ],
@@ -343,7 +341,9 @@ class _MiniNotificationCard extends StatelessWidget {
   final Map<String, String>? bodyParams;
   final IconData icon;
   final Color color;
-  final Color backgroundColor;
+
+  /// 주의·경고·긴급 — 실제 알림 카드처럼 옅은 등급 바탕 + 왼쪽 굵은 테두리.
+  final bool alert;
 
   const _MiniNotificationCard({
     required this.labelKey,
@@ -351,7 +351,7 @@ class _MiniNotificationCard extends StatelessWidget {
     this.bodyParams,
     required this.icon,
     required this.color,
-    required this.backgroundColor,
+    this.alert = false,
   });
 
   @override
@@ -359,10 +359,19 @@ class _MiniNotificationCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(16.r),
-      ),
+      // 종이 디자인(2026-12-12): guardian_notifications_page._NotificationCard와 같은 문법
+      decoration: alert
+          ? BoxDecoration(
+              color: AppColors.isDark ? const Color(0xFF2E2E00) : const Color(0xFFFFF4B8),
+              borderRadius: BorderRadius.circular(16.r),
+              border: Border(
+                left: BorderSide(color: color, width: 4.w),
+                top: BorderSide(color: color, width: PaperStyle.lineStrong),
+                right: BorderSide(color: color, width: PaperStyle.lineStrong),
+                bottom: BorderSide(color: color, width: PaperStyle.lineStrong),
+              ),
+            )
+          : PaperStyle.box(line: color, radius: 16.r),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -370,7 +379,7 @@ class _MiniNotificationCard extends StatelessWidget {
             width: 32.w,
             height: 32.w,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
+              color: PaperStyle.iconTint(color),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, size: 18.w, color: color),
@@ -439,9 +448,44 @@ class GsEnableMockup extends StatelessWidget {
       foregroundColor: accent,
       iconBackgroundColor: SolidActionButton.tonalBadge(isDark),
       iconColor: accent,
+      // 바탕 투명 + 테두리를 따라 도는 빛(2026-12-12 사용자 요청) — 청록 계열.
+      runningBorder: GlowPalette.gradientOf(GlowTone.success, dark: isDark),
       isBusy: false,
       enabled: true,
       onPressed: _noop,
+    );
+  }
+}
+
+/// 대상자 연결 화면의 단계 라벨(번호 동그라미 + 라벨) 복제 — 목업은 입력이 없어 번호만 보인다.
+class _MockStepLabel extends StatelessWidget {
+  final int step;
+  final String label;
+  const _MockStepLabel({required this.step, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = GuardianPalette.accent;
+    return Row(
+      children: [
+        Container(
+          width: 22.w,
+          height: 22.w,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: PaperStyle.iconTint(accent),
+            border: Border.all(color: accent, width: PaperStyle.line),
+          ),
+          child: Text('$step',
+              style: AppTextTheme.labelSmall(color: accent, fw: FontWeight.w800)),
+        ),
+        SizedBox(width: 8.w),
+        Flexible(
+          child: Text(label,
+              style: AppTextTheme.labelMedium(color: AppColors.onSurface, fw: FontWeight.w700)),
+        ),
+      ],
     );
   }
 }

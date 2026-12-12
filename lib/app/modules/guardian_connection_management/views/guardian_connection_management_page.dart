@@ -14,6 +14,7 @@ import 'package:anbucheck/app/core/utils/back_press_handler.dart';
 import 'package:anbucheck/app/core/utils/time_utils.dart';
 import 'package:anbucheck/app/core/widgets/guardian_bottom_nav.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
+import 'package:anbucheck/app/core/widgets/mini_clock_face.dart';
 import 'package:anbucheck/app/core/utils/duo_right_inset.dart';
 
 /// 보호자 연결 관리 페이지 — 시안 _4 기준
@@ -477,12 +478,8 @@ class _SubjectListTile extends StatelessWidget {
             horizontal: AppSpacing.lg,
             vertical: AppSpacing.md,
           ),
-          decoration: BoxDecoration(
-            color: GuardianPalette.card,
-            borderRadius: BorderRadius.circular(16.r),
-            // 사용자 요청(2026-12-08)으로 카드 테두리를 둔다 — 디자인 시스템의 "1px 경계 금지" 예외.
-            border: Border.all(color: GuardianPalette.cardBorder),
-          ),
+          // 종이 디자인(2026-12-12): 채움 없이 보호자 강조색 얇은 테두리만
+          decoration: PaperStyle.box(line: accent, radius: 16.r),
           child: Row(
             // 사람 아이콘은 카드 높이의 가운데에.
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -494,19 +491,30 @@ class _SubjectListTile extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // 종이 디자인(2026-12-12): 기기가 연결된 대상자는 사람 아이콘 대신
+                    // 그 사람의 안부 시각을 가리키는 작은 시계(안부 홈 시계와 같은 문법).
+                    // 기기가 없으면 시각도 없으니 사람 아이콘 그대로.
+                    if (hasDevice)
+                      MiniClockFace(
+                        hour: heartbeatHour,
+                        minute: heartbeatMinute,
+                        size: 48.r,
+                        color: accent,
+                      )
+                    else
                     // 바깥 테두리 — 아이콘과 같은 강조색을 옅게.
                     Container(
                       padding: EdgeInsets.all(2.r),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: accent.withValues(alpha: 0.45),
-                          width: 1.5,
+                          color: accent,
+                          width: PaperStyle.line,
                         ),
                       ),
                       child: CircleAvatar(
                         radius: 22.r,
-                        backgroundColor: GuardianPalette.cardRaised,
+                        backgroundColor: PaperStyle.iconTint(accent),
                         // 사람 아이콘·안전코드는 눈에 띄게 보호자 강조색으로.
                         child: Icon(Icons.person, size: 24.w, color: accent),
                       ),
@@ -541,9 +549,10 @@ class _SubjectListTile extends StatelessWidget {
                       SizedBox(height: 2.h),
                       Text(
                         _timeLabel,
-                        // 보고시각은 보조 정보 — 눈에 띄지 않는 비활성 톤.
+                        // 보고시각 — 왼쪽 시계와 짝을 이루므로 읽히는 톤으로 한 단계 올린다.
                         style: AppTextTheme.bodySmall(
-                          color: AppColors.textTertiary,
+                          color: AppColors.onSurfaceVariant,
+                          fw: FontWeight.w600,
                         ),
                       ),
                     ],

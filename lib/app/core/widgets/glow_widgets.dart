@@ -194,9 +194,24 @@ class GlowPillButton extends StatefulWidget {
     this.height = 64,
     this.fontSize = 17,
     this.expand = true,
+    this.colors,
+    this.foreground,
+    this.icon,
+    this.maxLines = 2,
   });
 
   final String label;
+
+  /// 톤 대신 쓸 그라데이션 색(예: 대시보드 카드의 주의·경고·긴급 색). 없으면 [tone]을 따른다.
+  final List<Color>? colors;
+
+  /// [colors]를 줄 때의 글자·아이콘 색. 없으면 [tone] 기준.
+  final Color? foreground;
+
+  /// 글자 앞 아이콘(선택).
+  final IconData? icon;
+
+  final int maxLines;
   final VoidCallback? onPressed;
   final GlowTone tone;
   final double height;
@@ -222,16 +237,26 @@ class _GlowPillButtonState extends State<GlowPillButton> with SingleTickerProvid
   @override
   Widget build(BuildContext context) {
     final dark = AppColors.isDark;
-    final colors = GlowPalette.gradientOf(widget.tone, dark: dark);
-    final fg = GlowPalette.onGradient(widget.tone, dark: dark);
+    final colors = widget.colors ?? GlowPalette.gradientOf(widget.tone, dark: dark);
+    final fg = widget.foreground ?? GlowPalette.onGradient(widget.tone, dark: dark);
     final radius = BorderRadius.circular(widget.height / 2);
-    final label = Text(
+    final text = Text(
       widget.label,
       textAlign: TextAlign.center,
-      maxLines: 2,
+      maxLines: widget.maxLines,
       overflow: TextOverflow.ellipsis,
       style: TextStyle(color: fg, fontSize: widget.fontSize, fontWeight: FontWeight.w800, height: 1.2),
     );
+    final Widget label = widget.icon == null
+        ? text
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(widget.icon, size: widget.fontSize * 1.3, color: fg),
+              SizedBox(width: widget.fontSize * 0.4),
+              Flexible(child: text),
+            ],
+          );
     return Container(
       constraints: BoxConstraints(minHeight: widget.height, minWidth: widget.expand ? double.infinity : 0),
       decoration: BoxDecoration(
@@ -292,6 +317,114 @@ class _GlowPillButtonState extends State<GlowPillButton> with SingleTickerProvid
       ),
     );
   }
+}
+
+/// 테두리를 따라 도는 빛 — 자식 위에 둥근 사각 테두리를 그리고, 그 위로 밝은 빛 한 줄기가 계속 돈다
+/// (설정의 「내 안전 코드 확인」, 2026-12-12 사용자 요청). 바탕은 칠하지 않는다.
+class RunningBorder extends StatefulWidget {
+  const RunningBorder({
+    super.key,
+    required this.child,
+    required this.colors,
+    required this.radius,
+    this.baseColor,
+    this.baseWidth = 0.4,
+    this.strokeWidth = 2,
+    this.period = const Duration(milliseconds: 3200),
+  });
+
+  final Widget child;
+
+  /// 도는 빛줄기 색(꼬리 → 머리 순).
+  final List<Color> colors;
+  final double radius;
+
+  /// 빛이 지나가지 않는 곳의 얇은 테두리 색(없으면 [colors]의 첫 색을 옅게).
+  final Color? baseColor;
+  final double baseWidth;
+  final double strokeWidth;
+  final Duration period;
+
+  @override
+  State<RunningBorder> createState() => _RunningBorderState();
+}
+
+class _RunningBorderState extends State<RunningBorder> with SingleTickerProviderStateMixin {
+  late final AnimationController _loop = AnimationController(vsync: this, duration: widget.period)..repeat();
+
+  @override
+  void dispose() {
+    _loop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      foregroundPainter: _RunningBorderPainter(
+        progress: _loop,
+        colors: widget.colors,
+        radius: widget.radius,
+        baseColor: widget.baseColor ?? widget.colors.first.withValues(alpha: 0.5),
+        baseWidth: widget.baseWidth,
+        strokeWidth: widget.strokeWidth,
+      ),
+      child: widget.child,
+    );
+  }
+}
+
+class _RunningBorderPainter extends CustomPainter {
+  _RunningBorderPainter({
+    required this.progress,
+    required this.colors,
+    required this.radius,
+    required this.baseColor,
+    required this.baseWidth,
+    required this.strokeWidth,
+  }) : super(repaint: progress);
+
+  final Animation<double> progress;
+  final List<Color> colors;
+  final double radius;
+  final Color baseColor;
+  final double baseWidth;
+  final double strokeWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(rect.deflate(strokeWidth / 2), Radius.circular(radius));
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = baseWidth
+        ..color = baseColor,
+    );
+    // 빛줄기 — 전체 둘레의 약 30%, 꼬리는 투명에서 시작해 머리에서 가장 밝다.
+    final tail = colors.first.withValues(alpha: 0);
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round
+        ..shader = SweepGradient(
+          colors: [tail, ...colors, tail],
+          stops: [
+            0.0,
+            for (var i = 0; i < colors.length; i++) 0.12 + 0.18 * (i + 1) / colors.length,
+            0.301,
+          ],
+          transform: GradientRotation(progress.value * 2 * math.pi),
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RunningBorderPainter old) =>
+      old.colors != colors || old.baseColor != baseColor || old.radius != radius;
 }
 
 /// 남은 시간 막대 — [duration] 동안 가득 찬 상태에서 0으로 줄어든다.

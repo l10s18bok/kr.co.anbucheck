@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:anbucheck/app/core/theme/app_colors.dart';
 import 'package:anbucheck/app/core/theme/app_spacing.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
+import 'package:anbucheck/app/core/widgets/glow_widgets.dart';
 
 /// 안전 홈의 "동작(버튼)" 언어를 담당하는 공통 솔리드 버튼.
 ///
@@ -109,103 +110,119 @@ class SolidActionButton extends StatelessWidget {
     this.iconColor,
     this.labelMaxLines = 2,
     this.descriptionMaxLines = 2,
+    this.borderWidth = PaperStyle.line,
+    this.runningBorder,
     required this.isBusy,
     required this.enabled,
     required this.onPressed,
   });
 
+  /// 테두리 두께 — 기본 [PaperStyle.line], 긴급만 [PaperStyle.lineStrong]
+  final double borderWidth;
+
+  /// 주면 테두리를 따라 빛줄기가 도는 효과(바탕은 투명 그대로) — 설정의 「내 안전 코드 확인」,
+  /// 2026-12-12 사용자 요청. 비활성·진행 중에는 평소 종이 모양.
+  final List<Color>? runningBorder;
+
   @override
   Widget build(BuildContext context) {
+    // 종이 디자인(2026-12-12): 채움·그라데이션 없이 **버튼 색은 테두리에만**, 글자는 검정 계열,
+    // 아이콘 원만 그 색 10% 옅은 채움. 버튼 색 = foregroundColor(톤 버튼) 또는 gradient 첫 색(긴급).
+    // gradient·iconBackgroundColor는 더 이상 칠하지 않는다(호출부 호환을 위해 매개변수만 남김).
     final disabled = !enabled || isBusy;
     final radius = BorderRadius.circular(12.r);
-    final foreground = disabled
+    final tone = foregroundColor ?? gradient.first;
+    final line = disabled ? AppColors.outlineVariant : tone;
+    final labelColor = disabled ? AppColors.textTertiary : AppColors.onSurface;
+    final descColor = disabled
         ? AppColors.textTertiary
-        : (foregroundColor ?? Colors.white);
-    // 비활성일 때는 강조 지정을 무시하고 회색 톤으로 통일한다.
-    final badgeFill = disabled
-        ? Colors.transparent
-        : (iconBackgroundColor ?? Colors.white.withValues(alpha: 0.18));
-    final badgeForeground =
-        disabled ? AppColors.textTertiary : (iconColor ?? Colors.white);
+        : AppColors.onSurfaceVariant;
+    final badgeFill = disabled ? Colors.transparent : PaperStyle.iconTint(tone);
+    final badgeForeground = disabled
+        ? AppColors.textTertiary
+        : (iconColor ?? tone);
 
-    return Material(
+    final button = Material(
       color: Colors.transparent,
       child: Ink(
         decoration: BoxDecoration(
-          gradient: disabled
-              ? null
-              : LinearGradient(
-                  colors: gradient,
-                  // 기본은 히어로 카드와 같은 대각선(좌상→우하) — 좌우 방향보다
-                  // 이동 거리가 길어 색 변화가 눈에 들어온다.
-                  // 단색 채움(톤 버튼)은 영향 없음.
-                  begin: gradientBegin ?? Alignment.topLeft,
-                  end: gradientEnd ?? Alignment.bottomRight,
-                ),
-          color: disabled ? AppColors.surfaceContainerHigh : null,
+          color: Colors.transparent,
           borderRadius: radius,
-          border: Border.all(
-            color: disabled ? AppColors.outlineVariant : borderColor,
-            width: 1.5,
-          ),
+          border: Border.all(color: line, width: borderWidth),
         ),
         child: InkWell(
           borderRadius: radius,
           onTap: disabled ? null : onPressed,
-          child: Container(
-            // 디자인 시스템 최소 버튼 높이(64px) 보장
-            constraints: BoxConstraints(minHeight: minHeight),
-            padding: EdgeInsets.symmetric(
-              vertical: 14.h,
-              horizontal: iconGap,
-            ),
-            child: Row(
+          child: _content(
+            badgeFill: badgeFill,
+            badgeForeground: badgeForeground,
+            labelColor: labelColor,
+            descColor: descColor,
+          ),
+        ),
+      ),
+    );
+    if (runningBorder == null || disabled) return button;
+    return RunningBorder(
+      colors: runningBorder!,
+      radius: 12.r,
+      // 얇은 기본 테두리는 아래 Ink가 이미 그린다 — 여기서는 빛줄기만.
+      baseColor: Colors.transparent,
+      baseWidth: 0,
+      child: button,
+    );
+  }
+
+  /// 버튼 안 내용(아이콘 배지 + 라벨 + 설명) — 종이 모양·빛나는 모양이 함께 쓴다.
+  Widget _content({
+    required Color badgeFill,
+    required Color badgeForeground,
+    required Color labelColor,
+    required Color descColor,
+  }) {
+    return Container(
+      // 디자인 시스템 최소 버튼 높이(64px) 보장
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: EdgeInsets.symmetric(vertical: 14.h, horizontal: iconGap),
+      child: Row(
+        children: [
+          Container(
+            width: badgeSize,
+            height: badgeSize,
+            decoration: BoxDecoration(color: badgeFill, shape: BoxShape.circle),
+            child: isBusy
+                ? Padding(
+                    padding: EdgeInsets.all(11.w),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: badgeForeground,
+                    ),
+                  )
+                : Icon(icon, size: 24.w, color: badgeForeground),
+          ),
+          SizedBox(width: iconGap),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: badgeSize,
-                  height: badgeSize,
-                  decoration: BoxDecoration(
-                    color: badgeFill,
-                    shape: BoxShape.circle,
-                  ),
-                  child: isBusy
-                      ? Padding(
-                          padding: EdgeInsets.all(11.w),
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: badgeForeground,
-                          ),
-                        )
-                      : Icon(icon, size: 24.w, color: badgeForeground),
+                Text(
+                  label,
+                  style: labelStyle(labelColor),
+                  maxLines: labelMaxLines,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                SizedBox(width: iconGap),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        style: labelStyle(foreground),
-                        maxLines: labelMaxLines,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      SizedBox(height: 2.h),
-                      Text(
-                        description,
-                        style: descriptionStyle(
-                          foreground.withValues(alpha: 0.85),
-                        ),
-                        maxLines: descriptionMaxLines,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
+                SizedBox(height: 2.h),
+                Text(
+                  description,
+                  style: descriptionStyle(descColor),
+                  maxLines: descriptionMaxLines,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }

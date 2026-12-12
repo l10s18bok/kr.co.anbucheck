@@ -8,6 +8,7 @@ import 'package:anbucheck/app/core/utils/back_press_handler.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:anbucheck/app/core/theme/app_colors.dart';
+import 'package:anbucheck/app/core/widgets/glow_widgets.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 import 'package:anbucheck/app/core/theme/app_spacing.dart';
 import 'package:anbucheck/app/modules/guardian_dashboard/controllers/guardian_dashboard_controller.dart';
@@ -171,11 +172,8 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                   width: double.infinity,
                   margin: EdgeInsets.only(bottom: AppSpacing.md),
                   padding: EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF3E0),
-                    borderRadius: BorderRadius.circular(12.r),
-                    border: Border.all(color: const Color(0xFFE65100).withValues(alpha: 0.3)),
-                  ),
+                  // 종이 디자인: 채움 없이 경고색 테두리만(2026-12-12)
+                  decoration: PaperStyle.box(line: const Color(0xFFE65100), radius: 12.r),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -219,17 +217,18 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                           // → Settings 탭으로 이동 후 거기서 [구독하기]/[구독 복원]
                           //   선택하도록 가이드.
                           onPressed: () => AppNav.offNamed(AppRoutes.guardianSettings),
+                          // 종이 디자인: 채움 없이 버튼 색은 테두리에만, 글자는 검정 계열
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFE65100),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10.r),
-                            ),
+                            backgroundColor: Colors.transparent,
+                            foregroundColor: const Color(0xFFE65100),
+                            elevation: 0,
+                            shadowColor: Colors.transparent,
+                            shape: PaperStyle.buttonShape(const Color(0xFFE65100), radius: 10.r),
                           ),
                           child: Text(
                             'guardian_go_to_settings'.tr,
                             style: AppTextTheme.labelMedium(
-                              color: Colors.white,
+                              color: AppColors.onSurface,
                               fw: FontWeight.w600,
                             ),
                           ),
@@ -252,7 +251,7 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                 final joiner = (lang == 'ja' || lang == 'zh' || lang == 'th') ? '' : ' ';
                 return Text(
                   wide ? text.replaceAll('\n', joiner) : text,
-                  style: AppTextTheme.headlineMedium(fw: FontWeight.w700),
+                  style: AppTextTheme.headlineMedium(fw: FontWeight.w800),
                 );
               }),
 
@@ -318,8 +317,8 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                       ),
                       SizedBox(height: AppSpacing.sm),
                       Wrap(
-                        spacing: 10.w,
-                        runSpacing: 4.h,
+                        spacing: 8.w,
+                        runSpacing: 6.h,
                         children: items
                             .map(
                               (e) => _LegendDot(
@@ -353,7 +352,7 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                     padding: EdgeInsets.only(bottom: AppSpacing.md),
                     child: Text(
                       'guardian_subject_list'.tr,
-                      style: AppTextTheme.bodyLarge(fw: FontWeight.w600),
+                      style: AppTextTheme.bodyLarge(fw: FontWeight.w800),
                     ),
                   );
                 }
@@ -365,7 +364,7 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                       child: hasSubjects
                           ? Text(
                               'guardian_subject_list'.tr,
-                              style: AppTextTheme.bodyLarge(fw: FontWeight.w600),
+                              style: AppTextTheme.bodyLarge(fw: FontWeight.w800),
                             )
                           : const SizedBox.shrink(),
                     ),
@@ -422,15 +421,11 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                     dark
                         ? const Color(0xFF4E0000).withValues(alpha: 0.6)
                         : const Color(0xFFFFEBEE).withValues(alpha: 0.6),
-                  // 정상 — 걸음수 공개는 연초록, 비공개(그래프 대신 활동량 애니메이션)는 연보라로 구분(2026-12-12).
-                  _ when !subject.shareSteps =>
-                    dark
-                        ? const Color(0xFF232A5C).withValues(alpha: 0.6)
-                        : const Color(0xFFE4E6FF).withValues(alpha: 0.85),
+                  // 정상 — 걸음수 공개·비공개 같은 색(2026-12-12 사용자 요청, 비공개 연보라 구분 없앰).
                   _ =>
                     dark
                         ? const Color(0xFF0A3A2A).withValues(alpha: 0.5)
-                        : const Color(0xFFE8F5E9).withValues(alpha: 0.5),
+                        : const Color(0xFFE8F5E9), // 라이트: 노란 종이 바탕 위에서 보이게 불투명(이전 50%)
                 };
                 final statusLabel = switch (level) {
                   'caution' => 'guardian_status_caution'.tr,
@@ -783,6 +778,13 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
     return widget.statusColor;
   }
 
+  /// 전화 버튼 그라데이션 — 등급색에서 같은 계열의 밝은 색으로(라이트·다크 공통).
+  List<Color> get _callGradient => switch (widget.statusColor) {
+        const Color(0xFFF59E0B) => const [Color(0xFFF59E0B), Color(0xFFFFB938)],
+        const Color(0xFFE65100) => const [Color(0xFFE65100), Color(0xFFFF8A3D)],
+        _ => const [Color(0xFFD32F2F), Color(0xFFFF6E4A)],
+      };
+
   /// "마지막 확인: 값"의 값 색 — 정상·주의·경고·긴급 카드 공통.
   Color get _lastCheckValueColor =>
       AppColors.isDark ? Colors.white : const Color(0xFF8B4513);
@@ -853,6 +855,7 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
     return Container(
       width: double.infinity,
       margin: EdgeInsets.only(right: 8.w),
+      // 대상자 카드는 예전 디자인 그대로(2026-12-12 사용자 결정 — 종이 디자인에서 제외).
       decoration: BoxDecoration(
         color: widget.backgroundColor,
         borderRadius: BorderRadius.circular(16.r),
@@ -1011,41 +1014,27 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 전화 버튼
-                  GestureDetector(
-                    onTap: () {
-                      widget.onCall?.call();
-                      final phone = widget.phone?.trim();
-                      if (phone != null && phone.isNotEmpty) {
-                        PhoneUtils.callDirectly(phone);
-                      } else {
-                        PhoneUtils.pickContactAndCall();
-                      }
-                    },
-                    child: Container(
+                  // 전화 버튼 — 다이얼로그의 빛나는 알약 버튼(GlowPillButton)과 같은 결:
+                  // 등급색 그라데이션 + 주기적으로 훑고 지나가는 빛(2026-12-12 사용자 요청).
+                  SizedBox(
+                    height: 40.h,
+                    child: GlowPillButton(
+                      label: 'guardian_call_now'.tr,
+                      icon: Icons.phone_rounded,
+                      colors: _callGradient,
+                      foreground: Colors.white,
                       height: 40.h,
-                      decoration: BoxDecoration(
-                        color: widget.statusColor,
-                        borderRadius: BorderRadius.circular(10.r),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.phone_rounded, size: 15.w, color: Colors.white),
-                          SizedBox(width: 4.w),
-                          Flexible(
-                            child: Text(
-                              'guardian_call_now'.tr,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextTheme.labelSmall(
-                                color: Colors.white,
-                                fw: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                      fontSize: 12.sp,
+                      maxLines: 1,
+                      onPressed: () {
+                        widget.onCall?.call();
+                        final phone = widget.phone?.trim();
+                        if (phone != null && phone.isNotEmpty) {
+                          PhoneUtils.callDirectly(phone);
+                        } else {
+                          PhoneUtils.pickContactAndCall();
+                        }
+                      },
                     ),
                   ),
                   SizedBox(height: 6.h),
@@ -1690,22 +1679,39 @@ class _LegendDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 6.w,
-          height: 6.w,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        SizedBox(width: 4.w),
-        Text(
-          label,
-          style: AppTextTheme.labelSmall(
-            color: AppColors.isDark ? Colors.white : AppColors.textTertiary,
+    // 종이 디자인(2026-12-12): 등급색 얇은 테두리 알약 — 안의 점은 그 색 옅은 원 + 진한 점.
+    // 이 요약 줄은 폴더블 펼침·접힘·Duo에서는 숨겨지고(_isFolded·wide), 대시보드 본문은 스크롤이라
+    // 알약으로 조금 높아져도 넘치지 않는다.
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20.r),
+        border: Border.all(color: color, width: PaperStyle.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 14.w,
+            height: 14.w,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: PaperStyle.iconTint(color), shape: BoxShape.circle),
+            child: Container(
+              width: 6.w,
+              height: 6.w,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
           ),
-        ),
-      ],
+          SizedBox(width: 6.w),
+          Text(
+            label,
+            style: AppTextTheme.labelSmall(
+              color: AppColors.isDark ? Colors.white : AppColors.onSurface,
+              fw: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -517,6 +517,8 @@ abstract class SafetyHomeBaseController extends BaseController
   // ── 액션 (공통) ─────────────────────────────────────────────────────
 
   void copyInviteCode() {
+    // "복사됨" 스낵바가 떠 있는 동안 다시 누르면 무시한다 — 두 번 눌러 스낵바가 겹쳐 쌓이지 않게(2026-12-12).
+    if (Get.isSnackbarOpen) return;
     Clipboard.setData(ClipboardData(text: _inviteCode.value));
     AppSnackbar.message('subject_home_code_copied'.tr);
   }

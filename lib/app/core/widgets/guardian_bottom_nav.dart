@@ -38,13 +38,7 @@ class GuardianBottomNav extends StatelessWidget {
       decoration: BoxDecoration(
         color: GuardianPalette.navBar,
         borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: GuardianPalette.accent.withValues(alpha: AppColors.isDark ? 0.12 : 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, -2),
-          ),
-        ],
+        // 종이 디자인: 그림자 없음(2026-12-12) — 윗선 빛이 바탕과의 경계 역할을 한다.
       ),
       child: Stack(
         clipBehavior: Clip.none, // 윗선 빛의 번짐이 위로 살짝 퍼지게
@@ -173,27 +167,27 @@ class _TopEdgeGlowPainter extends CustomPainter {
     final shader = LinearGradient(
       colors: [
         colors.first.withValues(alpha: 0),
-        colors.first.withValues(alpha: 0.95),
-        colors.last.withValues(alpha: 0.95),
+        colors.first,
+        colors.last,
         colors.last.withValues(alpha: 0),
       ],
       stops: const [0, 0.45, 0.55, 1],
     ).createShader(Rect.fromLTWH(cx - spread, 0, spread * 2, r));
 
-    // 번짐(바깥 빛) + 선명한 선.
+    // 번짐(바깥 빛, 옅게 넓게) + 가늘고 밝은 심 — 색은 엷고 빛은 밝게.
     canvas.drawPath(
       edge,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 6
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6)
+        ..strokeWidth = 8
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8)
         ..shader = shader,
     );
     canvas.drawPath(
       edge,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
+        ..strokeWidth = 1.5
         ..strokeCap = StrokeCap.round
         ..shader = shader,
     );

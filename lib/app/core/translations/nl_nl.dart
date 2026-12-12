@@ -114,7 +114,7 @@ abstract class NlNl {
     'subject_home_battery_low': 'Opladen nodig',
     'subject_home_report_loading': 'Check-in wordt verstuurd...',
     'subject_home_report_button': 'Nu laten weten dat het goed gaat',
-    'subject_home_report_desc': 'Laat uw contactpersonen weten dat ze zich geen zorgen hoeven te maken',
+    'subject_home_report_desc': 'Stel uw contactpersonen gerust',
     'subject_home_emergency_button': 'Ik heb hulp nodig',
     'subject_home_emergency_desc': 'Meldt een noodsituatie aan uw contactpersonen',
     'subject_home_emergency_loading': 'Noodmelding wordt verstuurd...',

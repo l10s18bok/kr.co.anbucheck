@@ -63,7 +63,7 @@ class AddSubjectButton extends StatelessWidget {
                 width: compact ? 32 : 36.w,
                 height: compact ? 32 : 36.w,
                 decoration: BoxDecoration(
-                  color: GuardianPalette.cardRaised,
+                  color: PaperStyle.iconTint(GuardianPalette.accent), // 종이 디자인 아이콘 원(2026-12-12)
                   shape: BoxShape.circle,
                 ),
                 child: Icon(Icons.add,

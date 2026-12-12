@@ -115,7 +115,7 @@ abstract class DeDe {
     'subject_home_battery_low': 'Bitte laden',
     'subject_home_report_loading': 'Lebenszeichen wird gesendet...',
     'subject_home_report_button': 'Jetzt melden: Mir geht’s gut',
-    'subject_home_report_desc': 'Sagen Sie Ihren Kontaktpersonen, dass alles in Ordnung ist',
+    'subject_home_report_desc': 'Beruhigen Sie Ihre Kontaktpersonen',
     'subject_home_emergency_button': 'Ich brauche Hilfe',
     'subject_home_emergency_desc': 'Meldet Ihren Kontaktpersonen einen Notfall',
     'subject_home_emergency_loading': 'Notfallmeldung wird gesendet...',

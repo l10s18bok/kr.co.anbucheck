@@ -76,6 +76,9 @@ class GuardianAddSubjectController extends BaseController {
   final _isAliasValid = false.obs;
   // 연락처는 선택 입력 — 연결하기 버튼 활성화 조건에는 포함되지 않음
   bool get isFormValid => _isCodeValid.value && _isAliasValid.value;
+  // 입력 단계 표시(1·2 번호 → 체크)용 — 화면이 Obx로 읽는다.
+  bool get isCodeValid => _isCodeValid.value;
+  bool get isAliasValid => _isAliasValid.value;
 
   final _tokenDs = TokenLocalDatasource();
   final _nicknameDs = NicknameLocalDatasource();

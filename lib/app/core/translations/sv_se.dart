@@ -114,7 +114,7 @@ abstract class SvSe {
     'subject_home_battery_low': 'Behöver laddas',
     'subject_home_report_loading': 'Checkar in...',
     'subject_home_report_button': 'Meddela nu att allt är bra',
-    'subject_home_report_desc': 'Låt dina kontaktpersoner veta att de inte behöver oroa sig',
+    'subject_home_report_desc': 'Lugna dina kontaktpersoner',
     'subject_home_emergency_button': 'Jag behöver hjälp',
     'subject_home_emergency_desc': 'Meddelar dina kontaktpersoner om en nödsituation',
     'subject_home_emergency_loading': 'Skickar nödavisering...',

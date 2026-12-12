@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:anbucheck/app/core/theme/app_colors.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 import 'package:anbucheck/app/core/theme/app_spacing.dart';
 
@@ -42,10 +43,8 @@ class HeartbeatScheduleTile extends StatelessWidget {
         width: double.infinity,
         padding: EdgeInsets.symmetric(
             vertical: 16.h, horizontal: AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(16.r),
-        ),
+        // 종이 디자인(2026-12-12): 채움 없이 글자색(color) 테두리만 — backgroundColor는 칠하지 않는다.
+        decoration: PaperStyle.box(line: color, radius: 16.r),
         child: Column(
           children: [
             Row(

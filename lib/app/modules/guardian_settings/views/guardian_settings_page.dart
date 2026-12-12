@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:anbucheck/app/core/widgets/glow_widgets.dart';
 import 'package:anbucheck/app/core/theme/app_colors.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 import 'package:anbucheck/app/core/theme/app_spacing.dart';
@@ -102,10 +103,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                     child: Container(
                       width: double.infinity,
                       padding: EdgeInsets.all(AppSpacing.lg),
-                      decoration: BoxDecoration(
-                        color: GuardianPalette.card,
-                        borderRadius: BorderRadius.circular(16.r),
-                      ),
+                      decoration: PaperStyle.box(radius: 16.r),
                       child: Row(
                         children: [
                           Icon(
@@ -135,10 +133,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                   Container(
                     width: double.infinity,
                     padding: EdgeInsets.all(AppSpacing.lg),
-                    decoration: BoxDecoration(
-                      color: GuardianPalette.card,
-                      borderRadius: BorderRadius.circular(16.r),
-                    ),
+                    decoration: PaperStyle.box(radius: 16.r),
                     child: Column(
                       children: [
                         Row(
@@ -348,6 +343,8 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
         foregroundColor: accent,
         iconBackgroundColor: SolidActionButton.tonalBadge(isDark),
         iconColor: accent,
+        // 바탕 투명 + 테두리를 따라 도는 빛(2026-12-12 사용자 요청) — 청록 계열.
+        runningBorder: GlowPalette.gradientOf(GlowTone.success, dark: isDark),
         // 활성화 진행 중에는 isBusy가 탭을 막고 스피너로 바꾼다(회색 톤으로 떨어지는
         // 것은 안전 홈 안전 보고 버튼과 동일한 동작).
         isBusy: enabling,
@@ -472,11 +469,6 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
         return _buildExpiredCard(iap: iap, iapAvailable: iapAvailable, processing: processing);
       }
 
-      // 색상 그라데이션 (yearly / free_trial)
-      final List<Color> gradient = isPremium
-          ? [const Color(0xFF4355B9), const Color(0xFF5C6BC0)] // 인디고
-          : [const Color(0xFF607D8B), const Color(0xFF90A4AE)]; // 회색
-
       // 타이틀 + 아이콘
       final iconData = isPremium ? Icons.verified_rounded : Icons.card_giftcard_rounded;
       final titleKey = isPremium ? 'settings_premium' : 'settings_free_trial';
@@ -488,17 +480,40 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
           ? 'settings_days_until_renewal'
           : 'settings_days_until_trial_end';
 
+      // 멤버십 카드(2026-12-12, 사용자 요청): 다른 박스는 모두 투명한 종이 카드지만 이 카드만
+      // 채워진 카드로 세운다 — 색은 원래 멤버십 카드 색(구독 인디고 / 무료 체험 회색, 라이트·다크 공통)
+      // + 흰 글자 + 안전 코드 카드와 같은 큰 원 장식.
+      final List<Color> cardColors = isPremium
+          ? const [Color(0xFF4355B9), Color(0xFF5C6BC0)] // 인디고
+          : const [Color(0xFF607D8B), Color(0xFF90A4AE)]; // 회색
+      const line = Colors.white;
+      const onCard = Colors.white;
+      final onCardSub = Colors.white.withValues(alpha: 0.78);
       return Container(
         width: double.infinity,
-        padding: EdgeInsets.all(AppSpacing.sp4),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20.r),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: gradient,
+            colors: cardColors,
           ),
-          borderRadius: BorderRadius.circular(20.r),
         ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -40.w,
+              top: -46.w,
+              child: _MembershipCircle(size: 150.w, alpha: 0.10),
+            ),
+            Positioned(
+              right: 70.w,
+              bottom: -70.w,
+              child: _MembershipCircle(size: 130.w, alpha: 0.07),
+            ),
+            Padding(
+        padding: EdgeInsets.all(AppSpacing.sp4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -507,12 +522,12 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                 Icon(
                   iconData,
                   size: 18.w,
-                  color: Colors.white70,
+                  color: line,
                 ),
                 SizedBox(width: 6.w),
                 Text(
                   'settings_current_membership'.tr,
-                  style: AppTextTheme.labelSmall(color: Colors.white70, fw: FontWeight.w600),
+                  style: AppTextTheme.labelSmall(color: onCardSub, fw: FontWeight.w600),
                 ),
               ],
             ),
@@ -530,7 +545,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                     child: Text(
                       titleKey.tr,
                       maxLines: 1,
-                      style: AppTextTheme.headlineMedium(color: Colors.white, fw: FontWeight.w700),
+                      style: AppTextTheme.headlineMedium(color: onCard, fw: FontWeight.w800),
                     ),
                   ),
                 ),
@@ -542,12 +557,12 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                     child: Container(
                       padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
+                        color: line,
                         borderRadius: BorderRadius.circular(12.r),
                       ),
                       child: Text(
                         daysLabelKey.trParams({'days': '$days'}),
-                        style: AppTextTheme.labelSmall(color: Colors.white, fw: FontWeight.w600),
+                        style: AppTextTheme.labelSmall(color: cardColors.first, fw: FontWeight.w800),
                       ),
                     ),
                   ),
@@ -556,6 +571,8 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
             SizedBox(height: AppSpacing.lg),
             if (isPremium) ...[
               _PremiumButton(
+                onCard: true,
+                cardColor: cardColors.first,
                 label: 'settings_manage_subscription'.tr,
                 filled: false,
                 onTap: () => launchUrl(
@@ -579,7 +596,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                 padding: EdgeInsets.symmetric(vertical: 6.h),
                 child: Text(
                   'subscription_store_unavailable'.tr,
-                  style: AppTextTheme.bodySmall(color: Colors.white70),
+                  style: AppTextTheme.bodySmall(color: onCardSub),
                 ),
               ),
             ] else ...[
@@ -589,10 +606,12 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                   padding: EdgeInsets.only(bottom: AppSpacing.sm),
                   child: Text(
                     '${iap!.productDetails.value!.price} / ${'subscription_period_annual'.tr}',
-                    style: AppTextTheme.bodySmall(color: Colors.white70),
+                    style: AppTextTheme.bodySmall(color: onCardSub, fw: FontWeight.w600),
                   ),
                 ),
               _PremiumButton(
+                onCard: true,
+                cardColor: cardColors.first,
                 label: 'subscription_subscribe'.tr,
                 filled: true,
                 loading: processing,
@@ -600,6 +619,8 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
               ),
               SizedBox(height: AppSpacing.sm),
               _PremiumButton(
+                onCard: true,
+                cardColor: cardColors.first,
                 label: 'subscription_restore'.tr,
                 filled: false,
                 loading: processing,
@@ -608,6 +629,9 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
               // 이용약관 + 개인정보처리방침 링크 (Apple 3.1.2(c) 요건 — iOS 전용)
               if (Platform.isIOS) _buildLegalLinks(darkBg: true),
             ],
+          ],
+        ),
+            ),
           ],
         ),
       );
@@ -623,17 +647,13 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
     required bool processing,
   }) {
     const accent = Color(0xFFE65100);   // 강조 (Dashboard 만료 배너 #E65100)
-    const accentLight = Color(0xFFFFF3E0); // 배경 (Dashboard 만료 배너 #FFF3E0)
     const bodyText = Color(0xFF4E2C00);  // 본문 (Dashboard 만료 배너 #4E2C00)
 
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(AppSpacing.sp4),
-      decoration: BoxDecoration(
-        color: accentLight,
-        borderRadius: BorderRadius.circular(20.r),
-        border: Border.all(color: accent.withValues(alpha: 0.3)),
-      ),
+      // 종이 디자인(2026-12-12): 채움 없이 경고색 테두리만
+      decoration: PaperStyle.box(line: accent, radius: 20.r),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -680,15 +700,15 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                 onPressed: processing
                     ? null
                     : controller.startSubscribe,
+                // 종이 디자인: 채움 없이 버튼 색은 테두리에만, 글자는 검정 계열
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: accent.withValues(alpha: 0.6),
-                  disabledForegroundColor: Colors.white,
+                  backgroundColor: Colors.transparent,
+                  foregroundColor: accent,
+                  disabledBackgroundColor: Colors.transparent,
+                  disabledForegroundColor: accent.withValues(alpha: 0.6),
                   elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10.r),
-                  ),
+                  shadowColor: Colors.transparent,
+                  shape: PaperStyle.buttonShape(accent, radius: 10.r),
                 ),
                 child: processing
                     ? SizedBox(
@@ -696,13 +716,13 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                         height: 18.w,
                         child: const CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                          valueColor: AlwaysStoppedAnimation<Color>(accent),
                         ),
                       )
                     : Text(
                         'subscription_subscribe'.tr,
                         style: AppTextTheme.labelMedium(
-                          color: Colors.white,
+                          color: AppColors.onSurface,
                           fw: FontWeight.w600,
                         ),
                       ),
@@ -720,7 +740,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: accent,
                   disabledForegroundColor: accent.withValues(alpha: 0.6),
-                  side: BorderSide(color: accent.withValues(alpha: 0.6)),
+                  side: const BorderSide(color: accent, width: PaperStyle.line),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10.r),
                   ),
@@ -737,7 +757,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                     : Text(
                         'subscription_restore'.tr,
                         style: AppTextTheme.labelMedium(
-                          color: accent,
+                          color: AppColors.onSurface,
                           fw: FontWeight.w600,
                         ),
                       ),
@@ -755,7 +775,8 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
   /// Wrap 사용 — 긴 언어(태국어·러시아어 등)에서 Row overflow 방지.
   /// [darkBg]: true면 흰색 텍스트(그라디언트 카드), false면 어두운 텍스트(만료 카드).
   Widget _buildLegalLinks({required bool darkBg}) {
-    final textColor = darkBg ? Colors.white70 : const Color(0xFF4E2C00);
+    // darkBg: 멤버십 카드(채워진 그라데이션) 위 → 흰색 계열, 만료 카드(종이) 위 → 보조 글자색.
+    final textColor = darkBg ? Colors.white.withValues(alpha: 0.85) : AppColors.onSurfaceVariant;
     return Padding(
       padding: EdgeInsets.only(top: AppSpacing.sm),
       child: Wrap(
@@ -801,11 +822,19 @@ class _PremiumButton extends StatelessWidget {
   final bool loading;
   final VoidCallback? onTap;
 
+  /// 멤버십 카드(그라데이션) 위 버튼 — 주 버튼은 흰 채움 + 카드색 글자, 보조는 흰 테두리 + 흰 글자.
+  final bool onCard;
+
+  /// [onCard]일 때 주 버튼 글자색(카드의 바탕색)
+  final Color cardColor;
+
   const _PremiumButton({
     required this.label,
     required this.filled,
     required this.onTap,
     this.loading = false,
+    this.onCard = false,
+    this.cardColor = const Color(0xFF4355B9),
   });
 
   @override
@@ -814,7 +843,10 @@ class _PremiumButton extends StatelessWidget {
     // 로딩 중에는 불투명도 유지 (스피너가 명확히 보이도록).
     // 단순 disabled(!iapAvailable 등)에서만 흐려짐.
     final opacity = (disabled && !loading) ? 0.6 : 1.0;
-    final contentColor = filled ? const Color(0xFF4355B9) : Colors.white;
+    // 종이 디자인(2026-12-12): 채움 없이 테두리만 — 주 버튼은 강조색, 보조 버튼은 중립 테두리. 글자는 검정 계열.
+    final contentColor = onCard
+        ? (filled ? cardColor : Colors.white)
+        : AppColors.onSurface;
     return GestureDetector(
       onTap: onTap,
       child: Opacity(
@@ -823,8 +855,14 @@ class _PremiumButton extends StatelessWidget {
           width: double.infinity,
           padding: EdgeInsets.symmetric(vertical: 10.h),
           decoration: BoxDecoration(
-            color: filled ? Colors.white : Colors.transparent,
-            border: filled ? null : Border.all(color: Colors.white54),
+            color: onCard && filled ? Colors.white : Colors.transparent,
+            border: Border.all(
+              color: onCard
+                  ? Colors.white.withValues(alpha: filled ? 1 : 0.7)
+                  : (filled ? GuardianPalette.accent : PaperStyle.neutralLine),
+              // 주 버튼은 안부 홈 「도움이 필요해요」와 같은 굵은 선으로 위계를 세운다.
+              width: filled ? PaperStyle.lineStrong : PaperStyle.line,
+            ),
             borderRadius: BorderRadius.circular(24.r),
           ),
           alignment: Alignment.center,
@@ -856,6 +894,25 @@ class _PremiumButton extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 멤버십 카드 장식 원 — 안전 코드 카드의 원과 같은 문법(흰색 옅은 채움).
+class _MembershipCircle extends StatelessWidget {
+  final double size;
+  final double alpha;
+  const _MembershipCircle({required this.size, required this.alpha});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: alpha),
       ),
     );
   }

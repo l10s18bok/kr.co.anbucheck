@@ -96,8 +96,8 @@ abstract class AppColors {
 abstract class GuardianPalette {
   static bool get _dark => AppColors.isDark;
 
-  /// 화면 바탕 — 라이트는 연한 하늘(2026-12-12 사용자 선택, 이전 라벤더 #F3F4FB)
-  static Color get surface => _dark ? const Color(0xFF0F1220) : const Color(0xFFEAF2FF);
+  /// 화면 바탕 — 앱 공통 종이 바탕([PaperStyle.background], 2026-12-12).
+  static Color get surface => PaperStyle.background;
 
   /// 카드 면
   static Color get card => _dark ? const Color(0xFF1A1F33) : const Color(0xFFFFFFFF);
@@ -112,14 +112,58 @@ abstract class GuardianPalette {
   static Color get accent => _dark ? const Color(0xFF9AA5FF) : const Color(0xFF4355B9);
 
   /// 하단 탭
-  static Color get navBar => _dark ? const Color(0xFF161A2C) : const Color(0xFFFFFFFF);
+  // 라이트만 종이 바탕과 같게(2026-12-12) — 다크는 기존 색 그대로(사용자 결정: 다크는 색을 바꾸지 않는다)
+  static Color get navBar => _dark ? const Color(0xFF161A2C) : PaperStyle.background;
   static Color get navSelected => _dark ? const Color(0xFF70F5E2) : const Color(0xFF4355B9);
   static Color get navUnselected => _dark ? const Color(0xFF555C7E) : const Color(0xFFA9AECB);
 
-  /// 움직이는 빛(하단 탭 윗선·추가 버튼 점선) 그라데이션
+  /// 움직이는 빛(하단 탭 윗선) 그라데이션 — 아주 엷지만 밝게(2026-12-12, 이전: 진한 민트·남색).
   static List<Color> get glow =>
-      _dark ? const [Color(0xFF70F5E2), Color(0xFF9AA5FF)] : const [Color(0xFF4355B9), Color(0xFF7C6CF0)];
+      _dark ? const [Color(0xFFD9FFF8), Color(0xFFE3E7FF)] : const [Color(0xFFA9B8FF), Color(0xFFC9BEFF)];
 
   /// 점선 기본색
   static Color get dash => _dark ? const Color(0xFF4A5275) : const Color(0xFFB8BEDF);
+}
+
+/// 앱 공통 "종이" 디자인(2026-12-12, 안부 홈에서 정해 스플래시를 뺀 모든 페이지에 적용)
+///
+/// · 바탕: 라이트 밝은 노랑 / 다크 공통 바탕
+/// · 박스: **채움 없음(투명)** + 얇은 색 테두리 — 테두리 색이 박스의 역할을 말한다
+/// · 버튼: 채움 없이 테두리에만 버튼 색, 아이콘 원만 그 색 10% 옅은 채움
+/// · 글자: 검정 계열(경고·상태 글자만 색)
+/// · 테두리 두께: 기본 [line] 0.4, 긴급·되돌릴 수 없는 동작만 [lineStrong] 1.2
+/// 다이얼로그·스낵바(glow_widgets)는 이 디자인을 쓰지 않는다(2026-12-12 사용자 결정).
+/// ⚠️ 다크 모드는 **기존 색 그대로** 두고 모양(채움 없음·테두리)만 바꾼다(2026-12-12 사용자 결정) —
+/// 다크 바탕·강조색·상태색을 새 값으로 바꾸지 말 것.
+abstract class PaperStyle {
+  static bool get _dark => AppColors.isDark;
+
+  /// 페이지 바탕
+  static Color get background => _dark ? AppColors.surface : const Color(0xFFFFFAE8);
+
+  /// 기본 테두리 두께
+  static const double line = 0.4;
+
+  /// 긴급·삭제처럼 눈에 띄어야 하는 테두리 두께
+  static const double lineStrong = 1.2;
+
+  /// 중립 박스 테두리 색(정보 카드·입력칸) — 노란 바탕 위에서 보이는 차분한 회갈색
+  static Color get neutralLine => _dark ? const Color(0xFF4A4A4A) : const Color(0xFFB9B29A);
+
+  /// 아이콘 원 채움 — 그 아이콘 색의 10%
+  static Color iconTint(Color c) => c.withValues(alpha: 0.10);
+
+  /// 채움 없는 박스 장식
+  static BoxDecoration box({Color? line, double width = PaperStyle.line, double? radius}) => BoxDecoration(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(radius ?? 16),
+        border: Border.all(color: line ?? neutralLine, width: width),
+      );
+
+  /// 채움 없는 버튼 모양(테두리만)
+  static OutlinedBorder buttonShape(Color line, {double width = PaperStyle.line, double radius = 16}) =>
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(color: line, width: width),
+      );
 }

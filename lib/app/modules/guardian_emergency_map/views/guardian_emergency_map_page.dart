@@ -14,8 +14,9 @@ class GuardianEmergencyMapPage
 
   @override
   Widget build(BuildContext context) {
+    // 종이 디자인(2026-12-12): 다른 보호자 화면과 같은 종이 바탕 + 투명 앱바(채운 색 띠 없음).
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: GuardianPalette.surface,
       appBar: AppBar(
         title: Text(
           controller.isSaved.value
@@ -24,8 +25,11 @@ class GuardianEmergencyMapPage
               ? 'location_share_map_title'.tr
               : 'emergency_map_title'.tr,
         ),
-        backgroundColor: AppColors.guardianPrimary,
-        foregroundColor: AppColors.guardianOnPrimary,
+        titleTextStyle: AppTextTheme.headlineSmall(),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        foregroundColor: AppColors.onSurface,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_rounded, size: 20.w),
           onPressed: () => AppNav.back(),
@@ -42,24 +46,46 @@ class GuardianEmergencyMapPage
             );
           }
           final position = controller.latLng!;
+          // 지도도 종이 위에 놓인 둥근 카드처럼 — 바탕 여백 + 모서리 둥글게 + 테두리.
+          final line = _lineColor(controller);
           return Column(
             children: [
               Expanded(
-                child: _ResumeSafeMap(
+                child: Container(
+                  margin: EdgeInsets.fromLTRB(20.w, 4.h, 20.w, 0),
+                  decoration: PaperStyle.box(
+                    line: line,
+                    // 긴급 위치만 굵은 선(안부 홈 「도움이 필요해요」와 같은 1.2).
+                    width: controller.isShare.value || controller.isSaved.value
+                        ? PaperStyle.line
+                        : PaperStyle.lineStrong,
+                    radius: 20.r,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20.r),
+                    child: _ResumeSafeMap(
                   controller: controller,
                   position: position,
                   title: controller.displayName.isEmpty
                       ? 'emergency_map_subject_label'.tr
                       : controller.displayName,
                   snippet: _formatCapturedAt(controller.capturedAt.value),
+                    ),
+                  ),
                 ),
               ),
-              _BottomInfoCard(controller: controller),
+              _BottomInfoCard(controller: controller, line: line),
             ],
           );
         }),
       ),
     );
+  }
+
+  /// 테두리 색 — 긴급 위치는 빨강(안부 홈 「도움이 필요해요」와 같은 색), 공유·저장 위치는 보호자 강조색.
+  static Color _lineColor(GuardianEmergencyMapController c) {
+    if (c.isShare.value || c.isSaved.value) return GuardianPalette.accent;
+    return AppColors.isDark ? const Color(0xFFFF7A8F) : const Color(0xFFB0213A);
   }
 
   static String _formatCapturedAt(DateTime? dt) {
@@ -73,19 +99,17 @@ class GuardianEmergencyMapPage
 
 class _BottomInfoCard extends StatelessWidget {
   final GuardianEmergencyMapController controller;
-  const _BottomInfoCard({required this.controller});
+  final Color line;
+  const _BottomInfoCard({required this.controller, required this.line});
 
   @override
   Widget build(BuildContext context) {
+    // 종이 디자인: 채운 하단 판 대신 지도 카드와 같은 폭의 테두리 카드(채움 없음).
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 20.h),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLowest,
-        border: Border(
-          top: BorderSide(color: AppColors.surfaceContainerHigh, width: 1),
-        ),
-      ),
+      margin: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 16.h),
+      padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 16.h),
+      decoration: PaperStyle.box(radius: 20.r),
       child: Obx(() {
         final name = controller.displayName;
         final acc = controller.accuracy.value;
@@ -145,15 +169,18 @@ class _BottomInfoCard extends StatelessWidget {
             SizedBox(height: 16.h),
             SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.guardianPrimary,
-                  foregroundColor: AppColors.guardianOnPrimary,
+              // 주 동작 — 채움 없이 지도 카드와 같은 색의 굵은 테두리(안부 홈 주 버튼 문법).
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.onSurface,
                   padding: EdgeInsets.symmetric(vertical: 14.h),
+                  shape: PaperStyle.buttonShape(line, width: PaperStyle.lineStrong, radius: 16.r),
+                  side: BorderSide(color: line, width: PaperStyle.lineStrong),
                 ),
                 onPressed: controller.openExternalMap,
-                icon: const Icon(Icons.map_outlined),
-                label: Text('emergency_map_open_external'.tr),
+                icon: Icon(Icons.map_outlined, color: line),
+                label: Text('emergency_map_open_external'.tr,
+                    style: AppTextTheme.bodyMedium(fw: FontWeight.w700)),
               ),
             ),
           ],

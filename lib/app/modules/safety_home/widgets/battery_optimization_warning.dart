@@ -27,7 +27,7 @@ class BatteryOptimizationWarning extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!needsAction) return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsets.only(bottom: AppSpacing.md),
+      padding: EdgeInsets.only(bottom: AppSpacing.vmd), // 화면의 다른 박스 간격과 같게(2026-12-12)
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -35,11 +35,11 @@ class BatteryOptimizationWarning extends StatelessWidget {
           onTap: onTap,
           child: Container(
             width: double.infinity,
-            constraints: BoxConstraints(minHeight: 48.h),
+            constraints: BoxConstraints(minHeight: 36.h),
             padding: EdgeInsets.symmetric(
-                horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                horizontal: AppSpacing.md, vertical: 6.h),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF8E1),
+              // 배경 투명(2026-12-12) — 테두리·글자색으로만 경고를 알린다
               borderRadius: BorderRadius.circular(12.r),
               border: Border.all(
                 color: const Color(0xFFF9A825).withValues(alpha: 0.4),
@@ -49,7 +49,7 @@ class BatteryOptimizationWarning extends StatelessWidget {
             child: Row(
               children: [
                 Icon(Icons.battery_alert,
-                    size: 20.w, color: const Color(0xFFE65100)),
+                    size: 18.w, color: const Color(0xFFE65100)),
                 SizedBox(width: 8.w),
                 Expanded(
                   child: Text(
@@ -61,7 +61,7 @@ class BatteryOptimizationWarning extends StatelessWidget {
                   ),
                 ),
                 Icon(Icons.chevron_right,
-                    size: 20.w, color: const Color(0xFFB75A00)),
+                    size: 18.w, color: const Color(0xFFB75A00)),
               ],
             ),
           ),
