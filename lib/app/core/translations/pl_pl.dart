@@ -189,6 +189,7 @@ abstract class PlPl {
     'guardian_last_check_days_one': 'Ostatni znak życia: @days dn. temu',
     'guardian_activity_prefix': 'Aktywność',
     'guardian_activity_prefix_7d': 'Aktywność z 7 dni',
+    'guardian_activity_prefix_today': 'Dzisiejsza aktywność',
     'guardian_activity_very_active': 'Bardzo wysoka',
     'guardian_activity_active': 'Wysoka',
     'guardian_activity_needs_exercise': 'Niska',

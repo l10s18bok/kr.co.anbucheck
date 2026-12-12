@@ -189,6 +189,7 @@ abstract class ViVn {
     'guardian_last_check_days_one': 'Lần cuối: @days ngày trước',
     'guardian_activity_prefix': 'Mức hoạt động',
     'guardian_activity_prefix_7d': 'Mức hoạt động 7 ngày',
+    'guardian_activity_prefix_today': 'Mức hoạt động hôm nay',
     'guardian_activity_very_active': 'Rất năng động',
     'guardian_activity_active': 'Năng động',
     'guardian_activity_needs_exercise': 'Nên vận động thêm',

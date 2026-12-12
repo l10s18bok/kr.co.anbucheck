@@ -189,6 +189,7 @@ abstract class JaJp {
     'guardian_last_check_days_one': '最終確認：@days日前',
     'guardian_activity_prefix': '活動量',
     'guardian_activity_prefix_7d': '7日間の活動量',
+    'guardian_activity_prefix_today': '今日の活動量',
     'guardian_activity_very_active': 'とても活発',
     'guardian_activity_active': '活発',
     'guardian_activity_needs_exercise': '運動不足ぎみ',

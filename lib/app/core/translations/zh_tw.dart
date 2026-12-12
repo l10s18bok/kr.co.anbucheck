@@ -189,6 +189,7 @@ abstract class ZhTw {
     'guardian_last_check_days_one': '上次確認：@days天前',
     'guardian_activity_prefix': '活動量',
     'guardian_activity_prefix_7d': '7天活動量',
+    'guardian_activity_prefix_today': '今日活動量',
     'guardian_activity_very_active': '非常活躍',
     'guardian_activity_active': '活躍',
     'guardian_activity_needs_exercise': '需要多活動',

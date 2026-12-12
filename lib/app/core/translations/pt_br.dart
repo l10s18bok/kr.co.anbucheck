@@ -189,6 +189,7 @@ abstract class PtBr {
     'guardian_last_check_days_one': 'Último check-in: há @days dia',
     'guardian_activity_prefix': 'Atividade',
     'guardian_activity_prefix_7d': 'Atividade de 7 dias',
+    'guardian_activity_prefix_today': 'Atividade de hoje',
     'guardian_activity_very_active': 'Muito ativa',
     'guardian_activity_active': 'Ativa',
     'guardian_activity_needs_exercise': 'Pouca atividade',

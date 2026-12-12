@@ -840,6 +840,28 @@ ActivityTier activityTierFromSteps(List<int?> steps) {
   return ActivityTier.needsExercise;
 }
 
+/// 그날 걸음수 하나 → 활동량 등급 — 서버 `activity_level.daily_activity_tier`와 같은 기준(6000·3000).
+/// 걸음수 비공개 대상자의 알림 목록 '정보' 카드가 보호자 Push("오늘 활동량 : 활동적")와 같은 등급을 보이게 한다.
+/// null·0 이하는 null — 서버도 그날은 등급 없이 정형 문구를 보낸다.
+ActivityTier? dailyActivityTier(int? steps) {
+  if (steps == null || steps <= 0) return null;
+  if (steps >= 6000) return ActivityTier.veryActive;
+  if (steps >= 3000) return ActivityTier.active;
+  return ActivityTier.needsExercise;
+}
+
+/// "오늘 활동량 : 아주 활동적" — 서버 `activity_body`와 글자까지 같은 모양(구분자 표 동일). 등급이 없으면 null.
+String? todayActivityLabel(int? steps) {
+  final key = switch (dailyActivityTier(steps)) {
+    ActivityTier.veryActive => 'guardian_activity_very_active',
+    ActivityTier.active => 'guardian_activity_active',
+    ActivityTier.needsExercise => 'guardian_activity_needs_exercise',
+    _ => null,
+  };
+  if (key == null) return null;
+  return '${'guardian_activity_prefix_today'.tr}${labelSeparator(koSpaced: true)}${key.tr}';
+}
+
 /// 경고 등급과 무관하게 걸음수 배열만으로 활동량 라벨 산출.
 /// [SubjectStatus.activityLabelFor]와 [내 걸음수] 다이얼로그가 공유한다 —
 /// 본인에게는 대상자 카드 같은 경고 등급 개념이 없어 등급 분기 없이 이 함수만 쓴다.

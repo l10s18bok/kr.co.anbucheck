@@ -15,6 +15,7 @@ import 'package:anbucheck/app/core/utils/time_utils.dart';
 import 'package:anbucheck/app/core/widgets/guardian_bottom_nav.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
 import 'package:anbucheck/app/core/utils/number_text.dart';
+import 'package:anbucheck/app/modules/guardian_dashboard/controllers/guardian_dashboard_controller.dart' show todayActivityLabel;
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 
 /// 보호자 알림 목록 페이지 — 당일 알림만 표시 (서버 API 기반)
@@ -78,6 +79,7 @@ class GuardianNotificationsPage
         // 구독 만료 시에는 로드가 컨트롤러에서 차단되어(통신 차단) 목록이 비고,
         // 아래 빈 상태(_EmptyState)가 표시된다.
         final items = controller.visibleNotifications;
+        final privateSteps = controller.privateStepsCodes;
 
         // 헤더("오늘 받은 알림" + 자정 삭제 안내 + 등급 안내 [?])는 알림 유무와
         // 무관하게 항상 표시한다 — 알림이 없을 때도 "왜 비어 있는지"(자정 자동 삭제)와
@@ -140,7 +142,11 @@ class GuardianNotificationsPage
                               for (int i = 0; i < items.length; i++)
                                 _ZigZagEntrance(
                                   index: i,
-                                  child: _NotificationCard(item: items[i]),
+                                  child: _NotificationCard(
+                                    item: items[i],
+                                    activityOnly: items[i].messageKey == 'steps' &&
+                                        privateSteps.contains(items[i].inviteCode),
+                                  ),
                                 ),
                               SizedBox(height: AppSpacing.sp6),
                             ],
@@ -367,7 +373,10 @@ class _ZigZagEntranceState extends State<_ZigZagEntrance>
 class _NotificationCard extends StatelessWidget {
   final NotificationEntity item;
 
-  const _NotificationCard({required this.item});
+  /// 걸음수 비공개 대상자의 '정보' 카드 — 걸음수 대신 "오늘 활동량 : 등급"으로 그린다.
+  final bool activityOnly;
+
+  const _NotificationCard({required this.item, this.activityOnly = false});
 
   @override
   Widget build(BuildContext context) {
@@ -533,7 +542,10 @@ class _NotificationCard extends StatelessWidget {
       'urgent'              => 'noti_urgent_body'.trParams({'days': '${p['days'] ?? ''}'}),
       'urgent_suspicious'   => 'noti_urgent_suspicious_body'.trParams({'days': '${p['days'] ?? ''}'}),
       // 서버는 ko 형식("1,234")으로 저장한다 — 숫자로 되돌려 이 기기 언어 형식으로 다시 찍는다.
-      'steps'               => _stepsBody(p['steps']),
+      // 비공개 대상자는 숫자를 숨기고 그날 활동량 등급만(보호자 Push 본문과 같은 문장).
+      'steps'               => activityOnly
+                                  ? (todayActivityLabel(NumberText.parse(p['steps'])) ?? _stepsBody(p['steps']))
+                                  : _stepsBody(p['steps']),
       'emergency'           => (p['note'] as String?)?.trim().isNotEmpty == true
                                   ? (p['note'] as String).trim()
                                   : 'noti_emergency_body'.tr,

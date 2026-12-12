@@ -189,6 +189,7 @@ abstract class EnUs {
     'guardian_last_check_days_one': 'Last check: @days day ago',
     'guardian_activity_prefix': 'Activity',
     'guardian_activity_prefix_7d': '7-day activity',
+    'guardian_activity_prefix_today': 'Today\'s activity',
     'guardian_activity_very_active': 'Very active',
     'guardian_activity_active': 'Active',
     'guardian_activity_needs_exercise': 'Could move more',

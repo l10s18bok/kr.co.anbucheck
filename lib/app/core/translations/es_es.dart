@@ -189,6 +189,7 @@ abstract class EsEs {
     'guardian_last_check_days_one': 'Último aviso: hace @days día',
     'guardian_activity_prefix': 'Actividad',
     'guardian_activity_prefix_7d': 'Actividad de 7 días',
+    'guardian_activity_prefix_today': 'Actividad de hoy',
     'guardian_activity_very_active': 'Muy activa',
     'guardian_activity_active': 'Activa',
     'guardian_activity_needs_exercise': 'Poca actividad',

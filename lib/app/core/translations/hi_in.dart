@@ -189,6 +189,7 @@ abstract class HiIn {
     'guardian_last_check_days_one': 'पिछली खैरियत: @days दिन पहले',
     'guardian_activity_prefix': 'गतिविधि',
     'guardian_activity_prefix_7d': '7 दिनों की गतिविधि',
+    'guardian_activity_prefix_today': 'आज की गतिविधि',
     'guardian_activity_very_active': 'बहुत ज़्यादा',
     'guardian_activity_active': 'अच्छी',
     'guardian_activity_needs_exercise': 'कम',

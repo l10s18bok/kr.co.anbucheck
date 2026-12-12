@@ -189,6 +189,7 @@ abstract class TrTr {
     'guardian_last_check_days_one': 'Son haber: @days gün önce',
     'guardian_activity_prefix': 'Etkinlik',
     'guardian_activity_prefix_7d': '7 günlük etkinlik',
+    'guardian_activity_prefix_today': 'Bugünkü etkinlik',
     'guardian_activity_very_active': 'Çok hareketli',
     'guardian_activity_active': 'Hareketli',
     'guardian_activity_needs_exercise': 'Az hareketli',

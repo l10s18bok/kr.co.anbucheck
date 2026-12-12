@@ -189,6 +189,7 @@ abstract class ZhCn {
     'guardian_last_check_days_one': '上次确认：@days天前',
     'guardian_activity_prefix': '活动量',
     'guardian_activity_prefix_7d': '7天活动量',
+    'guardian_activity_prefix_today': '今日活动量',
     'guardian_activity_very_active': '非常活跃',
     'guardian_activity_active': '活跃',
     'guardian_activity_needs_exercise': '需要多活动',

@@ -189,6 +189,7 @@ abstract class FrFr {
     'guardian_last_check_days_one': 'Dernières nouvelles : il y a @days jour',
     'guardian_activity_prefix': 'Activité',
     'guardian_activity_prefix_7d': 'Activité sur 7 jours',
+    'guardian_activity_prefix_today': 'Activité du jour',
     'guardian_activity_very_active': 'Très active',
     'guardian_activity_active': 'Active',
     'guardian_activity_needs_exercise': 'Peu active',

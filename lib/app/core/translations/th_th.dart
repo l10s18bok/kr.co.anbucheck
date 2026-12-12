@@ -189,6 +189,7 @@ abstract class ThTh {
     'guardian_last_check_days_one': 'แจ้งล่าสุด: @days วันที่แล้ว',
     'guardian_activity_prefix': 'ระดับการเคลื่อนไหว',
     'guardian_activity_prefix_7d': 'ระดับการเคลื่อนไหว 7 วัน',
+    'guardian_activity_prefix_today': 'ระดับการเคลื่อนไหววันนี้',
     'guardian_activity_very_active': 'สูงมาก',
     'guardian_activity_active': 'สูง',
     'guardian_activity_needs_exercise': 'ควรขยับมากขึ้น',

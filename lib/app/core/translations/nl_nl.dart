@@ -189,6 +189,7 @@ abstract class NlNl {
     'guardian_last_check_days_one': 'Laatste check-in: @days dag geleden',
     'guardian_activity_prefix': 'Activiteit',
     'guardian_activity_prefix_7d': 'Activiteit over 7 dagen',
+    'guardian_activity_prefix_today': 'Activiteit vandaag',
     'guardian_activity_very_active': 'Zeer actief',
     'guardian_activity_active': 'Actief',
     'guardian_activity_needs_exercise': 'Weinig actief',

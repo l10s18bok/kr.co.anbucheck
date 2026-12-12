@@ -189,6 +189,7 @@ abstract class RuRu {
     'guardian_last_check_days_one': 'Последняя отметка: @days дн. назад',
     'guardian_activity_prefix': 'Активность',
     'guardian_activity_prefix_7d': 'Активность за 7 дней',
+    'guardian_activity_prefix_today': 'Активность сегодня',
     'guardian_activity_very_active': 'Очень высокая',
     'guardian_activity_active': 'Высокая',
     'guardian_activity_needs_exercise': 'Низкая',

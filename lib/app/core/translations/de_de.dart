@@ -190,6 +190,7 @@ abstract class DeDe {
     'guardian_last_check_days_one': 'Zuletzt: vor @days Tag',
     'guardian_activity_prefix': 'Aktivität',
     'guardian_activity_prefix_7d': '7-Tage-Aktivität',
+    'guardian_activity_prefix_today': 'Aktivität heute',
     'guardian_activity_very_active': 'Sehr aktiv',
     'guardian_activity_active': 'Aktiv',
     'guardian_activity_needs_exercise': 'Mehr Bewegung wäre gut',

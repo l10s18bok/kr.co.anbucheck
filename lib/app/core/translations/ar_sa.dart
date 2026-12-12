@@ -201,6 +201,7 @@ abstract class ArSa {
     'guardian_last_check_days_other': 'آخر اطمئنان: قبل @days يوم',
     'guardian_activity_prefix': 'النشاط',
     'guardian_activity_prefix_7d': 'النشاط خلال 7 أيام',
+    'guardian_activity_prefix_today': 'نشاط اليوم',
     'guardian_activity_very_active': 'مرتفع جدًا',
     'guardian_activity_active': 'مرتفع',
     'guardian_activity_needs_exercise': 'منخفض',

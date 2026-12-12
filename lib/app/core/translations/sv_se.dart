@@ -189,6 +189,7 @@ abstract class SvSe {
     'guardian_last_check_days_one': 'Senaste incheckning: för @days dag sedan',
     'guardian_activity_prefix': 'Aktivitet',
     'guardian_activity_prefix_7d': '7-dagarsaktivitet',
+    'guardian_activity_prefix_today': 'Aktivitet i dag',
     'guardian_activity_very_active': 'Mycket aktiv',
     'guardian_activity_active': 'Aktiv',
     'guardian_activity_needs_exercise': 'Låg aktivitet',

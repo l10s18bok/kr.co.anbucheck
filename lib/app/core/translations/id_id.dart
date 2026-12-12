@@ -189,6 +189,7 @@ abstract class IdId {
     'guardian_last_check_days_one': 'Kabar terakhir: @days hari lalu',
     'guardian_activity_prefix': 'Aktivitas',
     'guardian_activity_prefix_7d': 'Aktivitas 7 hari',
+    'guardian_activity_prefix_today': 'Aktivitas hari ini',
     'guardian_activity_very_active': 'Sangat aktif',
     'guardian_activity_active': 'Aktif',
     'guardian_activity_needs_exercise': 'Kurang gerak',

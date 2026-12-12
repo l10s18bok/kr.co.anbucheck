@@ -202,6 +202,7 @@ abstract class KoKr {
     'guardian_last_check_days_one': '마지막 확인: @days일 전',
     'guardian_activity_prefix': '활동량',
     'guardian_activity_prefix_7d': '7일 활동량',
+    'guardian_activity_prefix_today': '오늘 활동량',
     'guardian_activity_very_active': '아주 활동적',
     'guardian_activity_active': '활동적',
     'guardian_activity_needs_exercise': '운동 필요',

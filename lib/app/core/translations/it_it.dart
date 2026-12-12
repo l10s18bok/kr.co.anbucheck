@@ -190,6 +190,7 @@ abstract class ItIt {
     'guardian_last_check_days_one': 'Ultimo check-in: @days giorno fa',
     'guardian_activity_prefix': 'Attività',
     'guardian_activity_prefix_7d': 'Attività su 7 giorni',
+    'guardian_activity_prefix_today': 'Attività di oggi',
     'guardian_activity_very_active': 'Molto attiva',
     'guardian_activity_active': 'Attiva',
     'guardian_activity_needs_exercise': 'Poca attività',
