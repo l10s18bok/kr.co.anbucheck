@@ -301,7 +301,8 @@ class LocalAlarmService {
     await _plugin!.cancel(id: _legacySendFailedId); // 업데이트 전에 떠 있던 옛 칸
   }
 
-  /// 조용한 "✅ 안부 전달 완료" 영수증 (Android 전용) — 알람·워커·앱이 **오늘 예약 안부**를 보낸 날.
+  /// 조용한 "✅ 안부 전달 완료" 영수증 (Android 전용) — 알람·워커·앱이 오늘 안부를 보낸 날(예약 안부·수동 보고 모두,
+  /// 2026-12-12부터 수동 보고도 — 이미 떠 있으면 같은 칸이라 새 것으로 바뀐다).
   ///
   /// FCM v2가 보낸 날은 Kotlin `AnbuMessagingService.receipt()`가 같은 영수증을 띄운다(v2는 보이는
   /// 알림이라 숨길 수 없다). 이 메서드가 없으면 "v2로 구제된 날만 알림이 뜨는" 들쭉날쭉한 동작이 돼

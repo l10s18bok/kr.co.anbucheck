@@ -12,6 +12,7 @@ import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 import 'package:anbucheck/app/core/theme/app_spacing.dart';
 import 'package:anbucheck/app/modules/guardian_add_subject/controllers/guardian_add_subject_controller.dart';
 import 'package:anbucheck/app/core/widgets/guardian_bottom_nav.dart';
+import 'package:anbucheck/app/core/widgets/glow_widgets.dart';
 
 /// 보호자 대상자 연결 페이지 — 시안 _1 기준
 /// 인디고 테마, 고유코드(8자리)+별칭 입력, 하단 네비게이션
@@ -311,9 +312,10 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                     SizedBox(
                       width: double.infinity,
                       height: 56.h,
-                      child: Obx(
-                        () => ElevatedButton(
-                          onPressed: controller.isFormValid
+                      child: Obx(() {
+                        final enabled = controller.isFormValid;
+                        final button = ElevatedButton(
+                          onPressed: enabled
                               ? controller.connectSubject
                               : null,
                           // 종이 디자인(2026-12-12): 채움 없이 테두리에만 버튼 색, 글자는 검정 계열
@@ -344,8 +346,18 @@ class GuardianAddSubjectPage extends GetWidget<GuardianAddSubjectController> {
                               ),
                             ],
                           ),
-                        ),
-                      ),
+                        );
+                        // 입력이 다 차서 누를 수 있게 되면 테두리를 따라 빛이 돈다(다른 주 버튼과 같은 결, 2026-12-12)
+                        if (!enabled) return button;
+                        return RunningBorder(
+                          colors: GlowPalette.gradientOf(GlowTone.neutral, dark: AppColors.isDark),
+                          radius: 16.r,
+                          // 얇은 기본 테두리는 버튼 모양이 이미 그린다 — 여기서는 빛줄기만.
+                          baseColor: Colors.transparent,
+                          baseWidth: 0,
+                          child: button,
+                        );
+                      }),
                     ),
                     // 포커스 시 입력란이 헤더 바로 아래까지 올라갈 수 있도록 여유 공간
                     Obx(

@@ -75,7 +75,7 @@ abstract class ZhTw {
     'permission_hibernation_go_to_settings': '開啟設定',
     'stability_battery_warning_short': '需要解除電池使用限制',
     'stability_battery_dialog_title': '解除電池使用限制',
-    'stability_battery_dialog_message': '手機進入省電狀態後，發給守護者的平安訊息可能會延遲或漏發。\n\n請點一下下方的［開啟設定］，將「電池」設定為「無限制」。這樣每天在設定時間前後，平安訊息都能更穩定地送達。\n\n※ 具體名稱可能因手機廠商而略有不同。',
+    'stability_battery_dialog_message': '手機進入省電狀態後，發給守護者的平安訊息可能會延遲或漏發。\n\n請點一下下方的［開啟設定］，在「電池」（或「應用程式電池用量」）中選擇「無限制」。如果看不到這個選項，請點一下「允許在背景使用」這幾個字。這樣每天在設定時間前後，平安訊息都能更穩定地送達。\n\n※ 具體名稱可能因手機廠商而略有不同。',
 
     // ── 引導頁 ──
     'onboarding_safety_code_title': '安全碼會自動產生',

@@ -75,7 +75,7 @@ abstract class ZhCn {
     'permission_hibernation_go_to_settings': '打开设置',
     'stability_battery_warning_short': '需要解除电池使用限制',
     'stability_battery_dialog_title': '解除电池使用限制',
-    'stability_battery_dialog_message': '手机进入省电状态后，发给守护者的平安信息可能会延迟或漏发。\n\n请点按下方的［打开设置］，将“电池”设置为“无限制”。这样每天在设定时间前后，平安信息都能更稳定地送达。\n\n※ 具体名称可能因手机厂商而略有不同。',
+    'stability_battery_dialog_message': '手机进入省电状态后，发给守护者的平安信息可能会延迟或漏发。\n\n请点按下方的［打开设置］，在“电池”（或“应用的电池使用情况”）中选择“无限制”。如果看不到该选项，请点按“允许后台使用”这几个字。这样每天在设定时间前后，平安信息都能更稳定地送达。\n\n※ 具体名称可能因手机厂商而略有不同。',
 
     // ── 引导页 ──
     'onboarding_safety_code_title': '安全码会自动生成',

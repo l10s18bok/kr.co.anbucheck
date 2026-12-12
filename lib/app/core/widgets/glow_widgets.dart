@@ -307,7 +307,12 @@ class _GlowPillButtonState extends State<GlowPillButton> with SingleTickerProvid
                   ),
                 ),
                 Padding(
-                  padding: EdgeInsets.symmetric(horizontal: widget.expand ? 20 : 22, vertical: 10),
+                  // 위아래 여백은 버튼 높이가 글자 높이보다 넉넉할 때만 10 — 세로가 짧은 창에서 높이가 작게 오면
+                  // (대시보드 전화 버튼, 폴더블 접은 가로 약 21) 고정 여백 20이 글자를 잘라 버렸다(2026-12-12).
+                  padding: EdgeInsets.symmetric(
+                    horizontal: widget.expand ? 20 : 22,
+                    vertical: ((widget.height - widget.fontSize * 1.4) / 2).clamp(0.0, 10.0),
+                  ),
                   child: label,
                 ),
               ],

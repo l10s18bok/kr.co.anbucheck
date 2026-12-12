@@ -75,7 +75,7 @@ abstract class SvSe {
     'permission_hibernation_go_to_settings': 'Öppna inställningar',
     'stability_battery_warning_short': 'Ta bort batteribegränsningen',
     'stability_battery_dialog_title': 'Ta bort batteribegränsningen',
-    'stability_battery_dialog_message': 'När telefonen går in i energisparläge kan incheckningen komma fram sent till dina kontaktpersoner eller inte alls.\n\nTryck på [Öppna inställningar] nedan och ställ in ”Batteri” på ”Obegränsad”. Då kommer incheckningen fram säkrare varje dag, runt den planerade tiden.\n\n※ Benämningarna kan skilja sig något mellan tillverkare.',
+    'stability_battery_dialog_message': 'När telefonen går in i energisparläge kan incheckningen komma fram sent till dina kontaktpersoner eller inte alls.\n\nTryck på [Öppna inställningar] nedan och välj ”Obegränsad” under ”Batteri” (eller ”Batteriförbrukning för appar”). Om alternativet inte syns trycker du på texten ”Tillåt bakgrundsanvändning”. Då kommer incheckningen fram säkrare varje dag, runt den planerade tiden.\n\n※ Benämningarna kan skilja sig något mellan tillverkare.',
 
     // ── Introduktion ──
     'onboarding_safety_code_title': 'Din säkerhetskod skapas automatiskt',

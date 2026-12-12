@@ -75,7 +75,7 @@ abstract class PlPl {
     'permission_hibernation_go_to_settings': 'Otwórz ustawienia',
     'stability_battery_warning_short': 'Wyłącz ograniczenie baterii',
     'stability_battery_dialog_title': 'Wyłączenie ograniczenia baterii',
-    'stability_battery_dialog_message': 'Gdy telefon przechodzi w tryb oszczędzania energii, znak życia może docierać do opiekunów z opóźnieniem albo wcale.\n\nDotknij poniżej [Otwórz ustawienia] i ustaw „Bateria” na „Bez ograniczeń”. Dzięki temu znak życia będzie codziennie pewniej docierał w okolicy zaplanowanej godziny.\n\n※ Nazwy mogą się nieco różnić w zależności od producenta telefonu.',
+    'stability_battery_dialog_message': 'Gdy telefon przechodzi w tryb oszczędzania energii, znak życia może docierać do opiekunów z opóźnieniem albo wcale.\n\nDotknij poniżej [Otwórz ustawienia] i w sekcji „Bateria” (lub „Wykorzystanie baterii przez aplikacje”) wybierz „Bez ograniczeń”. Jeśli nie widzisz tej opcji, dotknij napisu „Zezwalaj na użycie w tle”. Dzięki temu znak życia będzie codziennie pewniej docierał w okolicy zaplanowanej godziny.\n\n※ Nazwy mogą się nieco różnić w zależności od producenta telefonu.',
 
     // ── Onboarding ──
     'onboarding_safety_code_title': 'Kod bezpieczeństwa tworzy się automatycznie',

@@ -36,10 +36,27 @@ class AddSubjectButton extends StatelessWidget {
           dashSpace: 4,
           strokeWidth: 1.5,
         ),
-        child: Container(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(vertical: slim ? 14 : (compact ? 22 : 28.h)),
-          child: slim
+        // 높이가 정해져 오면(대시보드 화면 맞춤이 늘이거나 줄인 높이) 여백 없이 그 높이 가운데에 내용을 두고,
+        // 그래도 모자라면 내용을 줄인다(넘치지 않게). 아니면 원래대로 위아래 여백만큼의 높이.
+        child: LayoutBuilder(
+          builder: (context, c) => c.hasBoundedHeight
+              ? Container(
+                  width: double.infinity,
+                  alignment: Alignment.center,
+                  child: FittedBox(fit: BoxFit.scaleDown, child: _content(dark)),
+                )
+              : Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.symmetric(vertical: slim ? 14 : (compact ? 22 : 20.h)),
+                  child: _content(dark),
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(bool dark) {
+    return slim
               ? Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -79,10 +96,7 @@ class AddSubjectButton extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
+          );
   }
 }
 

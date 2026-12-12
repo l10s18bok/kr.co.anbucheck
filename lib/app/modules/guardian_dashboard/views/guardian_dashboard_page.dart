@@ -15,6 +15,7 @@ import 'package:anbucheck/app/modules/guardian_dashboard/controllers/guardian_da
 import 'package:anbucheck/app/core/utils/phone_utils.dart';
 import 'package:anbucheck/app/core/widgets/add_subject_button.dart';
 import 'package:anbucheck/app/core/widgets/banner_ad_widget.dart';
+import 'package:anbucheck/app/modules/safety_home/widgets/fit_to_height.dart';
 import 'package:anbucheck/app/core/widgets/guardian_bottom_nav.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
 import 'package:anbucheck/app/core/utils/number_text.dart';
@@ -39,8 +40,11 @@ bool _compact(BuildContext context, bool wide, bool hasSubjects) {
   // 폴더블·태블릿 계열이라도 세로가 넉넉하면(안드로이드 폴드 안쪽 화면 등) 컴팩트로 줄이지 않고
   // 폰과 같은 원래 위치(카드 아래 점선 박스)에 둔다. iOS Duo(약 670~680pt)처럼 모자랄 때만 컴팩트.
   // 창 높이는 분할 pane에서도 전체 높이가 그대로라 왼쪽 pane 판단에도 쓸 수 있다.
-  final height = MediaQuery.sizeOf(context).height;
-  return height < _kRoomyHeight;
+  final size = MediaQuery.sizeOf(context);
+  // 넓은 가로 창(폴드 펼친 가로 등)은 세로가 넉넉해도 제목 줄 버튼으로 — 광고를 하단에 고정한 뒤로는
+  // 카드 아래 추가 박스가 광고에 가려 반쯤 잘려 보였다(2026-12-12 Fold8 펼친 가로, Duo와 같게).
+  if (wide && size.width > size.height) return true;
+  return size.height < _kRoomyHeight;
 }
 
 /// 컴팩트 배치(추가 박스를 제목 줄 버튼으로 줄임)가 필요 없을 만큼 세로가 넉넉한 창 높이(논리 px).
@@ -79,6 +83,26 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
     return SplitShell(child: Builder(builder: (context) {
     // 넓은 화면(폴더블 펼침·태블릿): 추가 박스를 제목 줄의 작은 버튼으로 줄여 세로 공간 확보(광고 노출).
     final wide = MediaQuery.sizeOf(context).width >= kLargeScreenBreakpoint;
+    // 화면 맞춤(2026-12-12 사용자 요청 — 광고를 하단에 고정한 뒤): 대상자 카드는 지금 크기로 **고정**하고,
+    // 세로가 남으면 위·아래 여백과 추가 박스만 늘려 화면을 채운다(세로가 긴 폰에서 카드가 길쭉해지지 않게).
+    // 모자라면 카드·추가 박스는 그대로 두고 여백만 절반까지 줄이고, 그래도 모자라면 스크롤한다.
+    // 늘어나는 것도 원래의 1.3배까지만(대상자가 없을 때 추가 박스가 화면을 다 차지하지 않게) — 남으면 아래가 빈다. 넓은 화면(폴더블 펼침·태블릿)은 기존 스크롤 배치 그대로.
+    // [shrink] false: 남을 때 늘기만 하고 모자랄 때 줄지 않는다(추가 박스 — 줄이면 글자까지 작아진다).
+    Widget grow(Widget w, {bool shrink = true}) => wide ? w : FitGrow(shrink: shrink, child: w);
+    Widget body(List<Widget> children) => wide
+        ? SingleChildScrollView(
+            padding: EdgeInsets.symmetric(horizontal: AppSpacing.horizontalMargin),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+          )
+        : LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.horizontalMargin),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight),
+                child: FitColumn(maxGrow: 1.3, minShrink: 0.5, children: children),
+              ),
+            ),
+          );
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -155,12 +179,11 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
             );
           }),
         ),
-        body: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: AppSpacing.horizontalMargin),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(height: 8.h),
+        body: Column(
+          children: [
+            Expanded(
+              child: body([
+              grow(SizedBox(height: 8.h)),
 
               // 구독 만료 안내 카드 — 만료 시 대상자 카드는 보이되 '정상+걸음수 0'으로
               // 마스킹(_mapSubjects)되며, 이 카드가 만료 안내 + 구독 동선을 제공한다.
@@ -332,9 +355,9 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                   ),
                 );
               }),
-              Obx(() => SizedBox(
+              grow(Obx(() => SizedBox(
                     height: _compact(context, wide, controller.subjects.isNotEmpty) ? AppSpacing.lg : AppSpacing.sp6,
-                  )),
+                  ))),
 
               // 대상자 리스트 헤더 — 우측에 있던 등급별 카운터는 위 "오늘의 안부 요약"
               // 블록으로 옮겼다. 헤더와 한 줄을 공유하던 탓에 등급이 3종 이상 섞이면
@@ -425,7 +448,7 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                   _ =>
                     dark
                         ? const Color(0xFF0A3A2A).withValues(alpha: 0.5)
-                        : const Color(0xFFE8F5E9), // 라이트: 노란 종이 바탕 위에서 보이게 불투명(이전 50%)
+                        : const Color(0xFFE8F5E9).withValues(alpha: 0.45), // 라이트: 종이 바탕이 비치게 연하게(2026-12-12 사용자 요청)
                 };
                 final statusLabel = switch (level) {
                   'caution' => 'guardian_status_caution'.tr,
@@ -597,31 +620,40 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                 );
               }),
               // 카드와 광고 사이 — 넓은 화면도 원래 간격(sp6)을 유지(광고가 카드에 붙어 보이지 않게)
-              SizedBox(height: AppSpacing.sp6),
+              grow(SizedBox(height: AppSpacing.sp6)),
 
               // 다른 대상자 추가 버튼 — 넓은 화면은 제목 줄의 작은 버튼으로 대체
-              Obx(
+              grow(Obx(
                 () => _compact(context, wide, controller.subjects.isNotEmpty)
                     ? const SizedBox.shrink()
-                    : Column(
-                        children: [
-                          // 카드가 있고 넓은 가로 창(분할 왼쪽 pane 포함)이면 한 줄짜리 얇은 박스로 —
-                          // 세로가 모자라 광고가 아래로 밀리던 것을 막는다(2026-10-26 Fold8 펼친 가로).
-                          // 세로 화면(폰·펼친 세로)은 기존 큰 박스를 유지한다.
-                          AddSubjectButton(
-                            onTap: controller.goToAddSubject,
-                            slim: controller.subjects.isNotEmpty &&
-                                (SplitLeftScope.of(context) ||
-                                    (wide &&
-                                        MediaQuery.sizeOf(context).width >
-                                            MediaQuery.sizeOf(context).height)),
-                          ),
-                          SizedBox(height: AppSpacing.sp6),
-                        ],
+                    // Padding(아래 간격)으로 감싼다 — 화면 맞춤에서 늘어난 높이가 박스 자체에 가도록(Column이면
+                    // 박스는 그대로이고 아래가 빈다). 박스는 늘어난 높이 안에서 내용을 가운데에 둔다.
+                    : Padding(
+                        padding: EdgeInsets.only(bottom: AppSpacing.sp6),
+                        // 카드가 있고 넓은 가로 창(분할 왼쪽 pane 포함)이면 한 줄짜리 얇은 박스로 —
+                        // 세로가 모자라 광고가 아래로 밀리던 것을 막는다(2026-10-26 Fold8 펼친 가로).
+                        // 세로 화면(폰·펼친 세로)은 기존 큰 박스를 유지한다.
+                        child: AddSubjectButton(
+                          onTap: controller.goToAddSubject,
+                          slim: controller.subjects.isNotEmpty &&
+                              (SplitLeftScope.of(context) ||
+                                  (wide &&
+                                      MediaQuery.sizeOf(context).width >
+                                          MediaQuery.sizeOf(context).height)),
+                        ),
                       ),
-              ),
-
-              Obx(
+              ), shrink: false),
+            ]),
+            ),
+            // 광고는 스크롤 밖 하단에 고정한다(2026-12-12 사용자 요청 — 안부 홈과 같게). 스크롤 맨 끝에 두면
+            // 대상자 카드·추가 박스에 밀려 화면 밖으로 나가 보이지 않았다.
+            // 광고 대신 추가 박스(fallback)가 뜨면 아래 여백을 넓힌다 — 하단 탭 윗선의 빛 번짐이 점선 아래 테두리를
+            // 덮어 박스가 잘려 보였다(2026-12-12 Duo 접힘 확인). 광고는 원래대로 얇은 여백.
+            Obx(() => Padding(
+              padding: EdgeInsets.fromLTRB(AppSpacing.horizontalMargin, AppSpacing.vxs,
+                  AppSpacing.horizontalMargin,
+                  controller.adFallbackShown.value ? AppSpacing.vlg : AppSpacing.vxs),
+              child: Obx(
                 () => BannerAdWidget(
                   // 세로 공간이 부족한 화면(넓은 화면·폴더블 접힘)에서만: 광고가 없으면
                   // (프리미엄·권한/동의 거부·로드 실패) 같은 자리에 기존 디자인의 추가 박스(컴팩트)를
@@ -632,9 +664,8 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                   onFallbackChanged: (shown) => controller.adFallbackShown.value = shown,
                 ),
               ),
-              SizedBox(height: AppSpacing.sp6),
-            ],
-          ),
+            )),
+          ],
         ),
         bottomNavigationBar: const GuardianBottomNav(currentIndex: 0),
       ),

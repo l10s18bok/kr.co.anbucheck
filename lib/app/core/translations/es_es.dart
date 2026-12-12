@@ -75,7 +75,7 @@ abstract class EsEs {
     'permission_hibernation_go_to_settings': 'Abrir Ajustes',
     'stability_battery_warning_short': 'Quite la restricción de batería',
     'stability_battery_dialog_title': 'Quitar la restricción de batería',
-    'stability_battery_dialog_message': 'Cuando el teléfono entra en ahorro de energía, el aviso puede llegar tarde a sus cuidadores o no llegar.\n\nToque [Abrir Ajustes] y ponga «Batería» en «Sin restricciones». Así el aviso llegará cada día de forma más fiable, en torno a la hora prevista.\n\n※ Los nombres pueden variar algo según el fabricante del teléfono.',
+    'stability_battery_dialog_message': 'Cuando el teléfono entra en ahorro de energía, el aviso puede llegar tarde a sus cuidadores o no llegar.\n\nToque [Abrir Ajustes] y elija «Sin restricciones» en «Batería» (o «Uso de batería de las aplicaciones»). Si no ve la opción, toque el texto «Permitir en segundo plano». Así el aviso llegará cada día de forma más fiable, en torno a la hora prevista.\n\n※ Los nombres pueden variar algo según el fabricante del teléfono.',
 
     // ── Presentación ──
     'onboarding_safety_code_title': 'Su código de seguridad se crea automáticamente',

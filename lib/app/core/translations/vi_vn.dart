@@ -75,7 +75,7 @@ abstract class ViVn {
     'permission_hibernation_go_to_settings': 'Mở Cài đặt',
     'stability_battery_warning_short': 'Hãy bỏ giới hạn pin',
     'stability_battery_dialog_title': 'Bỏ giới hạn pin',
-    'stability_battery_dialog_message': 'Khi điện thoại chuyển sang chế độ tiết kiệm pin, tin bình an có thể đến người chăm sóc muộn hoặc không đến.\n\nChạm [Mở Cài đặt] bên dưới, rồi đặt "Pin" thành "Không giới hạn". Khi đó tin bình an sẽ đến ổn định hơn mỗi ngày, vào khoảng giờ đã hẹn.\n\n※ Tên mục có thể hơi khác tùy hãng điện thoại.',
+    'stability_battery_dialog_message': 'Khi điện thoại chuyển sang chế độ tiết kiệm pin, tin bình an có thể đến người chăm sóc muộn hoặc không đến.\n\nChạm [Mở Cài đặt] bên dưới, rồi chọn "Không giới hạn" trong "Pin" (hoặc "Mức sử dụng pin của ứng dụng"). Nếu không thấy mục này, hãy chạm vào dòng chữ "Cho phép sử dụng ở chế độ nền". Khi đó tin bình an sẽ đến ổn định hơn mỗi ngày, vào khoảng giờ đã hẹn.\n\n※ Tên mục có thể hơi khác tùy hãng điện thoại.',
 
     // ── Gioi thieu ──
     'onboarding_safety_code_title': 'Mã an toàn được tạo tự động',

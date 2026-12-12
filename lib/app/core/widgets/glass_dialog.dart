@@ -528,7 +528,8 @@ class GlassAlertDialog extends StatelessWidget {
                   child: SingleChildScrollView(
                     child: DefaultTextStyle.merge(
                       style: TextStyle(color: GlassColors.body, height: 1.5),
-                      textAlign: TextAlign.center,
+                      // 본문은 모두 왼쪽 정렬(2026-12-12 사용자 결정) — 배지·제목만 가운데.
+                      textAlign: TextAlign.start,
                       child: content!,
                     ),
                   ),

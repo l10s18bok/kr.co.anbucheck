@@ -108,10 +108,15 @@ class _UpdateDialogState extends State<UpdateDialog> with TickerProviderStateMix
                             style: AppTextTheme.headlineSmall(color: Colors.white, fw: FontWeight.w800),
                           ),
                           const SizedBox(height: 10),
-                          Text(
-                            widget.message,
-                            textAlign: TextAlign.center,
-                            style: AppTextTheme.bodyMedium(color: Colors.white.withValues(alpha: 0.78)),
+                          // 본문은 모두 왼쪽 정렬(2026-12-12 사용자 결정) — 제목만 가운데.
+                          // 한 줄짜리도 가운데로 몰리지 않게 폭을 채운다.
+                          SizedBox(
+                            width: double.infinity,
+                            child: Text(
+                              widget.message,
+                              textAlign: TextAlign.start,
+                              style: AppTextTheme.bodyMedium(color: Colors.white.withValues(alpha: 0.78)),
+                            ),
                           ),
                           const SizedBox(height: 26),
                           _UpdateButton(label: widget.updateLabel, onTap: widget.onUpdate, loop: _loop),

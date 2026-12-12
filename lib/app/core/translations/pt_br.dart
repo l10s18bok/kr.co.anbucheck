@@ -75,7 +75,7 @@ abstract class PtBr {
     'permission_hibernation_go_to_settings': 'Abrir Ajustes',
     'stability_battery_warning_short': 'Remova a restrição de bateria',
     'stability_battery_dialog_title': 'Remover a restrição de bateria',
-    'stability_battery_dialog_message': 'Quando o celular entra em economia de energia, o check-in pode chegar atrasado aos cuidadores ou nem chegar.\n\nToque em [Abrir Ajustes] abaixo e deixe "Bateria" como "Sem restrições". Assim, o check-in chega todo dia de forma mais confiável, perto do horário marcado.\n\n※ Os nomes podem variar um pouco conforme o fabricante do celular.',
+    'stability_battery_dialog_message': 'Quando o celular entra em economia de energia, o check-in pode chegar atrasado aos cuidadores ou nem chegar.\n\nToque em [Abrir Ajustes] abaixo e escolha "Sem restrições" em "Bateria" (ou "Uso da bateria por apps"). Se a opção não aparecer, toque no texto "Permitir o uso em segundo plano". Assim, o check-in chega todo dia de forma mais confiável, perto do horário marcado.\n\n※ Os nomes podem variar um pouco conforme o fabricante do celular.',
 
     // ── Onboarding ──
     'onboarding_safety_code_title': 'Seu código de segurança é criado automaticamente',

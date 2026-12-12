@@ -95,11 +95,18 @@ class _SplashSceneState extends State<_SplashScene> with TickerProviderStateMixi
 
   @override
   Widget build(BuildContext context) {
-    final lineHeight = 110.w; // 심박 선 영역 — 아래 가장자리가 곧 기준선
-    final topBlock = 220.w + 8.h; // 예전 아이콘 블록(220) + 간격(8) — 브랜드명 위치 유지
-    final gridTop = topBlock - lineHeight - 14.w;
-    // 모눈 아래 끝 = 브랜드명보다 36.w 위(측정 전 첫 프레임은 심박 선 아래 조금까지)
-    final gridBottom = (_brandTop ?? topBlock + 64.w) - 36.w;
+    // 세로 크기는 `.r`(폭·높이 배율 중 작은 쪽)로 잡는다 — 세로 폰에서는 `.w`와 같고, 폭만 넓고 세로가 짧은
+    // 창(폴더블 접은 가로 728×423)에서는 `.w`가 약 1.9배로 커져 위쪽 빈 블록만으로 세로를 다 써서 Column이
+    // 79px 넘쳤다(2026-12-12 Fold8 실측).
+    // 그래도 세로가 짧은 창(SafeArea 안 640 미만)은 위쪽 블록·심박 선 높이를 세로에 비례해 줄인다 — 일반 폰은 1.
+    final mq = MediaQuery.of(context);
+    final usableH = mq.size.height - mq.padding.vertical;
+    final k = (usableH / 640).clamp(0.5, 1.0);
+    final lineHeight = 110.r * k; // 심박 선 영역 — 아래 가장자리가 곧 기준선
+    final topBlock = (220.r + 8.h) * k; // 예전 아이콘 블록(220) + 간격(8) — 브랜드명 위치 유지
+    final gridTop = topBlock - lineHeight - 14.r;
+    // 모눈 아래 끝 = 브랜드명보다 36.r 위(측정 전 첫 프레임은 심박 선 아래 조금까지)
+    final gridBottom = (_brandTop ?? topBlock + 64.r) - 36.r;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _measureBrandTop();
     });
@@ -133,7 +140,7 @@ class _SplashSceneState extends State<_SplashScene> with TickerProviderStateMixi
                   height: gridBottom - gridTop,
                   child: FadeTransition(
                     opacity: CurvedAnimation(parent: _intro, curve: const Interval(0, 0.4, curve: Curves.easeOut)),
-                    child: RepaintBoundary(child: CustomPaint(painter: _EcgGridPainter(cell: 14.w))),
+                    child: RepaintBoundary(child: CustomPaint(painter: _EcgGridPainter(cell: 14.r))),
                   ),
                 ),
                 Positioned(

@@ -75,7 +75,7 @@ abstract class IdId {
     'permission_hibernation_go_to_settings': 'Buka Pengaturan',
     'stability_battery_warning_short': 'Matikan pembatasan baterai',
     'stability_battery_dialog_title': 'Matikan pembatasan baterai',
-    'stability_battery_dialog_message': 'Saat ponsel masuk mode hemat daya, kabar Anda bisa terlambat sampai ke pendamping atau tidak sampai sama sekali.\n\nKetuk [Buka Pengaturan] di bawah, lalu atur "Baterai" ke "Tidak Dibatasi". Dengan begitu kabar Anda akan sampai lebih andal setiap hari, sekitar jam yang dijadwalkan.\n\n※ Nama menu bisa sedikit berbeda menurut merek ponsel.',
+    'stability_battery_dialog_message': 'Saat ponsel masuk mode hemat daya, kabar Anda bisa terlambat sampai ke pendamping atau tidak sampai sama sekali.\n\nKetuk [Buka Pengaturan] di bawah, lalu pilih "Tidak Dibatasi" di "Baterai" (atau "Penggunaan baterai aplikasi"). Jika opsi itu tidak terlihat, ketuk tulisan "Izinkan penggunaan latar belakang". Dengan begitu kabar Anda akan sampai lebih andal setiap hari, sekitar jam yang dijadwalkan.\n\n※ Nama menu bisa sedikit berbeda menurut merek ponsel.',
 
     // ── Onboarding ──
     'onboarding_safety_code_title': 'Kode keamanan dibuat otomatis',

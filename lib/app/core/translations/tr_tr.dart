@@ -75,7 +75,7 @@ abstract class TrTr {
     'permission_hibernation_go_to_settings': 'Ayarları aç',
     'stability_battery_warning_short': 'Pil kısıtlamasını kaldırın',
     'stability_battery_dialog_title': 'Pil kısıtlamasını kaldırma',
-    'stability_battery_dialog_message': 'Telefon güç tasarrufuna geçtiğinde, haberiniz koruyucularınıza geç ulaşabilir ya da hiç ulaşmayabilir.\n\nAşağıdaki [Ayarları aç] düğmesine dokunup "Pil" ayarını "Kısıtlama yok" yapın. Böylece haberiniz her gün planlanan saat civarında daha güvenilir şekilde ulaşır.\n\n※ Ayar adları telefon üreticisine göre biraz farklı olabilir.',
+    'stability_battery_dialog_message': 'Telefon güç tasarrufuna geçtiğinde, haberiniz koruyucularınıza geç ulaşabilir ya da hiç ulaşmayabilir.\n\nAşağıdaki [Ayarları aç] düğmesine dokunun, ardından "Pil" (veya "Uygulamaların pil kullanımı") bölümünde "Kısıtlama yok" seçeneğini belirleyin. Seçenek görünmüyorsa "Arka planda kullanıma izin ver" yazısına dokunun. Böylece haberiniz her gün planlanan saat civarında daha güvenilir şekilde ulaşır.\n\n※ Ayar adları telefon üreticisine göre biraz farklı olabilir.',
 
     // ── Tanıtım ──
     'onboarding_safety_code_title': 'Güvenlik kodunuz otomatik oluşturulur',

@@ -75,7 +75,7 @@ abstract class FrFr {
     'permission_hibernation_go_to_settings': 'Ouvrir les réglages',
     'stability_battery_warning_short': 'Levez la restriction de batterie',
     'stability_battery_dialog_title': 'Lever la restriction de batterie',
-    'stability_battery_dialog_message': 'Quand le téléphone passe en économie d\'énergie, vos nouvelles peuvent arriver en retard chez vos aidants, ou ne pas arriver du tout.\n\nTouchez [Ouvrir les réglages] ci-dessous, puis réglez « Batterie » sur « Sans restriction ». Vos nouvelles arriveront alors plus régulièrement, chaque jour vers l\'heure prévue.\n\n※ Les intitulés peuvent varier selon le fabricant du téléphone.',
+    'stability_battery_dialog_message': 'Quand le téléphone passe en économie d\'énergie, vos nouvelles peuvent arriver en retard chez vos aidants, ou ne pas arriver du tout.\n\nTouchez [Ouvrir les réglages] ci-dessous, puis choisissez « Sans restriction » dans « Batterie » (ou « Utilisation de la batterie par les applis »). Si l\'option n\'apparaît pas, touchez le texte « Autoriser l\'utilisation en arrière-plan ». Vos nouvelles arriveront alors plus régulièrement, chaque jour vers l\'heure prévue.\n\n※ Les intitulés peuvent varier selon le fabricant du téléphone.',
 
     // ── Présentation ──
     'onboarding_safety_code_title': 'Votre code de sécurité est créé automatiquement',

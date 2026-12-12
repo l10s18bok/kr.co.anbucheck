@@ -75,7 +75,7 @@ abstract class EnUs {
     'permission_hibernation_go_to_settings': 'Open Settings',
     'stability_battery_warning_short': 'Battery restriction needs to be turned off',
     'stability_battery_dialog_title': 'Turn off battery restriction',
-    'stability_battery_dialog_message': 'When your phone goes into power saving, wellness checks to your guardians may arrive late or be missed.\n\nTap [Open Settings] below and set "Battery" to "Unrestricted". Your wellness check will then arrive more reliably around the scheduled time each day.\n\n※ Wording may differ slightly depending on your phone\'s manufacturer.',
+    'stability_battery_dialog_message': 'When your phone goes into power saving, wellness checks to your guardians may arrive late or be missed.\n\nTap [Open Settings] below, then choose "Unrestricted" under "Battery" (or "App battery usage"). If the option is not shown, tap the words "Allow background usage". Your wellness check will then arrive more reliably around the scheduled time each day.\n\n※ Wording may differ slightly depending on your phone\'s manufacturer.',
 
     // ── Onboarding ──
     'onboarding_safety_code_title': 'Your safety code is created automatically',

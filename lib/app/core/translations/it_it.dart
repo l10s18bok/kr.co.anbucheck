@@ -76,7 +76,7 @@ abstract class ItIt {
     'permission_hibernation_go_to_settings': 'Apri Impostazioni',
     'stability_battery_warning_short': 'Rimuova la limitazione della batteria',
     'stability_battery_dialog_title': 'Rimuovere la limitazione della batteria',
-    'stability_battery_dialog_message': 'Quando il telefono entra in risparmio energetico, il check-in può arrivare ai caregiver in ritardo o non arrivare affatto.\n\nTocchi [Apri Impostazioni] qui sotto e imposti «Batteria» su «Senza restrizioni». Così il check-in arriverà ogni giorno in modo più affidabile, verso l\'orario previsto.\n\n※ Le diciture possono variare leggermente a seconda del produttore.',
+    'stability_battery_dialog_message': 'Quando il telefono entra in risparmio energetico, il check-in può arrivare ai caregiver in ritardo o non arrivare affatto.\n\nTocchi [Apri Impostazioni] qui sotto e scelga «Senza restrizioni» in «Batteria» (o «Utilizzo della batteria per le app»). Se l\'opzione non compare, tocchi la scritta «Consenti l\'utilizzo in background». Così il check-in arriverà ogni giorno in modo più affidabile, verso l\'orario previsto.\n\n※ Le diciture possono variare leggermente a seconda del produttore.',
 
     // ── Onboarding ──
     'onboarding_safety_code_title': 'Il Suo codice di sicurezza viene creato automaticamente',

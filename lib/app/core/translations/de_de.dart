@@ -76,7 +76,7 @@ abstract class DeDe {
     'permission_hibernation_go_to_settings': 'Einstellungen öffnen',
     'stability_battery_warning_short': 'Akkubeschränkung bitte aufheben',
     'stability_battery_dialog_title': 'Akkubeschränkung aufheben',
-    'stability_battery_dialog_message': 'Wenn das Telefon in den Energiesparmodus wechselt, kann das Lebenszeichen verspätet oder gar nicht bei Ihren Kontaktpersonen ankommen.\n\nTippen Sie unten auf [Einstellungen öffnen] und stellen Sie „Akku“ auf „Uneingeschränkt“. Dann kommt das Lebenszeichen jeden Tag zuverlässiger um die geplante Uhrzeit an.\n\n※ Die Bezeichnungen können je nach Hersteller leicht abweichen.',
+    'stability_battery_dialog_message': 'Wenn das Telefon in den Energiesparmodus wechselt, kann das Lebenszeichen verspätet oder gar nicht bei Ihren Kontaktpersonen ankommen.\n\nTippen Sie unten auf [Einstellungen öffnen] und wählen Sie unter „Akku“ (oder „Akkunutzung von Apps“) „Uneingeschränkt“. Falls die Option nicht zu sehen ist, tippen Sie auf den Text „Hintergrundnutzung zulassen“. Dann kommt das Lebenszeichen jeden Tag zuverlässiger um die geplante Uhrzeit an.\n\n※ Die Bezeichnungen können je nach Hersteller leicht abweichen.',
 
     // ── Onboarding ──
     'onboarding_safety_code_title': 'Ihr Sicherheitscode wird automatisch erstellt',

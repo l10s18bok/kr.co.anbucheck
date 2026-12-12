@@ -189,9 +189,10 @@ import GoogleMaps
   /// 확장이 보낸 날은 확장이 푸시 내용을 전달 완료로 바꿔 띄우지만, 확장이 실패하면 원본("안부 확인이 필요합니다 /
   /// 터치해 주세요", type `heartbeat_push`, `anbu_receipt` 표시 없음)이 남는다. 앱이 그날 안부를 보내면:
   /// - 그 원본들을 지운다(보낸 뒤에도 남는 거짓 안내). 오프라인 폴백은 Dart `clearOfflineFallbackToday`가 지운다.
-  /// - [showReceipt]면(수동 전송이 아닐 때 — Android `showDeliveredReceipt`와 같은 조건) **같은 자리에** 전달 완료
+  /// - [showReceipt]면(예약 안부·수동 보고 모두 — Android `showDeliveredReceipt`와 같은 조건, 2026-12-12) **같은 자리에** 전달 완료
   ///   알림을 올린다 — 확장 영수증과 같은 내용(제목·안내·[📍 위치 전달하기] 카테고리·`anbu_receipt` 표시·무음·passive).
-  ///   식별자는 원본 것(없으면 서버 `apns-collapse-id` 값)이라 다음 날 확장 알림이 같은 칸을 덮어써 쌓이지 않는다.
+  ///   식별자는 원본 것(없으면 이미 떠 있는 전달 완료 알림 것, 그것도 없으면 서버 `apns-collapse-id` 값)이라 다음 날
+  ///   확장 알림이 같은 칸을 덮어써 쌓이지 않는다. 이미 떠 있던 전달 완료 알림은 새 것으로 바뀐다(하나만 남김).
   ///   버튼 글자·안내가 캐시돼 있지 않으면 올리지 않는다(확장과 같은 규칙 — 표시 없이 뜬 영수증은 미전송처럼 보인다).
   static func replaceUnsentWithReceipt(showReceipt: Bool, done: @escaping () -> Void) {
     let center = UNUserNotificationCenter.current()
@@ -207,6 +208,14 @@ import GoogleMaps
       let hint = HeartbeatStore.text("nse_delivered_action_hint_ios", fallback: "")
       guard showReceipt, !action.isEmpty, !hint.isEmpty else { done(); return }
 
+      // 이미 떠 있는 전달 완료 알림(확장·이전 앱 전송) — 첫 것의 식별자를 이어받아 덮어쓰고 나머지는 지운다.
+      let receiptIds = delivered
+        .filter { $0.request.content.userInfo["anbu_receipt"] != nil }
+        .map { $0.request.identifier }
+      let identifier = ids.first ?? receiptIds.first ?? "anbu_heartbeat_push"
+      let stale = receiptIds.filter { $0 != identifier }
+      if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
+
       let content = UNMutableNotificationContent()
       content.title = HeartbeatStore.text("nse_delivered_title", fallback: "✅ Wellness check sent")
       content.body = hint
@@ -217,7 +226,7 @@ import GoogleMaps
         content.interruptionLevel = .passive
       }
       let request = UNNotificationRequest(
-        identifier: ids.first ?? "anbu_heartbeat_push", content: content, trigger: nil)
+        identifier: identifier, content: content, trigger: nil)
       center.add(request) { error in
         if let error = error { NSLog("[Anbu] 앱 전송 뒤 전달 완료 알림 실패: \(error.localizedDescription)") }
         done()
@@ -282,6 +291,9 @@ import GoogleMaps
       // 앱이 안부를 보내는 데 성공했다(확장이 못 돈 날) — Dart `LocalAlarmService.onIosAppSent`.
       if call.method == "onAppSent" {
         let receipt = (call.arguments as? [String: Any])?["receipt"] as? Bool ?? false
+        // ⚠️ 먼저 번역 문구·버튼 카테고리를 App Group으로 밀어 넣는다. 런치 직후 export는 Dart가 문구를 캐시하기
+        // **전**이라 첫 설치 직후의 첫 전송에서는 hb_text_*가 비어, 전달 완료 알림이 뜨지 않았다(2026-12-12).
+        SharedStore.exportToExtension()
         AppDelegate.replaceUnsentWithReceipt(showReceipt: receipt) { DispatchQueue.main.async { result(nil) } }
         return
       }

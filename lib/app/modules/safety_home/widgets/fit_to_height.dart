@@ -129,31 +129,45 @@ class RenderFitToHeight extends RenderProxyBox {
 
 /// 세로로 쌓되, 받은 높이가 내용보다 크면 남는 높이를 [FitGrow] 자식들에게 **각자 원래 높이 비율대로**
 /// 나눠 주는 열(2026-12-12). 글자 크기·폭은 그대로이고 상자만 높아진다(각 상자는 늘어난 높이 안에서
-/// 내용을 가운데에 둔다). 높이 제한이 없으면 내용 높이 그대로 쌓는다.
+/// 내용을 가운데에 둔다). 높이 제한이 없으면 최소 높이(`minHeight`)를 채울 높이로 쓴다 — 스크롤 뷰 안에서
+/// `ConstrainedBox(minHeight: 화면 높이)`로 감싸면 남을 때는 늘리고, 넘칠 때는 내용 높이 그대로 스크롤된다
+/// (대시보드, 2026-12-12). 둘 다 없으면 내용 높이 그대로 쌓는다.
 class FitColumn extends MultiChildRenderObjectWidget {
-  const FitColumn({super.key, super.children, this.maxGrow = 1.8});
+  const FitColumn({super.key, super.children, this.maxGrow = 1.8, this.minShrink});
 
   /// 상자 하나가 원래 높이의 몇 배까지 커질 수 있는지 — 다 커져도 남으면 아래가 빈다.
   final double maxGrow;
 
+  /// 주어지면 모자랄 때 [FitGrow] 상자들을 원래 높이의 이 비율까지 **줄인다**(대시보드 — 카드는 그대로 두고
+  /// 추가 박스·여백만 줄임). 다 줄여도 모자라면 내용 높이 그대로(스크롤). 없으면 줄이지 않는다(안부 홈은
+  /// [FitToHeight]가 전체를 같은 비율로 줄인다). ⚠️ 줄어드는 상자는 원래보다 낮은 높이를 받아도 넘치지 않아야 한다.
+  final double? minShrink;
+
   @override
-  RenderObject createRenderObject(BuildContext context) => RenderFitColumn(maxGrow);
+  RenderObject createRenderObject(BuildContext context) => RenderFitColumn(maxGrow, minShrink);
 
   @override
   void updateRenderObject(BuildContext context, RenderFitColumn renderObject) {
-    renderObject.maxGrow = maxGrow;
+    renderObject
+      ..maxGrow = maxGrow
+      ..minShrink = minShrink;
   }
 }
 
 /// [FitColumn] 안에서 남는 높이를 나눠 받을 상자 표시.
 class FitGrow extends ParentDataWidget<FitColumnParentData> {
-  const FitGrow({super.key, required super.child});
+  const FitGrow({super.key, required super.child, this.shrink = true});
+
+  /// [FitColumn.minShrink]로 줄일 때 이 상자도 줄이는가 — 글자가 든 상자는 false로 두면 원래 높이 아래로
+  /// 내려가지 않는다(대시보드 추가 박스: 줄이면 글자까지 작아졌다, 2026-12-12 폴드 분할 화면).
+  final bool shrink;
 
   @override
   void applyParentData(RenderObject renderObject) {
     final data = renderObject.parentData! as FitColumnParentData;
-    if (!data.grow) {
+    if (!data.grow || data.shrink != shrink) {
       data.grow = true;
+      data.shrink = shrink;
       renderObject.parent?.markNeedsLayout();
     }
   }
@@ -164,6 +178,7 @@ class FitGrow extends ParentDataWidget<FitColumnParentData> {
 
 class FitColumnParentData extends ContainerBoxParentData<RenderBox> {
   bool grow = false;
+  bool shrink = true;
 }
 
 /// [FitColumn]의 렌더 객체.
@@ -171,12 +186,19 @@ class RenderFitColumn extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, FitColumnParentData>,
         RenderBoxContainerDefaultsMixin<RenderBox, FitColumnParentData> {
-  RenderFitColumn(this._maxGrow);
+  RenderFitColumn(this._maxGrow, this._minShrink);
 
   double _maxGrow;
   set maxGrow(double v) {
     if (v == _maxGrow) return;
     _maxGrow = v;
+    markNeedsLayout();
+  }
+
+  double? _minShrink;
+  set minShrink(double? v) {
+    if (v == _minShrink) return;
+    _minShrink = v;
     markNeedsLayout();
   }
 
@@ -191,18 +213,29 @@ class RenderFitColumn extends RenderBox
     final loose = BoxConstraints(maxWidth: w);
     var total = 0.0;
     var growTotal = 0.0;
+    var shrinkTotal = 0.0;
     for (var c = firstChild; c != null; c = childAfter(c)) {
       c.layout(loose, parentUsesSize: true);
       total += c.size.height;
-      if ((c.parentData! as FitColumnParentData).grow) growTotal += c.size.height;
+      final d = c.parentData! as FitColumnParentData;
+      if (d.grow) growTotal += c.size.height;
+      if (d.grow && d.shrink) shrinkTotal += c.size.height;
     }
-    final h = constraints.maxHeight;
-    final extra = h.isFinite ? h - total : 0.0;
+    final h = constraints.maxHeight.isFinite ? constraints.maxHeight : constraints.minHeight;
+    final extra = h - total;
     if (extra > 0.5 && growTotal > 0) {
       for (var c = firstChild; c != null; c = childAfter(c)) {
         if (!(c.parentData! as FitColumnParentData).grow) continue;
         final n = c.size.height;
         final target = math.min(n * _maxGrow, n + extra * n / growTotal);
+        c.layout(BoxConstraints(maxWidth: w, minHeight: target, maxHeight: target), parentUsesSize: true);
+      }
+    } else if (_minShrink != null && h > 0 && extra < -0.5 && shrinkTotal > 0) {
+      for (var c = firstChild; c != null; c = childAfter(c)) {
+        final d = c.parentData! as FitColumnParentData;
+        if (!d.grow || !d.shrink) continue;
+        final n = c.size.height;
+        final target = math.max(n * _minShrink!, n + extra * n / shrinkTotal);
         c.layout(BoxConstraints(maxWidth: w, minHeight: target, maxHeight: target), parentUsesSize: true);
       }
     }

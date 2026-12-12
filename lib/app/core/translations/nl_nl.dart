@@ -75,7 +75,7 @@ abstract class NlNl {
     'permission_hibernation_go_to_settings': 'Instellingen openen',
     'stability_battery_warning_short': 'Hef de batterijbeperking op',
     'stability_battery_dialog_title': 'Batterijbeperking opheffen',
-    'stability_battery_dialog_message': 'Als de telefoon in energiebesparing gaat, kan de check-in te laat of helemaal niet bij uw contactpersonen aankomen.\n\nTik hieronder op [Instellingen openen] en zet „Batterij” op „Onbeperkt”. Dan komt de check-in elke dag betrouwbaarder aan, rond de geplande tijd.\n\n※ De benamingen kunnen per fabrikant iets verschillen.',
+    'stability_battery_dialog_message': 'Als de telefoon in energiebesparing gaat, kan de check-in te laat of helemaal niet bij uw contactpersonen aankomen.\n\nTik hieronder op [Instellingen openen] en kies „Onbeperkt” bij „Batterij” (of „Batterijgebruik van app”). Ziet u de optie niet, tik dan op de tekst „Achtergrondgebruik toestaan”. Dan komt de check-in elke dag betrouwbaarder aan, rond de geplande tijd.\n\n※ De benamingen kunnen per fabrikant iets verschillen.',
 
     // ── Onboarding ──
     'onboarding_safety_code_title': 'Uw veiligheidscode wordt automatisch gemaakt',
