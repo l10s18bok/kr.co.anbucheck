@@ -2,6 +2,7 @@ import 'package:anbucheck/app/core/utils/app_nav.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:anbucheck/app/core/base/base_controller.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
@@ -131,6 +132,14 @@ class GuardianConnectionManagementController extends BaseController {
     } finally {
       isLoading = false;
     }
+  }
+
+  /// 카드 왼쪽(시계·안전코드) 탭 — 대상자의 안전코드를 복사한다. 안부 홈의 복사 버튼과 같은 동작·안내.
+  void copySubjectCode(String code) {
+    // "복사됨" 스낵바가 떠 있는 동안 다시 누르면 무시한다 — 스낵바가 겹쳐 쌓이지 않게.
+    if (Get.isSnackbarOpen) return;
+    Clipboard.setData(ClipboardData(text: code));
+    AppSnackbar.message('subject_home_code_copied'.tr);
   }
 
   /// 카드의 위치 아이콘 — 알림 지도에서 "이 위치 저장"으로 남긴 마지막 위치를 연다.

@@ -16,6 +16,7 @@ import 'package:anbucheck/app/core/widgets/guardian_bottom_nav.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 import 'package:anbucheck/app/core/widgets/mini_clock_face.dart';
 import 'package:anbucheck/app/core/utils/duo_right_inset.dart';
+import 'package:anbucheck/app/modules/safety_home/widgets/day_orbit_widgets.dart' show OneLineText;
 
 /// 보호자 연결 관리 페이지 — 시안 _4 기준
 class GuardianConnectionManagementPage
@@ -66,37 +67,47 @@ class GuardianConnectionManagementPage
                     Padding(
                       padding: EdgeInsets.only(right: duoRightInset(context)),
                       child: Row(
-                        // 문구가 여러 줄로 줄바꿈돼도 [+]는 제목 첫 줄에 붙는다(언어와 무관하게 같은 자리).
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: RichText(
-                              text: TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text:
-                                        '${'connection_connected_subjects'.tr} ',
-                                    style: AppTextTheme.headlineSmall(
-                                      fw: FontWeight.w600,
+                            // 모든 언어가 한 줄에 제목 → "2 / 5" → [+] 순서 — 제목이 길면(러시아어·
+                            // 인도네시아어) 줄을 바꾸지 않고 글자만 줄인다. 줄을 바꾸면 숫자만
+                            // 아랫줄로 밀려 [+]가 숫자보다 앞에 온 것처럼 보인다.
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: RichText(
+                                text: TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text:
+                                          '${'connection_connected_subjects'.tr} ',
+                                      style: AppTextTheme.headlineSmall(
+                                        fw: FontWeight.w600,
+                                      ),
                                     ),
-                                  ),
-                                  TextSpan(
-                                    text: 'connection_managed_count_value'
-                                        .trParams({
-                                          'current':
-                                              '${controller.subjects.length}',
-                                          'max': '${controller.maxSubjects}',
-                                        }),
-                                    style: AppTextTheme.headlineSmall(
-                                      color: GuardianPalette.accent,
-                                      fw: FontWeight.w700,
+                                    TextSpan(
+                                      text: 'connection_managed_count_value'
+                                          .trParams({
+                                            'current':
+                                                '${controller.subjects.length}',
+                                            'max': '${controller.maxSubjects}',
+                                          }),
+                                      // 강조색은 바로 옆 [+] 버튼에만 — 숫자도 같은 색이면
+                                      // 버튼까지 한 덩어리 글자로 보인다(2026-12-13 사용자 의견).
+                                      style: AppTextTheme.headlineSmall(
+                                        color: AppColors.textTertiary,
+                                        fw: FontWeight.w700,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
+                                maxLines: 1,
+                                softWrap: false,
                               ),
                             ),
                           ),
-                          if (controller.canAddMore)
+                          if (controller.canAddMore) ...[
+                            SizedBox(width: 8.w),
                             GestureDetector(
                               onTap: controller.goToAddSubject,
                               // 제목 한 줄 높이(headlineSmall: 18.sp × height 1.44)만큼의 칸 안에서 가운데 —
@@ -112,6 +123,7 @@ class GuardianConnectionManagementPage
                                 ),
                               ),
                             ),
+                          ],
                         ],
                       ),
                     ),
@@ -176,6 +188,7 @@ class GuardianConnectionManagementPage
                                 onSave: controller.saveSubjectEdits,
                                 onDelete: controller.deleteSubject,
                                 onShowLocation: controller.openSavedLocation,
+                                onCopyCode: controller.copySubjectCode,
                               ),
                       ),
                     ),
@@ -213,6 +226,7 @@ class _SubjectReorderableList extends StatefulWidget {
   onSave;
   final void Function(int index) onDelete;
   final void Function(int index) onShowLocation;
+  final void Function(String code) onCopyCode;
 
   const _SubjectReorderableList({
     required this.subjects,
@@ -220,6 +234,7 @@ class _SubjectReorderableList extends StatefulWidget {
     required this.onSave,
     required this.onDelete,
     required this.onShowLocation,
+    required this.onCopyCode,
   });
 
   @override
@@ -308,6 +323,7 @@ class _SubjectReorderableListState extends State<_SubjectReorderableList> {
                     widget.onSave(index, newAlias, newPhone),
                 onDelete: () => widget.onDelete(index),
                 onShowLocation: () => widget.onShowLocation(index),
+                onCopyCode: () => widget.onCopyCode(subject.code),
               ),
             );
           },
@@ -405,6 +421,7 @@ class _SubjectListTile extends StatelessWidget {
   final Future<void> Function(String newAlias, String newPhone) onSave;
   final VoidCallback onDelete;
   final VoidCallback onShowLocation;
+  final VoidCallback onCopyCode;
 
   const _SubjectListTile({
     super.key,
@@ -418,6 +435,7 @@ class _SubjectListTile extends StatelessWidget {
     required this.onSave,
     required this.onDelete,
     required this.onShowLocation,
+    required this.onCopyCode,
   });
 
   String get _timeLabel {
@@ -486,49 +504,55 @@ class _SubjectListTile extends StatelessWidget {
             children: [
               // 사람 아이콘 + 그 아래 안전코드 — 카드 높이의 가운데.
               // 폭을 고정해 코드 글자 폭이 달라도 카드마다 별칭 시작선이 같다.
-              SizedBox(
-                width: 76.w,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // 종이 디자인(2026-12-12): 기기가 연결된 대상자는 사람 아이콘 대신
-                    // 그 사람의 안부 시각을 가리키는 작은 시계(안부 홈 시계와 같은 문법).
-                    // 기기가 없으면 시각도 없으니 사람 아이콘 그대로.
-                    if (hasDevice)
-                      MiniClockFace(
-                        hour: heartbeatHour,
-                        minute: heartbeatMinute,
-                        size: 48.r,
-                        color: accent,
-                      )
-                    else
-                    // 바깥 테두리 — 아이콘과 같은 강조색을 옅게.
-                    Container(
-                      padding: EdgeInsets.all(2.r),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
+              // 이 영역을 탭하면 안전코드를 복사한다(2026-12-12 사용자 요청). 빈틈도 눌리게 opaque,
+              // 길게 눌러 순서를 바꾸는 동작은 그대로다.
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onCopyCode,
+                child: SizedBox(
+                  width: 76.w,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // 종이 디자인(2026-12-12): 기기가 연결된 대상자는 사람 아이콘 대신
+                      // 그 사람의 안부 시각을 가리키는 작은 시계(안부 홈 시계와 같은 문법).
+                      // 기기가 없으면 시각도 없으니 사람 아이콘 그대로.
+                      if (hasDevice)
+                        MiniClockFace(
+                          hour: heartbeatHour,
+                          minute: heartbeatMinute,
+                          size: 48.r,
                           color: accent,
-                          width: PaperStyle.line,
+                        )
+                      else
+                      // 바깥 테두리 — 아이콘과 같은 강조색을 옅게.
+                      Container(
+                        padding: EdgeInsets.all(2.r),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: accent,
+                            width: PaperStyle.line,
+                          ),
+                        ),
+                        child: CircleAvatar(
+                          radius: 22.r,
+                          backgroundColor: PaperStyle.iconTint(accent),
+                          // 사람 아이콘·안전코드는 눈에 띄게 보호자 강조색으로.
+                          child: Icon(Icons.person, size: 24.w, color: accent),
                         ),
                       ),
-                      child: CircleAvatar(
-                        radius: 22.r,
-                        backgroundColor: PaperStyle.iconTint(accent),
-                        // 사람 아이콘·안전코드는 눈에 띄게 보호자 강조색으로.
-                        child: Icon(Icons.person, size: 24.w, color: accent),
+                      SizedBox(height: 4.h),
+                      Text(
+                        code,
+                        // labelSmall(11) 보다 2 크게, 굵게.
+                        style: AppTextTheme.labelSmall(
+                          color: accent,
+                          fw: FontWeight.w700,
+                        ).copyWith(fontSize: 13.sp),
                       ),
-                    ),
-                    SizedBox(height: 4.h),
-                    Text(
-                      code,
-                      // labelSmall(11) 보다 2 크게, 굵게.
-                      style: AppTextTheme.labelSmall(
-                        color: accent,
-                        fw: FontWeight.w700,
-                      ).copyWith(fontSize: 13.sp),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               SizedBox(width: AppSpacing.md),
@@ -547,7 +571,8 @@ class _SubjectListTile extends StatelessWidget {
                     ),
                     if (hasDevice) ...[
                       SizedBox(height: 2.h),
-                      Text(
+                      // 모든 언어가 한 줄 — 칸보다 길면 글자만 줄인다(영어·독일어 등이 두 줄이 되던 것)
+                      OneLineText(
                         _timeLabel,
                         // 보고시각 — 왼쪽 시계와 짝을 이루므로 읽히는 톤으로 한 단계 올린다.
                         style: AppTextTheme.bodySmall(
@@ -720,9 +745,22 @@ class _EditSubjectDialogState extends State<_EditSubjectDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'connection_edit_title'.tr,
-                  style: AppTextTheme.headlineSmall(color: textColor),
+                // 카드의 [편집] 버튼과 같은 연필 아이콘을 제목 앞에(2026-12-12 사용자 요청)
+                Row(
+                  children: [
+                    Icon(
+                      Icons.edit_rounded,
+                      size: 22.w,
+                      color: GuardianPalette.accent,
+                    ),
+                    SizedBox(width: 8.w),
+                    Expanded(
+                      child: Text(
+                        'connection_edit_title'.tr,
+                        style: AppTextTheme.headlineSmall(color: textColor),
+                      ),
+                    ),
+                  ],
                 ),
                 SizedBox(height: AppSpacing.lg),
                 Text(
