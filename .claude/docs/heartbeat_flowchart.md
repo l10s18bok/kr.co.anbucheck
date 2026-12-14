@@ -8,7 +8,7 @@
 | 🚨 긴급 | 대상자 긴급 도움 요청 (POST /api/v1/emergency) | 즉시 1회 발송 (에스컬레이션 독립) |
 | ⚠ 경고 | 미수신 2회 이상 | 1~2회 다음날 재발송 |
 | ⚠ 주의 | 미수신 1회 | 1회 발송 |
-| 🔵 정보 | 배터리 < 20% (마지막 heartbeat 기준) | 1회 발송, 이후 상향 없음 |
+| 🔵 정보 | 배터리 < 20% (마지막 heartbeat 기준) | 첫 미수신일 1회 발송, 다음 날도 미수신이면 주의 → 경고 → 긴급으로 상향 (2026-12-14) |
 | ✅ 정보 | 보호자 수동 경고 클리어 (PUT /api/v1/alerts/clear-all) | 클리어한 보호자 제외 다른 보호자에게 1회 발송 |
 
 
@@ -194,12 +194,12 @@ flowchart TD
     FindMissing --> SubjectSafetyNet[대상자 본인 Android 기기로<br/>subject_safety_net FCM 푸시<br/>보호자 유무·구독 게이팅 앞에서 발송 — 무관<br/>OEM이 worker/로컬알람 죽인 LAST-RESORT에도 서버 발송이라 도달<br/>미수신일마다 1회 → 무시 시 매일 반복<br/>iOS 대상자는 제외 — 정각 트리거가 실패해도 오프라인 폴백(+45분)이 이미 안내를 띄우므로, +2h에 또 보내면 같은 날 알림이 2개가 된다 (2026-08-22 이전 근거였던 'gs_deadman이 PRIMARY'는 그 알림 폐지로 무효)]
     SubjectSafetyNet --> SubActive{보호자<br/>구독 활성?}
     SubActive -->|NO| Skip([알림 미발송<br/>heartbeat는 계속 수신])
-    SubActive -->|YES| CheckLastBatt{마지막으로 받은<br/>battery_level < 20%?<br/>값이 없으면 NO — 모름은 0%가 아님}
+    SubActive -->|YES| CheckLastBatt{첫 미수신일이고<br/>마지막으로 받은<br/>battery_level < 20%?<br/>값이 없으면 NO — 모름은 0%가 아님}
 
     CheckLastBatt -->|YES| BattDead[🔵 정보 등급 판정<br/>배터리 방전 추정]
     BattDead --> BattDeadNoti[보호자 Push 알림 정보 등급 소리 없음<br/>🔋 배터리 방전 추정<br/>충전 후 자동으로 정상 복귀됩니다]
     BattDeadNoti --> BattSave[guardian_notifications DB 저장<br/>alert_level: info, is_push_sent: true]
-    BattSave --> BattEnd([1회 발송 후 종료<br/>이후 미수신 지속되어도 상향 없음<br/>heartbeat 수신 시 자동 해소])
+    BattSave --> BattEnd([첫날은 여기서 종료<br/>다음 날도 미수신이면 주의 등급부터 상향<br/>heartbeat 수신 시 자동 해소])
 
     CheckLastBatt -->|NO| MissCount{누적 미수신 횟수?}
 
@@ -279,7 +279,7 @@ flowchart TD
         C1[미수신 1회]
     end
 
-    subgraph 정보등급[🔵 정보 — 소리 없음, 1회 발송, 이후 상향 없음]
+    subgraph 정보등급[🔵 정보 — 소리 없음, 첫 미수신일 1회, 다음 날부터 주의로 상향]
         I1[🔋 배터리 < 20%<br/>마지막 heartbeat 수신 시 포함된 값 기준]
     end
 
