@@ -280,6 +280,8 @@ Future<void> _handleNotificationTap(String type,
 ///
 /// 단, 어제 보낸 알림이고 오늘 목록이 비어 있을 것이면 알림 화면 대신 대시보드로 보낸다
 /// ([FcmService.shouldOpenNotificationList]) — 빈 화면을 보여 줄 이유가 없다.
+/// **알림 화면을 연 채 백그라운드에 있던 경우도 같은 판단을 거친다** — 갱신만 하고 끝내면
+/// 자정이 지나 비어 버린 목록에 그대로 머문다(2026-12-14 iOS).
 Future<void> _routeToNotifications(String? sentAt) async {
   // 분할 화면(펼친 폴더블): 대시보드를 유지한 채 오른쪽 pane에 연다(셸을 날리지 않는다).
   if (AppNav.paneActive) {
@@ -300,19 +302,20 @@ Future<void> _routeToNotifications(String? sentAt) async {
     // 목록이 비었으면 그대로 둔다 — 분할 화면은 왼쪽에 대시보드가 이미 떠 있다.
     return;
   }
-  if (Get.currentRoute == AppRoutes.guardianNotifications) {
-    try {
-      Get.find<GuardianNotificationsController>().load();
-    } catch (_) {}
-    return;
-  }
   // 판단에 `/subjects` 조회를 기다릴 수 있다(어제 알림 탭일 때만). 그사이 사용자가 다른 화면으로
   // 옮겼으면 그 화면을 덮지 않는다.
   final routeBefore = Get.currentRoute;
   final open = await FcmService.shouldOpenNotificationList(sentAt);
   if (Get.currentRoute != routeBefore) return;
   if (open) {
-    Get.offAllNamed(AppRoutes.guardianNotifications);
+    if (routeBefore == AppRoutes.guardianNotifications) {
+      // 이미 알림 화면 — 스택을 유지하고 목록만 갱신한다.
+      try {
+        Get.find<GuardianNotificationsController>().load();
+      } catch (_) {}
+    } else {
+      Get.offAllNamed(AppRoutes.guardianNotifications);
+    }
   } else if (Get.currentRoute != AppRoutes.guardianDashboard) {
     // 오늘 알림이 없다 — 대상자의 지금 상태를 보여 주는 대시보드로 (gs_deadman과 같은 스택 재구성).
     Get.offAllNamed(AppRoutes.guardianDashboard);
