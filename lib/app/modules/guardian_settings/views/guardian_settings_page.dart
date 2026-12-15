@@ -97,6 +97,45 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                   _buildSubscriptionCard(),
                   SizedBox(height: AppSpacing.lg),
 
+                  // 나를 위한 안부 — 등록 전이면 등록, 등록했으면 수정(서버가 지원할 때만 보인다)
+                  if (controller.showSelfCareMenu) ...[
+                    GestureDetector(
+                      onTap: controller.goToSelfCare,
+                      child: Container(
+                        width: double.infinity,
+                        padding: EdgeInsets.all(AppSpacing.lg),
+                        decoration: PaperStyle.box(radius: 16.r),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.favorite_rounded,
+                              size: 22.w,
+                              color: AppColors.onSurfaceVariant,
+                            ),
+                            SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Text(
+                                'self_care_title'.tr,
+                                style: AppTextTheme.bodyLarge(fw: FontWeight.w600),
+                              ),
+                            ),
+                            SizedBox(width: AppSpacing.sm),
+                            Text(
+                              controller.selfCareStatusText,
+                              style: AppTextTheme.bodyMedium(color: AppColors.onSurfaceVariant),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 22.w,
+                              color: AppColors.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: AppSpacing.lg),
+                  ],
+
                   // 알림 설정
                   GestureDetector(
                     onTap: controller.goToNotificationSettings,

@@ -38,6 +38,8 @@ dependencies:
   flutter_native_splash: ^2.4.7
   lottie: ^3.3.2
   flutter_svg: ^2.0.17
+  # 움직이는 소개의 그림 좌표(SVG 경로)를 읽는다 — flutter_svg가 이미 쓰는 패키지
+  path_parsing: ^1.1.0
   google_mobile_ads: ^9.1.0
   app_tracking_transparency: ^2.0.6
   flutter_secure_storage: ^9.2.2

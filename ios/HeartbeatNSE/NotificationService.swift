@@ -107,6 +107,9 @@ final class NotificationService: UNNotificationServiceExtension {
             "battery_dead",
             "alert_resolved",   // 정상 복귀
             "alert_cleared",    // 보호자 경고 클리어
+            // 나를 위한 안부의 본인 알림 — 긴급 아님. 통신이 안 되는 동안 매일 하나씩 와서 기다리던
+            // 정시 트리거를 덮으므로, 이것이 도착해도 안부가 나가야 한다. 알림 문구는 원본 그대로.
+            "self_care_check", "self_care_notice",
             "location_share",   // 대상자 위치 공유(2026-12-07) — 긴급 아님. 자주 올 수 있어 APNs 칸을 덮는다
         ]
         // ★ 뒤늦게 배달된 경고 — 2026-09-16 추가.
@@ -139,6 +142,7 @@ final class NotificationService: UNNotificationServiceExtension {
             return
         }
         self.mutable = body
+        if type == "self_care_check" { addOkButton(to: body) }
         self.piggyback = isPiggyback
         self.lateAlertRun = isLateAlert
 
@@ -260,6 +264,22 @@ final class NotificationService: UNNotificationServiceExtension {
                 }
             }
         }
+    }
+
+    // MARK: - 나를 위한 안부의 [괜찮아요] 버튼
+
+    /// 매일 묻는 알림에 버튼과 "버튼이 안 보이면 …" 안내를 붙인다. 서버 문구(제목·본문)는 그대로 두고 **맨 뒤에** 더한다
+    /// (잠금화면은 앞 줄부터 보인다).
+    ///
+    /// 피기백은 성공·실패와 무관하게 `original`을 그대로 배달하므로 그 값을 바꿔 둔다 — 안부 전송이 어떻게 끝나든
+    /// 버튼이 붙는다. 버튼 글자와 안내가 둘 다 있을 때만 붙인다(업데이트 뒤 앱을 아직 안 연 기기는 서버 문구만).
+    /// 버튼 처리는 앱의 `SelfCareOkButton`.
+    private func addOkButton(to body: UNMutableNotificationContent) {
+        let hint = HeartbeatStore.text("self_care_ok_hint_ios", fallback: "")
+        guard !hint.isEmpty, !HeartbeatStore.text("self_care_ok_action", fallback: "").isEmpty else { return }
+        body.body += "\n" + hint
+        body.categoryIdentifier = HeartbeatStore.selfCareCategoryId
+        original = body
     }
 
     // MARK: - 회복 전송 (예약시각 이전)

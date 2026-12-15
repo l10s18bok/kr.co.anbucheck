@@ -50,6 +50,10 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
                 "sentTime=${message.sentTime} tag=${n?.tag} dataKeys=${message.data.keys}",
         )
 
+        if (type == SelfCareOkNotice.TYPE) {
+            // 나를 위한 안부 — 매일 묻는 알림. 시스템이 그리는 v1 알림에는 버튼을 달 수 없어 v2로 받는다.
+            return NotificationResponse.create(SAFETY_NET_TAG, 0, SelfCareOkNotice.ask(this, n?.title, n?.body))
+        }
         if (type != TYPE_TRIGGER) {
             // 다른 v2 타입이 생기면 서버가 보낸 그대로 보여준다.
             return NotificationResponse.create(n?.tag, 0, original(n))

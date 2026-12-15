@@ -49,8 +49,15 @@ class V2HeartbeatSender(private val context: Context) {
     /**
      * @param deadlineElapsed SDK가 알려 준 처리 마감(elapsedRealtime). 그 전에 끝내야 원본 알림이
      *   타임아웃으로 대신 뜨지 않는다.
+     * @param okButton 나를 위한 안부의 [괜찮아요] 버튼으로 보내는가. 사람이 직접 누른 것이므로 활동 있음이고,
+     *   v2 트리거를 받은 것이 아니므로 `v2_received`를 싣지 않는다.
      */
-    fun handle(data: Map<String, String>, deadlineElapsed: Long, v2Meta: JSONObject? = null): Outcome {
+    fun handle(
+        data: Map<String, String>,
+        deadlineElapsed: Long,
+        v2Meta: JSONObject? = null,
+        okButton: Boolean = false,
+    ): Outcome {
         val startedAt = SystemClock.elapsedRealtime()
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
@@ -117,7 +124,7 @@ class V2HeartbeatSender(private val context: Context) {
                     }
                 }
             }
-            return sendLocked(scheduledKey, todayStr, zone, today, deadlineElapsed, deviceId, token, baseUrl, v2Meta, startedAt)
+            return sendLocked(scheduledKey, todayStr, zone, today, deadlineElapsed, deviceId, token, baseUrl, v2Meta, startedAt, okButton)
         } finally {
             // 해제는 마커 commit **뒤**(sendLocked 안에서 commit 완료) — 순서가 바뀌면 해제와 마커 사이에 들어온
             // 경로가 둘 다 비어 있는 상태를 보고 또 보낸다.
@@ -184,12 +191,13 @@ class V2HeartbeatSender(private val context: Context) {
         baseUrl: String,
         v2Meta: JSONObject?,
         startedAt: Long,
+        okButton: Boolean,
     ): Outcome {
         val steps = readTodaySteps(zone, today, minOf(STEPS_LIMIT_MS, remaining(deadlineElapsed) - NET_RESERVE_MS))
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val interactive = pm.isInteractive
         // Dart 판정과 같은 의미: 걸음 > 0 또는 발화 순간 화면 켜짐이면 활동 있음.
-        val suspicious = !((steps ?: 0) > 0 || interactive)
+        val suspicious = !((steps ?: 0) > 0 || interactive || okButton)
         val battery = readBattery()
 
         val payload = JSONObject().apply {
@@ -202,9 +210,9 @@ class V2HeartbeatSender(private val context: Context) {
             // 시간대는 OS 조회값만(서울 폴백 금지, PRD §2.2.3).
             TimeZone.getDefault().id?.let { put("timezone", it) }
             // 체크리스트 Phase C — 어느 경로가 보냈나 / 오늘 v2 콜백이 불렸나(서버 ③ 입력) / 기기 상태
-            put("trigger", "fcm_v2")
+            put("trigger", if (okButton) "self_care_ok" else "fcm_v2")
             put("v2_capable", true)
-            put("v2_received", true)
+            if (!okButton) put("v2_received", true)
             put("diag", V2State.diagSnapshot(context).also { d ->
                 v2Meta?.let { m -> m.keys().forEach { k -> d.put(k, m.get(k)) } }
             })
@@ -213,13 +221,13 @@ class V2HeartbeatSender(private val context: Context) {
         val netBudget = remaining(deadlineElapsed) - FINISH_RESERVE_MS
         if (netBudget < MIN_NET_MS) {
             Log.w(TAG, "FAIL budget remainingMs=${remaining(deadlineElapsed)}")
-            logSend(false, scheduledKey, steps, suspicious, startedAt, "budget")
+            logSend(false, okButton, scheduledKey, steps, suspicious, startedAt, "budget")
             return Outcome.FAILED
         }
 
         val (code, _) = post("$baseUrl/api/v1/heartbeat", token, payload, netBudget.toInt())
         val ok = code in 200..299
-        logSend(ok, scheduledKey, steps, suspicious, startedAt, "http=$code")
+        logSend(ok, okButton, scheduledKey, steps, suspicious, startedAt, "http=$code")
         if (!ok) return Outcome.FAILED
         // D5: Dart가 읽는 마커를 **commit()으로** 즉시 기록 — 콜백 직후 프로세스가 죽어도 남게.
         val now = LocalTime.now(zone)
@@ -232,6 +240,18 @@ class V2HeartbeatSender(private val context: Context) {
             .putString("flutter.v2_sent_date", todayStr)
             .commit()
         return Outcome.SENT
+    }
+
+    /**
+     * 나를 위한 안부의 확인("괜찮아요") — 안부 보고가 아니라 별개의 요청이다.
+     * @return (HTTP 코드, 성공 응답 본문). 로그인 정보가 없으면 -1.
+     */
+    fun confirmSelfCare(locale: String, limitMs: Int): Pair<Int, String?> {
+        val token = prefs.getString("flutter.device_token", null)
+        val baseUrl = prefs.getString("flutter.api_base_url", null)
+        if (token.isNullOrEmpty() || baseUrl.isNullOrEmpty()) return Pair(-1, null)
+        val body = JSONObject().apply { if (locale.isNotEmpty()) put("locale", locale) }
+        return post("$baseUrl/api/v1/self-care/confirm", token, body, limitMs)
     }
 
     /** 오늘 0시~지금 걸음수. pedometer_2와 같은 소스(Local Recording API). 실패·시간 초과는 null. */
@@ -333,10 +353,10 @@ class V2HeartbeatSender(private val context: Context) {
 
     private fun pad(v: Int) = v.toString().padStart(2, '0')
 
-    private fun logSend(ok: Boolean, key: String, steps: Int?, suspicious: Boolean, startedAt: Long, note: String) {
+    private fun logSend(ok: Boolean, okButton: Boolean, key: String, steps: Int?, suspicious: Boolean, startedAt: Long, note: String) {
         Log.d(
             "HeartbeatSend",
-            "${if (ok) "OK" else "FAIL"} src=fcm_v2 key=$key steps=$steps suspicious=$suspicious " +
+            "${if (ok) "OK" else "FAIL"} src=${if (okButton) "self_care_ok" else "fcm_v2"} key=$key steps=$steps suspicious=$suspicious " +
                 "ms=${SystemClock.elapsedRealtime() - startedAt} $note",
         )
     }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anbucheck/app/core/services/self_care_service.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/emergency_remote_datasource.dart';
@@ -76,6 +77,8 @@ class LocationShareService {
       // 보낸 뒤에도 전달 완료 알림은 지우지 않는다(2026-12-11) — 사용자가 지울 때까지 남아 다시 보낼 수 있다.
       await _share();
     } else {
+      // 나를 위한 안부를 쓰는 사람의 알림 탭은 "괜찮아요" 확인이다 — 같은 때 위치까지 묻지 않는다.
+      if (Get.isRegistered<SelfCareService>() && Get.find<SelfCareService>().isActive) return;
       final ok = await _askConfirm();
       if (ok) await _share();
     }
@@ -118,11 +121,23 @@ class LocationShareService {
         return;
       }
 
-      final guardians =
-          await LocationShareRemoteDatasource(deviceToken).send(deviceId, location);
-      _notify(guardians > 0
-          ? 'location_share_sent'.tr
-          : 'location_share_no_guardian'.tr);
+      final sent = await LocationShareRemoteDatasource(deviceToken).send(deviceId, location);
+      if (sent.saved && Get.isRegistered<SelfCareService>()) {
+        unawaited(Get.find<SelfCareService>().load());
+      }
+      // 연락받을 분이 없으면 함께 보낼 연락도 없다
+      final solo = Get.isRegistered<SelfCareService>() && (Get.find<SelfCareService>().entity.value?.isSolo ?? false);
+      _notify(sent.guardians > 0
+          ? [
+              'location_share_sent'.tr,
+              if (sent.saved) 'self_care_location_saved_too'.tr,
+            ].join('\n')
+          : sent.saved
+              ? [
+                  'self_care_location_saved'.tr,
+                  if (!solo) 'self_care_location_saved_note'.tr,
+                ].join('\n')
+              : 'location_share_no_guardian'.tr);
     } catch (e) {
       debugPrint('[LocationShare] 전송 실패: $e');
       _notify('location_share_failed'.tr);

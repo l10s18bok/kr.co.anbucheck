@@ -48,6 +48,22 @@ class ApiEndpoints {
   static const String locationShare = '/api/v1/location-share';
 
   // ────────────────────────────────────────────────
+  // 나를 위한 안부(셀프케어) — 안부 보고(heartbeat)와 별개 경로
+  // ────────────────────────────────────────────────
+
+  /// GET 조회 · PUT 등록/수정 · DELETE 그만두기(저장한 내용 즉시 삭제).
+  /// 404면 서버가 아직 지원하지 않는 것 — 앱은 들어가는 곳을 모두 숨긴다.
+  static const String selfCare = '/api/v1/self-care';
+  static const String selfCareVerifyEmail = '/api/v1/self-care/verify-email';
+  static const String selfCareVerifyEmailConfirm = '/api/v1/self-care/verify-email/confirm';
+  static const String selfCarePause = '/api/v1/self-care/pause';
+  static const String selfCareResume = '/api/v1/self-care/resume';
+  static const String selfCareConfirm = '/api/v1/self-care/confirm';
+  static const String selfCareMessage = '/api/v1/self-care/message';
+  static const String selfCareTestEmail = '/api/v1/self-care/test-email';
+  static const String selfCarePreview = '/api/v1/self-care/preview';
+
+  // ────────────────────────────────────────────────
   // [보호자 전용] 대상자 연결 관리
   // ────────────────────────────────────────────────
 

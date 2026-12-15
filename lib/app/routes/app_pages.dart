@@ -23,6 +23,10 @@ import 'package:anbucheck/app/modules/guardian_connection_management/bindings/gu
 import 'package:anbucheck/app/modules/guardian_connection_management/views/guardian_connection_management_page.dart';
 import 'package:anbucheck/app/modules/guardian_emergency_map/bindings/guardian_emergency_map_binding.dart';
 import 'package:anbucheck/app/modules/guardian_emergency_map/views/guardian_emergency_map_page.dart';
+import 'package:anbucheck/app/modules/self_care_setup/bindings/self_care_setup_binding.dart';
+import 'package:anbucheck/app/modules/self_care_setup/views/self_care_setup_page.dart';
+import 'package:anbucheck/app/modules/self_care_edit/bindings/self_care_edit_binding.dart';
+import 'package:anbucheck/app/modules/self_care_edit/views/self_care_edit_page.dart';
 
 part 'app_routes.dart';
 
@@ -91,6 +95,16 @@ class AppPages {
       name: AppRoutes.guardianEmergencyMap,
       page: () => const GuardianEmergencyMapPage(),
       binding: GuardianEmergencyMapBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.selfCareSetup,
+      page: () => const SelfCareSetupPage(),
+      binding: SelfCareSetupBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.selfCareEdit,
+      page: () => const SelfCareEditPage(),
+      binding: SelfCareEditBinding(),
     ),
   ];
 }

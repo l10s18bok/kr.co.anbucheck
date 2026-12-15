@@ -94,10 +94,13 @@ class EmergencyRemoteDatasource {
   EmergencyRemoteDatasource(String deviceToken)
       : _auth = {'Authorization': 'Bearer $deviceToken'};
 
-  Future<void> send(
+  /// 반환값은 실제로 보낸 곳 — 서버가 알려 주지 않으면 null(모름).
+  Future<({int? guardians, bool? contact})> send(
     String deviceId, {
     EmergencyLocation? location,
     String? message,
+    bool toGuardians = true,
+    bool toContact = false,
   }) async {
     final body = <String, dynamic>{'device_id': deviceId};
     if (location != null) {
@@ -105,6 +108,11 @@ class EmergencyRemoteDatasource {
     }
     if (message != null && message.trim().isNotEmpty) {
       body['message'] = message.trim();
+    }
+    // 받을 사람을 고른 경우에만 싣는다(싣지 않으면 서버 기본값 = 보호자 전원)
+    if (toContact || !toGuardians) {
+      body['to_guardians'] = toGuardians;
+      body['to_contact'] = toContact;
     }
 
     final result = await ApiClientFactory.instance.post<Map<String, dynamic>>(
@@ -116,5 +124,11 @@ class EmergencyRemoteDatasource {
     if (!result.isOk) {
       throw Exception('긴급 알림 전송 실패 (${result.statusCode})');
     }
+    final guardians = result.body?['sent_guardians'];
+    final contact = result.body?['sent_contact'];
+    return (
+      guardians: guardians is num ? guardians.toInt() : null,
+      contact: contact is bool ? contact : null,
+    );
   }
 }

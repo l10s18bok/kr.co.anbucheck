@@ -12,9 +12,10 @@ class LocationShareRemoteDatasource {
   LocationShareRemoteDatasource(String deviceToken)
       : _auth = {'Authorization': 'Bearer $deviceToken'};
 
-  /// 반환값 = 연결된 보호자 수. 0이면 서버가 저장·발송을 하지 않았다.
+  /// [guardians] = 연결된 보호자 수(0이면 보호자에게 발송하지 않았다).
+  /// [saved] = 나를 위한 안부의 "마지막 위치"로 저장했는가.
   /// 실패하면 예외를 던진다.
-  Future<int> send(String deviceId, EmergencyLocation location) async {
+  Future<({int guardians, bool saved})> send(String deviceId, EmergencyLocation location) async {
     final result = await ApiClientFactory.instance.post<Map<String, dynamic>>(
       ApiEndpoints.locationShare,
       {'device_id': deviceId, 'location': location.toJson()},
@@ -24,6 +25,9 @@ class LocationShareRemoteDatasource {
       throw Exception('위치 공유 실패 (${result.statusCode})');
     }
     final guardians = result.body?['guardians'];
-    return guardians is num ? guardians.toInt() : 0;
+    return (
+      guardians: guardians is num ? guardians.toInt() : 0,
+      saved: result.body?['saved'] == true,
+    );
   }
 }

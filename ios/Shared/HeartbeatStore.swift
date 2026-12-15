@@ -44,6 +44,9 @@ struct HeartbeatStore {
         static let inflight = "nse_inflight"
     }
 
+    /// 나를 위한 안부 — 매일 묻는 알림의 버튼 묶음. 앱이 등록하고(`SharedStore`) 확장이 알림에 단다.
+    static let selfCareCategoryId = "anbu_self_care"
+
     /// 오프라인 폴백 알림 식별자 접두어. 날짜별 **단발** 요청이라
     /// 확장이 "그날치만" 제거할 수 있다(반복 요청이면 제거 시 이후가 전부 사라진다).
     static let offlineIdPrefix = "anbu_offline_"

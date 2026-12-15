@@ -37,12 +37,22 @@ class AppSnackbar {
       };
 
   static Widget _badge(SnackType type) => Padding(
-        padding: const EdgeInsets.only(left: 12),
+        padding: const EdgeInsetsDirectional.only(start: 12),
         child: ToneBadge(
           tone: _toneFor(type),
           icon: _iconFor(type),
           size: 38,
           shake: type == SnackType.error,
+        ),
+      );
+
+  /// GetX 스낵바는 아이콘이 있으면 본문 왼쪽 여백을 4로 고정한다. 오른쪽에서 왼쪽으로 쓰는 언어(아랍어)는
+  /// 줄이 뒤집혀 그 4가 카드 가장자리가 되므로, 모자란 만큼([end] - 4)을 왼쪽에 채운다.
+  static Widget _edge(Widget child, {double end = 16}) => Builder(
+        builder: (context) => Padding(
+          padding: EdgeInsets.only(
+              left: Directionality.of(context) == TextDirection.rtl ? end - 4 : 0),
+          child: child,
         ),
       );
 
@@ -134,14 +144,14 @@ class AppSnackbar {
       title,
       message,
       // 제목이 비면(대부분의 호출) 빈 줄을 남기지 않고, 본문을 제목색·굵게 보여 준다.
-      titleText: title.isEmpty ? const SizedBox.shrink() : Text(title, style: _titleStyle),
-      messageText: Padding(
+      titleText: title.isEmpty ? const SizedBox.shrink() : _edge(Text(title, style: _titleStyle), end: 20),
+      messageText: _edge(end: 20, Padding(
         padding: EdgeInsets.only(top: title.isEmpty ? 0 : 2),
         child: _body(message, type, duration,
             style: title.isEmpty
                 ? _bodyStyle.copyWith(color: GlassColors.title, fontWeight: FontWeight.w600)
                 : null),
-      ),
+      )),
       snackPosition: position,
       duration: duration,
       backgroundGradient: _cardGradient,
@@ -176,8 +186,8 @@ class AppSnackbar {
       duration: duration,
       backgroundGradient: _cardGradient,
       backgroundColor: Colors.white, // 그라데이션의 불투명도 역할 — 투명이면 면이 사라진다
-      messageText: _body(text, type, duration,
-          style: _bodyStyle.copyWith(color: GlassColors.title, fontWeight: FontWeight.w600)),
+      messageText: _edge(end: 20, _body(text, type, duration,
+          style: _bodyStyle.copyWith(color: GlassColors.title, fontWeight: FontWeight.w600))),
       barBlur: 20,
       boxShadows: _glow(type),
       borderRadius: 24,
@@ -188,6 +198,54 @@ class AppSnackbar {
       animationDuration: const Duration(milliseconds: 520),
       forwardAnimationCurve: Curves.easeOutBack,
       snackbarStatus: _onStatus,
+    );
+  }
+
+  /// 버튼 하나가 달린 안내 — 실패를 알리고 바로 다시 해 볼 수 있게 한다(예: 안부를 전하지 못함 → [다시 시도]).
+  /// 뒤 화면의 상태 카드가 함께 보여야 하므로 글래스 배경을 깔지 않는다.
+  static void action({
+    required String title,
+    required String text,
+    required String actionLabel,
+    required VoidCallback onAction,
+    SnackType type = SnackType.error,
+    Duration duration = const Duration(seconds: 10),
+  }) {
+    late final SnackbarController controller;
+    controller = Get.rawSnackbar(
+      snackPosition: SnackPosition.TOP,
+      duration: duration,
+      backgroundGradient: _cardGradient,
+      backgroundColor: Colors.white, // 그라데이션의 불투명도 역할 — 투명이면 면이 사라진다
+      titleText: _edge(Text(title, style: _titleStyle)),
+      messageText: _edge(Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(text, style: _bodyStyle),
+          const SizedBox(height: 12),
+          GlowPillButton(
+            label: actionLabel,
+            onPressed: () {
+              controller.close();
+              onAction();
+            },
+            height: 48,
+            fontSize: 15,
+          ),
+          const SizedBox(height: 12),
+          CountdownBar(duration: duration, tone: _toneFor(type)),
+        ],
+      )),
+      icon: _badge(type),
+      shouldIconPulse: false,
+      barBlur: 20,
+      boxShadows: _glow(type),
+      borderRadius: 24,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+      animationDuration: const Duration(milliseconds: 520),
+      forwardAnimationCurve: Curves.easeOutBack,
     );
   }
 
@@ -240,7 +298,7 @@ class AppSnackbar {
       duration: duration,
       backgroundGradient: _cardGradient,
       backgroundColor: Colors.white, // 그라데이션의 불투명도 역할 — 투명이면 면이 사라진다
-      messageText: Column(
+      messageText: _edge(Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -274,7 +332,7 @@ class AppSnackbar {
           const SizedBox(height: 12),
           CountdownBar(duration: duration),
         ],
-      ),
+      )),
       icon: _badge(SnackType.neutral),
       shouldIconPulse: false,
       barBlur: 20,

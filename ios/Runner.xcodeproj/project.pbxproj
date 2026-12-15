@@ -15,6 +15,7 @@
 		58CBFD70C40301FE13E3A0B8 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3BD70B817D1352FA0B61C525 /* Pods_RunnerTests.framework */; };
 		5D33CDE0A8B6BC01BCE682AF /* HeartbeatNSE.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 38E10F826D0802C0E1E3749F /* HeartbeatNSE.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		701DD031F52EC67E87C7878B /* SharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C12E49BBDA582473A01104EE /* SharedStore.swift */; };
+		5E1FCA2E0000000000000001 /* SelfCareOkButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1FCA2E0000000000000002 /* SelfCareOkButton.swift */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		92E97A56F7447544BFC0675D /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = BC48EEC5BCA63D2582E270E2 /* GoogleService-Info.plist */; };
@@ -115,6 +116,7 @@
 		BDC3FAC4F55344D256D0255A /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		C04111075F9283273C72FC24 /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pl; path = pl.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		C12E49BBDA582473A01104EE /* SharedStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SharedStore.swift; sourceTree = "<group>"; };
+		5E1FCA2E0000000000000002 /* SelfCareOkButton.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SelfCareOkButton.swift; sourceTree = "<group>"; };
 		CED833746D06133EB6698A3E /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		D7F6894C463F2489A94BC3D3 /* th */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = th; path = th.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		D8723C7136CBC13C3E0A6E12 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
@@ -238,6 +240,7 @@
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				C12E49BBDA582473A01104EE /* SharedStore.swift */,
+				5E1FCA2E0000000000000002 /* SelfCareOkButton.swift */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -564,6 +567,7 @@
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				701DD031F52EC67E87C7878B /* SharedStore.swift in Sources */,
+				5E1FCA2E0000000000000001 /* SelfCareOkButton.swift in Sources */,
 				E3D6609E476096B10D5FCD63 /* HeartbeatStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

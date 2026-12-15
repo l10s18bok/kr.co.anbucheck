@@ -257,7 +257,8 @@ class _GlowPillButtonState extends State<GlowPillButton> with SingleTickerProvid
               Flexible(child: text),
             ],
           );
-    return Container(
+    final enabled = widget.onPressed != null;
+    final button = Container(
       constraints: BoxConstraints(minHeight: widget.height, minWidth: widget.expand ? double.infinity : 0),
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -286,7 +287,7 @@ class _GlowPillButtonState extends State<GlowPillButton> with SingleTickerProvid
                       animation: _loop,
                       builder: (_, _) {
                         final p = _loop.value / 0.4;
-                        if (p > 1) return const SizedBox.shrink();
+                        if (p > 1 || !enabled) return const SizedBox.shrink();
                         return FractionallySizedBox(
                           alignment: Alignment(-1.6 + 3.2 * p, 0),
                           widthFactor: 0.35,
@@ -321,6 +322,8 @@ class _GlowPillButtonState extends State<GlowPillButton> with SingleTickerProvid
         ),
       ),
     );
+    // 누를 수 없을 때는 흐리게 보인다.
+    return enabled ? button : Opacity(opacity: 0.4, child: button);
   }
 }
 

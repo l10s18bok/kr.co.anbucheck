@@ -118,6 +118,12 @@ import GoogleMaps
     didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
+    // 나를 위한 안부의 [괜찮아요] — 앱을 열지 않고 여기서 끝낸다(Dart·firebase로 넘기지 않는다).
+    if response.actionIdentifier == SharedStore.selfCareOkActionId {
+      SelfCareOkButton.handle(response, completion: completionHandler)
+      return
+    }
+
     let userInfo = response.notification.request.content.userInfo
     let type = userInfo["type"] as? String ?? ""
 

@@ -24,6 +24,9 @@ class GuardianSubjectService extends GetxService {
   /// 저장된 순서에 없는 신규 대상자는 끝에 배치
   final orderIndex = <String, int>{}.obs;
 
+  /// 저장된 표시 순서 — 대상자가 아닌 코드(나를 위한 안부의 내 카드)도 들어 있을 수 있어 그대로 보존한다.
+  List<String> _savedOrder = const [];
+
   final subjects = <SubjectItem>[].obs;
   final maxSubjects = 5.obs;
   final canAddMore = true.obs;
@@ -145,6 +148,7 @@ class GuardianSubjectService extends GetxService {
         return 0;
       });
 
+      _savedOrder = savedOrder;
       subjects.value = loaded;
       _rebuildOrderIndex();
 
@@ -265,16 +269,21 @@ class GuardianSubjectService extends GetxService {
     reordered.addAll(byCode.values);
     // orderIndex를 먼저 갱신해야 subjects.value 할당으로 즉시 발화되는
     // dashboard ever 콜백이 새 인덱스를 읽는다 (GetX의 RxList notify는 동기)
+    _savedOrder = [
+      ...orderedInviteCodes,
+      for (final s in reordered)
+        if (!orderedInviteCodes.contains(s.inviteCode)) s.inviteCode,
+    ];
     _rebuildOrderIndex(source: reordered);
     subjects.value = reordered;
-    await _orderDs.saveOrder(reordered.map((s) => s.inviteCode).toList());
+    await _orderDs.saveOrder(_savedOrder);
   }
 
+  /// 저장된 순서 먼저, 거기 없는 신규 대상자는 목록 순서대로 뒤에.
   void _rebuildOrderIndex({List<SubjectItem>? source}) {
-    final list = source ?? subjects;
-    orderIndex.value = {
-      for (int i = 0; i < list.length; i++) list[i].inviteCode: i,
-    };
+    final codes = <String>{..._savedOrder, for (final s in source ?? subjects) s.inviteCode};
+    var i = 0;
+    orderIndex.value = {for (final code in codes) code: i++};
   }
 
   /// 특정 대상자 경고 해제 — 서버 API 호출 후 로컬 캐시 갱신
@@ -294,13 +303,15 @@ class GuardianSubjectService extends GetxService {
 
   /// 특정 대상자 제거
   void removeByGuardianId(int guardianId) {
+    final removed = {for (final s in subjects) if (s.guardianId == guardianId) s.inviteCode};
     subjects.removeWhere((s) => s.guardianId == guardianId);
+    _savedOrder = [for (final code in _savedOrder) if (!removed.contains(code)) code];
     // 서버가 마지막에 내려준 can_add_more(=false)가 남아 삭제 후에도
     // [+] 버튼이 숨겨지던 문제 — 한 명이 빠졌으니 한도 기준으로 재계산
     canAddMore.value = subjects.length < maxSubjects.value;
     _rebuildOrderIndex();
     // 저장된 순서에서 사라진 invite_code도 정리
-    _orderDs.saveOrder(subjects.map((s) => s.inviteCode).toList());
+    _orderDs.saveOrder(orderIndex.keys.toList());
     _lastFetched = null; // 다음 로드 시 서버 반영
   }
 
@@ -311,6 +322,7 @@ class GuardianSubjectService extends GetxService {
     maxSubjects.value = 5;
     canAddMore.value = true;
     orderIndex.clear();
+    _savedOrder = const [];
     _lastFetched = null;
   }
 }

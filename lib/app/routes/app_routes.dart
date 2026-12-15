@@ -14,4 +14,6 @@ abstract class AppRoutes {
   static const guardianNotificationSettings = '/guardian-notification-settings';
   static const guardianConnectionManagement = '/guardian-connection-management';
   static const guardianEmergencyMap = '/guardian-emergency-map';
+  static const selfCareSetup = '/self-care-setup';
+  static const selfCareEdit = '/self-care-edit';
 }

@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anbucheck/app/core/services/guardian_subject_service.dart';
 import 'package:anbucheck/app/core/services/local_alarm_service.dart';
 import 'package:anbucheck/app/core/services/location_share_service.dart';
+import 'package:anbucheck/app/core/services/self_care_service.dart';
 import 'package:anbucheck/app/core/services/step_backfill_service.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/device_remote_datasource.dart';
@@ -76,6 +77,7 @@ Future<void> onDidReceiveNotificationResponse(NotificationResponse response) asy
 /// 대상자 본인의 안부 알림(전달 완료·미전송) 탭 type — 위치 공유([LocationShareService]) 대상.
 const _heartbeatTapTypes = {
   'heartbeat_push', 'offline_fallback', 'subject_safety_net',
+  'self_care_check', // 나를 위한 안부의 매일 묻는 알림
   'safety_net', 'send_failed', 'gs_deadman',
 };
 
@@ -92,6 +94,8 @@ const _heartbeatTapTypes = {
 Future<bool> _noteHeartbeatTap(String type, Map<String, dynamic>? data,
     {bool receipt = false, bool share = false}) async {
   if (!_heartbeatTapTypes.contains(type)) return false;
+  // 안부 알림을 눌렀다 = 본인이 괜찮다는 확인이기도 하다(나를 위한 안부). 실제 전송은 홈 컨트롤러가 한다.
+  SelfCareService.noteTap();
   final iosReceipt = Platform.isIOS && data?['anbu_receipt'] != null;
   if (iosReceipt) {
     share = await LocalAlarmService.takeIosShareTap();
@@ -179,7 +183,7 @@ Future<void> _handleNotificationTap(String type,
     } else {
       FcmService.pendingLaunchFcmType = type;
       FcmService.pendingLaunchFcmSentAt = data?['sent_at']?.toString();
-      if (type == 'subject_safety_net' || type == 'heartbeat_push') {
+      if (type == 'subject_safety_net' || type == 'heartbeat_push' || type == 'self_care_check') {
         await _captureHeartbeatStateForSafetyNet();
         FcmService.pendingSafetyNetDialog = true;
       }
@@ -212,12 +216,19 @@ Future<void> _handleNotificationTap(String type,
       // 직접 이동해 즉시 [구독하기] 유도 (subscription_expired와 동일 동선).
       _routeToGuardianSettings();
       break;
+    case 'self_care_notice':
+      // 나를 위한 안부 — 연락받을 분의 메일 반송·거절, 잠시 멈추기가 끝남. 확인하고 고치는 곳이 수정 화면이다.
+      if (Get.currentRoute != AppRoutes.selfCareEdit) {
+        unawaited(AppNav.toNamed<void>(AppRoutes.selfCareEdit));
+      }
+      break;
     case 'heartbeat':
       // 대상자 전용 — 보호자에게 표시되지 않음. 라우팅 없음.
       break;
     case 'heartbeat_push':
     case 'offline_fallback':
     case 'subject_safety_net':
+    case 'self_care_check':
     case 'safety_net':
     case 'send_failed':
       // `heartbeat_push`: iOS 예약시각 트리거 푸시. **정상 경로에서는 이 탭이 일어나지
@@ -239,6 +250,7 @@ Future<void> _handleNotificationTap(String type,
       // 안내 다이얼로그는 홈/대시보드 컨트롤러 onResumed가 처리한다(플래그 set).
       if (shared) {
         unawaited(LocationShareService.consumePendingTap());
+        unawaited(SelfCareService.confirmAfterTap());
         break;
       }
       // 탭 시점 heartbeat 상태를 먼저 캡처 — _sendPendingHeartbeat race 방지.
@@ -247,6 +259,8 @@ Future<void> _handleNotificationTap(String type,
       _routeToSafetyHome();
       // 앱이 이미 앞에 있으면 홈 컨트롤러의 onResumed가 돌지 않는다 — 여기서도 소비를 시도한다.
       unawaited(LocationShareService.consumePendingTap());
+      // 나를 위한 안부의 확인도 같다. 복귀로 이미 보내는 중이면 겹쳐 보내지 않는다(한 번만 나간다).
+      unawaited(SelfCareService.confirmAfterTap());
       break;
     case 'gs_deadman':
       // iOS G+S 오늘의 안부 확인 메시지 로컬 알림 탭 → 보호자 대시보드 위에 안전코드 페이지 push
@@ -618,7 +632,7 @@ class FcmService extends GetxService {
           // · G+S 경로: SplashController가 pendingSafetyNetDialog를 다시 set하나 무해.
           // · 순수 S 경로: subject 분기는 pendingLaunchFcmType을 처리하지 않으므로
           //   여기서 설정하지 않으면 다이얼로그가 아예 뜨지 않는다.
-          if (type == 'subject_safety_net' || type == 'heartbeat_push') {
+          if (type == 'subject_safety_net' || type == 'heartbeat_push' || type == 'self_care_check') {
             await _captureHeartbeatStateForSafetyNet();
             pendingSafetyNetDialog = true;
           }
@@ -691,7 +705,7 @@ class FcmService extends GetxService {
         } else if (type != null && type.isNotEmpty) {
           pendingLaunchFcmType = type;
           pendingLaunchFcmSentAt = null;
-          if (type == 'subject_safety_net') {
+          if (type == 'subject_safety_net' || type == 'self_care_check') {
             await _captureHeartbeatStateForSafetyNet();
             pendingSafetyNetDialog = true;
           }
@@ -834,7 +848,7 @@ class FcmService extends GetxService {
     // subject_safety_net은 전용 태그를 사용해야 cancelSubjectSafetyNet()과 일치한다
     // (서버가 설정하는 AndroidNotification.tag와 동일하게 유지).
     final type = message.data['type']?.toString() ?? '';
-    final isUnsent = type == 'subject_safety_net';
+    final isUnsent = type == 'subject_safety_net' || type == 'self_care_check';
     final groupKey = isUnsent
         ? LocalAlarmService.unsentTag
         : 'anbu_subject_${message.data['subject_user_id'] ?? message.data['invite_code'] ?? 'default'}';

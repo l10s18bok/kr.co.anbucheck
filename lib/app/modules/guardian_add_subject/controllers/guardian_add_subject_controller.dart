@@ -4,10 +4,13 @@ import 'package:get/get.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/core/base/base_controller.dart';
 import 'package:anbucheck/app/core/services/guardian_subject_service.dart';
+import 'package:anbucheck/app/core/services/self_care_service.dart';
+import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 import 'package:anbucheck/app/data/datasources/local/nickname_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/subject_phone_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/subject_remote_datasource.dart';
+import 'package:anbucheck/app/routes/app_pages.dart';
 
 /// 보호자 대상자 추가 컨트롤러
 /// PRD 7.7: 고유 코드 입력 → 서버 연결 → 별칭/연락처 저장(로컬)
@@ -90,6 +93,31 @@ class GuardianAddSubjectController extends BaseController {
     _isCodeValid.value = RegExp(
       r'^[A-Z0-9]{3}-[A-Z0-9]{4}$',
     ).hasMatch(value.trim().toUpperCase());
+    if (_isCodeValid.value) _offerSelfCareIfMine(value.trim().toUpperCase());
+  }
+
+  final _selfCare = Get.find<SelfCareService>();
+  bool _offering = false;
+
+  /// 내 안전 코드를 넣은 사람에게는 오류 대신 "나를 위한 안부"를 권한다.
+  Future<void> _offerSelfCareIfMine(String code) async {
+    if (_offering || !_selfCare.isSupported || _selfCare.isRegistered) return;
+    if ((await _tokenDs.getInviteCode())?.trim().toUpperCase() != code || isClosed) return;
+    _offering = true;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final start = await AppDialog.show<bool>(
+      GlassAlertDialog(
+        icon: Icons.favorite_rounded,
+        title: Text('self_care_my_code_title'.tr),
+        content: Text('self_care_my_code_body'.tr),
+        actions: [
+          TextButton(onPressed: () => Get.back(result: false), child: Text('common_cancel'.tr)),
+          TextButton(onPressed: () => Get.back(result: true), child: Text('common_start'.tr)),
+        ],
+      ),
+    );
+    _offering = false;
+    if (start == true && !isClosed) AppNav.offNamed<void>(AppRoutes.selfCareSetup);
   }
 
   void onAliasChanged(String value) {
@@ -123,7 +151,9 @@ class GuardianAddSubjectController extends BaseController {
     // 서버 400(최대 인원 초과)은 stale 캐시 race 시의 백스톱으로 유지.
     if (Get.isRegistered<GuardianSubjectService>()) {
       final svc = Get.find<GuardianSubjectService>();
-      if (!svc.canAddMore.value) {
+      // 한도는 나(나를 위한 안부)를 포함해 센다
+      final full = svc.subjects.length + (_selfCare.isRegistered ? 1 : 0) >= svc.maxSubjects.value;
+      if (!svc.canAddMore.value || full) {
         AppSnackbar.show(
           'common_error'.tr,
           'add_subject_error_limit'.trParams({

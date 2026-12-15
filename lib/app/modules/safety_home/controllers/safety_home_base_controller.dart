@@ -1,4 +1,5 @@
 import 'package:anbucheck/app/core/utils/label_separator.dart';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:battery_plus/battery_plus.dart';
@@ -14,6 +15,7 @@ import 'package:anbucheck/app/core/mixins/heartbeat_schedule_mixin.dart';
 import 'package:anbucheck/app/core/services/heartbeat_service.dart';
 import 'package:anbucheck/app/core/services/heartbeat_worker_service.dart';
 import 'package:anbucheck/app/core/services/local_alarm_service.dart';
+import 'package:anbucheck/app/core/services/self_care_service.dart';
 import 'package:anbucheck/app/core/services/stability_service.dart';
 import 'package:anbucheck/app/core/services/subscription_service.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
@@ -23,6 +25,7 @@ import 'package:anbucheck/app/core/utils/time_utils.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/device_remote_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/emergency_remote_datasource.dart';
+import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_actions.dart';
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_role.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 
@@ -76,10 +79,45 @@ abstract class SafetyHomeBaseController extends BaseController
   final _inviteCode = ''.obs;
   String get inviteCode => _inviteCode.value;
 
-  /// 연결된 보호자 수 (서버 device/me의 guardian_count). 안전코드 페이지의 보고/긴급/
-  /// 시각변경/헤더 배지 활성화는 **이 값만**으로 판정한다(구독 상태와 무관) — 연결된
-  /// 보호자가 있으면 구독이 만료돼도 모든 기능이 동작해야 한다.
+  /// 연결된 보호자 수 (서버 device/me의 guardian_count). 헤더 배지에 쓴다.
   final guardianCount = 0.obs;
+
+  /// 지금 알림을 받을 수 있는 보호자 수(무료 체험·구독 중). null = 서버가 알려 주지 않음 → 연결된 수로 판단.
+  /// 여기서 보는 것은 **보호자들의** 구독이다. 이 기기 주인의 구독 상태로는 막지 않는다.
+  final reachableGuardianCount = RxnInt();
+  final _countLoaded = false.obs;
+
+  final selfCare = Get.find<SelfCareService>();
+
+  /// 안전 보고·긴급 버튼을 어떻게 보일지
+  SafetyHomeActions get actions => SafetyHomeActions.of(
+        guardianCount: _countLoaded.value ? guardianCount.value : null,
+        reachableCount: reachableGuardianCount.value,
+        selfCareInUse: selfCare.isInUse,
+        selfCareHasContacts: !(selfCare.entity.value?.isSolo ?? true),
+      );
+
+  /// 긴급 창에 적을 보호자 수
+  int get receivingGuardians => reachableGuardianCount.value ?? guardianCount.value;
+
+  /// 긴급 요청을 연락받을 분께도 보낼 수 있는가(둘 다 쓰는 사람만 받을 사람을 고른다)
+  bool get canAlsoNotifyContact => selfCare.entity.value?.canSendMessage ?? false;
+
+  void _applyGuardianCounts(Map<String, dynamic> data) {
+    guardianCount.value = data['guardian_count'] as int? ?? 0;
+    reachableGuardianCount.value = data['reachable_guardian_count'] as int?;
+    _countLoaded.value = true;
+  }
+
+  /// 대시보드가 넘겨준 값이 "받을 보호자 없음"이면 서버에 한 번 더 확인한다 — 그 사이 보호자가 연결하거나
+  /// 다시 구독했는데 버튼이 꺼진 채로 남지 않게 한다.
+  Future<void> _recheckGuardianCounts() async {
+    final token = await tokenDs.getDeviceToken();
+    if (token == null) return;
+    try {
+      _applyGuardianCounts(await DeviceRemoteDatasource().getMyDevice(token));
+    } catch (_) {}
+  }
 
   final notificationGranted = false.obs;
   final activityPermissionDenied = false.obs;
@@ -153,6 +191,8 @@ abstract class SafetyHomeBaseController extends BaseController
     Get.find<StabilityService>().refresh();
     loadScheduleFromLocal().then((_) => onResumedRoleSpecific());
     LocalAlarmService.cancelSubjectSafetyNet();
+    // 코드를 공유하고 돌아온 사이 보호자가 연결·구독했을 수 있다 — 꺼진 버튼이 그대로 남지 않게 한다.
+    if (_countLoaded.value && receivingGuardians == 0) unawaited(_recheckGuardianCounts());
   }
 
   /// 배터리 사용 제한 해제 경고 위젯 탭 시 호출 — 설명 다이얼로그 표시 후
@@ -203,6 +243,8 @@ abstract class SafetyHomeBaseController extends BaseController
 
   /// 'reported' | 'pending' | 'waiting'
   String get checkCardState {
+    // 알림을 눌러 확인하려 했지만 서버가 아직 받지 못함 — 확인된 것처럼 보이지 않게 한다.
+    if (selfCare.confirmFailed.value) return 'waiting';
     if (isReportedToday) return 'reported';
     if (isScheduleInFuture) return 'pending';
     return 'waiting';
@@ -223,6 +265,7 @@ abstract class SafetyHomeBaseController extends BaseController
   }
 
   String get checkCardTitle {
+    if (selfCare.confirmFailed.value) return 'self_care_unconfirmed_title'.tr;
     switch (checkCardState) {
       case 'reported':
         final date = lastHeartbeatDate;
@@ -240,6 +283,7 @@ abstract class SafetyHomeBaseController extends BaseController
   }
 
   String get checkCardBody {
+    if (selfCare.confirmFailed.value) return 'self_care_unconfirmed_body'.tr;
     switch (checkCardState) {
       case 'reported':
         final raw =
@@ -479,7 +523,8 @@ abstract class SafetyHomeBaseController extends BaseController
     if (cached != null) {
       final hour = cached['heartbeat_hour'] as int? ?? 18;
       final minute = cached['heartbeat_minute'] as int? ?? 0;
-      guardianCount.value = cached['guardian_count'] as int? ?? 0;
+      _applyGuardianCounts(cached);
+      if (receivingGuardians == 0) unawaited(_recheckGuardianCounts());
       applySchedule(hour, minute);
       await applyShareStepsFromDevice(cached);
       if (Platform.isAndroid) {
@@ -505,7 +550,7 @@ abstract class SafetyHomeBaseController extends BaseController
       } else {
         await tokenDs.saveSubscriptionActive(subscriptionActive);
       }
-      guardianCount.value = data['guardian_count'] as int? ?? 0;
+      _applyGuardianCounts(data);
 
       await tokenDs.saveHeartbeatSchedule(hour, minute);
       applySchedule(hour, minute);
@@ -584,7 +629,10 @@ abstract class SafetyHomeBaseController extends BaseController
       try {
         await onHeartbeatSent();
       } catch (_) {}
-      AppSnackbar.message('subject_home_manual_report_sent'.tr);
+      if (selfCare.isInUse) unawaited(selfCare.load());
+      AppSnackbar.message(
+        actions.selfOnly ? 'self_care_confirm_default'.tr : 'subject_home_manual_report_sent'.tr,
+      );
     } finally {
       isReporting.value = false;
     }
@@ -593,7 +641,13 @@ abstract class SafetyHomeBaseController extends BaseController
   /// 긴급 도움 요청: urgent alert 즉시 생성 + 보호자 전원에게 긴급 Push 발송.
   /// 위치는 사용자 동의 기반으로 1회 수집하여 첨부하되, 권한 거부/GPS 실패/타임아웃
   /// 어떤 경우에도 긴급 API 호출 자체는 반드시 실행된다.
-  Future<void> sendEmergency({String? message}) async {
+  ///
+  /// [toContact]는 나를 위한 안부의 연락받을 분께도 보낼지(둘 다 쓰는 사람이 직접 고른 경우만 true).
+  Future<void> sendEmergency({
+    String? message,
+    bool toGuardians = true,
+    bool toContact = false,
+  }) async {
     if (isSendingEmergency.value) return;
     isSendingEmergency.value = true;
     try {
@@ -605,13 +659,29 @@ abstract class SafetyHomeBaseController extends BaseController
       '[긴급] API 전송 직전 좌표: ${location == null ? "null" : "${location.latitude}, ${location.longitude} (acc=${location.accuracyMeters})"}'
           .printLog();
 
-      await EmergencyRemoteDatasource(deviceToken)
-          .send(deviceId, location: location, message: message);
+      final sent = await EmergencyRemoteDatasource(deviceToken).send(
+        deviceId,
+        location: location,
+        message: message,
+        toGuardians: toGuardians,
+        toContact: toContact,
+      );
 
+      // 아무에게도 가지 않았으면 보냈다고 말하지 않는다. 서버가 수를 알려 주지 않으면(null) 성공으로 본다.
+      final guardiansOk = toGuardians && sent.guardians != 0;
+      final contactOk = toContact && sent.contact != false;
+      if (!guardiansOk && !contactOk) {
+        AppSnackbar.message('subject_home_emergency_failed'.tr, type: SnackType.error);
+        return;
+      }
       AppSnackbar.message(
-        location != null
-            ? 'emergency_sent_with_location'.tr
-            : 'emergency_sent_without_location'.tr,
+        [
+          if (guardiansOk)
+            location != null ? 'emergency_sent_with_location'.tr : 'emergency_sent_without_location'.tr
+          else if (toGuardians)
+            'subject_home_emergency_failed'.tr,
+          if (contactOk) 'self_care_send_done'.tr else if (toContact) 'self_care_send_failed'.tr,
+        ].join('\n'),
       );
     } catch (_) {
       AppSnackbar.message('subject_home_emergency_failed'.tr);

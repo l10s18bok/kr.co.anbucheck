@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anbucheck/app/core/services/self_care_service.dart';
 import 'package:anbucheck/app/core/base/base_controller.dart';
 import 'package:anbucheck/app/data/datasources/local/heartbeat_lock_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/nickname_local_datasource.dart';
@@ -101,6 +102,7 @@ class ModeSelectController extends BaseController {
         await SubjectOrderLocalDatasource().clearAll();
         await SubjectPhoneLocalDatasource().clearAll();
         await SavedLocationLocalDatasource().clearAll();
+        await Get.find<SelfCareService>().reset();
         await HeartbeatLockDatasource().clearAll();
         isLoading = false;
       }

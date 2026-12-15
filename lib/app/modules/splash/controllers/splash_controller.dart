@@ -16,10 +16,15 @@ import 'package:anbucheck/app/core/network/api_client_factory.dart';
 import 'package:anbucheck/app/core/services/ad_service.dart';
 import 'package:anbucheck/app/core/services/fcm_service.dart';
 import 'package:anbucheck/app/core/services/iap_service.dart';
+import 'package:anbucheck/app/core/services/self_care_service.dart';
 import 'package:anbucheck/app/core/services/subscription_service.dart';
 import 'package:anbucheck/app/core/services/local_alarm_service.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
+import 'package:anbucheck/app/data/datasources/local/self_care_local_datasource.dart';
+import 'package:anbucheck/app/data/datasources/remote/self_care_remote_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/version_remote_datasource.dart';
+import 'package:anbucheck/app/data/repositories/self_care_repository_impl.dart';
+import 'package:anbucheck/app/domain/repositories/self_care_repository.dart';
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_role.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
 import 'package:anbucheck/firebase_options.dart';
@@ -133,7 +138,8 @@ class SplashController extends BaseController {
               }
             });
           } else if (pendingFcm == 'subject_safety_net' ||
-              pendingFcm == 'heartbeat_push') {
+              pendingFcm == 'heartbeat_push' ||
+              pendingFcm == 'self_care_check') {
             // `heartbeat_push`: iOS 전달 완료 알림 본문 탭(또는 확장이 못 돈 원본)으로 kill 런치된 경우 —
             // 앱이 떠 있을 때(_routeToSafetyHome)와 같게 안부 홈으로 간다(2026-12-11 사용자 결정).
             // 위치 버튼 탭은 여기 오지 않는다(`pendingLaunchShare`) — 대시보드에 머문 채 위치만 보낸다.
@@ -144,6 +150,8 @@ class SplashController extends BaseController {
             FcmService.pendingSafetyNetDialog = true;
             Get.toNamed(AppRoutes.safetyHome,
                 arguments: {'role': HomeRole.guardianSubject});
+          } else if (pendingFcm == 'self_care_notice') {
+            AppNav.pushFromLaunch(AppRoutes.selfCareEdit);
           }
         }
       }
@@ -197,6 +205,15 @@ class SplashController extends BaseController {
     // 영속값으로 init하여 만료 사용자가 콜드 스타트 시 곧바로 잠금 상태가 되게 한다.
     await Get.putAsync(() => SubscriptionService().init(), permanent: true);
 
+    // 나를 위한 안부 — 홈·연결·안전 코드 화면이 함께 쓰는 상태. 여기서는 휴대폰에 남은 마지막 값만 읽고,
+    // 서버 조회는 대시보드가 연다(스플래시를 네트워크로 늦추지 않는다).
+    final selfCareLocal = SelfCareLocalDatasource();
+    final selfCareRepo = Get.put<SelfCareRepository>(
+      SelfCareRepositoryImpl(SelfCareRemoteDatasource(_tokenDs), selfCareLocal),
+      permanent: true,
+    );
+    await Get.putAsync(() => SelfCareService(selfCareRepo, selfCareLocal).init(), permanent: true);
+
     // iOS 로컬 알림 텍스트 캐시 (백그라운드 isolate에서 .tr 사용 불가 → 캐시)
     await NotificationTextCache.cacheAll();
 
@@ -215,7 +232,7 @@ class SplashController extends BaseController {
     // 영수증 [📍 위치 전달하기] 버튼 런치 — 화면은 옮기지 않지만 위치를 보내야 하니 버전 체크로 막지 않는다.
     if (FcmService.pendingLaunchShare) return true;
     final fcm = FcmService.pendingLaunchFcmType;
-    return fcm == 'subject_safety_net' || fcm == 'heartbeat_push';
+    return fcm == 'subject_safety_net' || fcm == 'heartbeat_push' || fcm == 'self_care_check';
   }
 
   /// 알림 탭으로 런치됐는지(종류 무관) — 일반 업데이트 suppress 판정용.

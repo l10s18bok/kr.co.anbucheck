@@ -165,3 +165,39 @@ manual_report·auto_report·battery_low·emergency), `push_alert_cleared_body` �
 | id | lansia yang tinggal sendiri | meninggal sendirian | 기사(detik): "meninggal sendirian", "mati dalam sepi" |
 
 "현지 확인"은 해당 언어 매체·기관이 그 표현을 실제로 쓴 것을 검색으로 봤다는 뜻이고, **원어민 검수는 받지 않았다**. 표에서 **추정**이라 적은 칸(nl 죽음, tr 죽음, hi 전체)은 검색에서 직접 근거를 못 찾았으므로 다음 검수 때 우선 확인한다.
+
+## 10. 나를 위한 안부(셀프케어) 용어 (2026-12-15)
+
+앱 `self_care_*`, 서버의 매일 묻는 알림·본인 확인 메일·연락 메일이 **같은 말을 쓴다**. 값의 권위는 앱 번역 파일이고, 서버 문구를 만들 때 이 표를 그대로 옮긴다.
+
+| 로케일 | 나를 위한 안부 | 연락받을 분 | 괜찮아요 버튼(이모지 포함) |
+|---|---|---|---|
+| ko | 나를 위한 안부 | 연락받을 분 | 👌 괜찮아요 |
+| en | Anbu for Me | People to contact | 👌 I’m okay |
+| ja | 自分のための安否確認 | 連絡を受ける方 | 👌 大丈夫です |
+| zh_CN | 为自己报平安 | 联系人 | 👌 我没事 |
+| zh_TW | 為自己報平安 | 聯絡人 | 👌 我沒事 |
+| de | Anbu für mich | Zu kontaktierende Personen | 👍 Mir geht es gut |
+| fr | Anbu pour moi | Personnes à prévenir | 👍 Je vais bien |
+| es | Anbu para mí | Personas a las que avisar | 👍 Estoy bien |
+| it | Anbu per me | Persone da avvisare | 👍 Sto bene |
+| pt_BR | Anbu para mim | Pessoas a serem avisadas | 👍 Estou bem |
+| nl | Anbu voor mij | Te benaderen personen | 👌 Het gaat goed |
+| ru | Anbu для себя | Кому сообщить | 👍 Всё хорошо |
+| pl | Anbu dla mnie | Osoby do powiadomienia | 👌 Wszystko dobrze |
+| sv | Anbu för mig | Personer att kontakta | 👌 Allt är bra |
+| tr | Benim için Anbu | Haber verilecek kişiler | 👍 İyiyim |
+| ar | Anbu من أجلي | جهات التواصل | 😊 أنا بخير |
+| hi | मेरे लिए Anbu | जिन्हें बताना है | 👌 मैं ठीक हूँ |
+| vi | Anbu cho tôi | Người sẽ được liên hệ | 👌 Tôi ổn |
+| th | Anbu สำหรับฉัน | คนที่จะให้ติดต่อ | 👌 ฉันสบายดี |
+| id | Anbu untuk saya | Orang yang dihubungi | 👌 Saya baik-baik saja |
+
+규칙
+- **버튼 라벨은 글자까지 같게** — 알림 버튼, 안내 문장 속 `[…]`, 본인 확인 메일 버튼이 모두 이 표의 값이다. 애니메이션 **그림 속** 버튼만 이모지 없이 글자만 쓴다.
+- **이모지는 언어마다 다르다** — 👌는 브라질에서 욕이고 독일·지중해·튀르키예·러시아 쪽에서도 무례하게 읽힌다는 자료가 있어 👍로, 아랍어는 👌·👍가 모두 일부 지역에서 무례해 😊로 바꿨다(웹 자료 근거, 원어민 확인은 받지 않음). 👌로 통일하지 말 것.
+- **연락받을 분은 여러 명(최대 5)일 수 있다** — 한 사람으로 못 박는 단수 표현으로 옮기지 않는다. 보호자 용어와도 섞지 않는다. 독일어·네덜란드어·스웨덴어는 보호자 용어가 "연락하는 사람"이라 둘이 비슷해 보이므로, 나란히 놓이는 긴급 창(`self_care_sos_guardians`)에서는 보호자 쪽에 "앱의"를 붙인다.
+- **숫자와 단위**(`@days 일`)는 줄이 갈라지지 않게 `\u00a0`로 잇는다(유럽어·튀르키예어·베트남어·인도네시아어의 `self_care_when_value`·`self_care_subject_preview`).
+- **물음은 "괜찮으세요?" 하나** — 건강 상태를 묻는 말로 옮기지 않는다.
+- 일본어 `〜しませんか？`는 권유로 읽힌다 — "연락하지 않을까요?"는 `連絡しないようにしますか？`.
+- 태국어 애니메이션 자막은 글자 사이를 좁히지 않는다(폭이 잘못 재져 마지막 낱말이 밀린다 — `self_care_show.dart`).
