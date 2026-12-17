@@ -614,7 +614,6 @@ abstract class IdId {
     'self_care_contacted_title': 'Kami sudah menghubungi orang pilihan Anda',
     'self_care_contacted_body': 'Tidak ada kabar selama @days hari, jadi kami menghubungi mereka pada @date.',
     'self_care_contacted_safe': 'Anda baru saja membuka aplikasi, jadi kami tahu Anda baik-baik saja.',
-    'self_care_contacted_safe_sent': 'Anda baru saja membuka aplikasi, jadi kami tahu Anda baik-baik saja. *Kami juga memberi tahu mereka bahwa Anda selamat.*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

@@ -614,7 +614,6 @@ abstract class EsEs {
     'self_care_contacted_title': 'Hemos avisado a las personas que eligió',
     'self_care_contacted_body': 'No hubo noticias suyas durante @days días, así que las avisamos el @date.',
     'self_care_contacted_safe': 'Acaba de abrir la aplicación, así que sabemos que está bien.',
-    'self_care_contacted_safe_sent': 'Acaba de abrir la aplicación, así que sabemos que está bien. *También les dijimos que está a salvo.*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

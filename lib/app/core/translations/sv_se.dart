@@ -614,7 +614,6 @@ abstract class SvSe {
     'self_care_contacted_title': 'Vi har kontaktat personerna du valde',
     'self_care_contacted_body': 'Vi saknade livstecken i @days dagar, så vi kontaktade personerna @date.',
     'self_care_contacted_safe': 'Du öppnade just appen, så vi vet att allt är bra.',
-    'self_care_contacted_safe_sent': 'Du öppnade just appen, så vi vet att allt är bra. *Vi har också meddelat att du är i trygghet.*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

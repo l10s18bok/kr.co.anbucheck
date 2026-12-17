@@ -614,7 +614,6 @@ abstract class JaJp {
     'self_care_contacted_title': '登録した方に連絡しました',
     'self_care_contacted_body': '@days日間安否が確認できなかったため、@dateに連絡しました。',
     'self_care_contacted_safe': '今アプリを開いたので、安否が確認されました。',
-    'self_care_contacted_safe_sent': '今アプリを開いたので、安否が確認されました。*無事であることもお伝えしました。*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

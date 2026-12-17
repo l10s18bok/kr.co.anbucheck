@@ -614,7 +614,6 @@ abstract class PtBr {
     'self_care_contacted_title': 'Avisamos as pessoas que você escolheu',
     'self_care_contacted_body': 'Ficamos @days dias sem o seu check-in, então avisamos essas pessoas em @date.',
     'self_care_contacted_safe': 'Você acabou de abrir o app, então sabemos que está tudo bem.',
-    'self_care_contacted_safe_sent': 'Você acabou de abrir o app, então sabemos que está tudo bem. *Também avisamos que você está em segurança.*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

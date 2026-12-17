@@ -614,7 +614,6 @@ abstract class ZhTw {
     'self_care_contacted_title': '已聯絡您指定的人',
     'self_care_contacted_body': '因連續@days天無法確認您平安，已於@date聯絡對方。',
     'self_care_contacted_safe': '您剛剛開啟了應用程式，已確認平安。',
-    'self_care_contacted_safe_sent': '您剛剛開啟了應用程式，已確認平安。*我們也告訴了對方您平安無事。*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

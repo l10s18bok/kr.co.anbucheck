@@ -614,7 +614,6 @@ abstract class NlNl {
     'self_care_contacted_title': 'We hebben de door u gekozen personen benaderd',
     'self_care_contacted_body': 'Er was @days dagen geen check-in. Daarom hebben we hen op @date benaderd.',
     'self_care_contacted_safe': 'U hebt net de app geopend, dus we weten dat het goed gaat.',
-    'self_care_contacted_safe_sent': 'U hebt net de app geopend, dus we weten dat het goed gaat. *We hebben ook laten weten dat u veilig bent.*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

@@ -616,7 +616,6 @@ abstract class ItIt {
     'self_care_contacted_title': 'Abbiamo avvisato le persone scelte',
     'self_care_contacted_body': 'Per @days giorni sono mancate Sue notizie, quindi le abbiamo avvisate il @date.',
     'self_care_contacted_safe': 'Ha appena aperto l’app, quindi sappiamo che sta bene.',
-    'self_care_contacted_safe_sent': 'Ha appena aperto l’app, quindi sappiamo che sta bene. *Abbiamo anche fatto sapere che è tutto a posto.*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

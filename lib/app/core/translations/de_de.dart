@@ -616,7 +616,6 @@ abstract class DeDe {
     'self_care_contacted_title': 'Wir haben die Personen Ihrer Wahl kontaktiert',
     'self_care_contacted_body': '@days Tage lang gab es kein Lebenszeichen. Deshalb haben wir die Personen am @date kontaktiert.',
     'self_care_contacted_safe': 'Sie haben gerade die App geöffnet. Damit ist bestätigt, dass es Ihnen gut geht.',
-    'self_care_contacted_safe_sent': 'Sie haben gerade die App geöffnet. Damit ist bestätigt, dass es Ihnen gut geht. *Wir haben auch Entwarnung gegeben.*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

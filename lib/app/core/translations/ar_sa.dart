@@ -626,7 +626,6 @@ abstract class ArSa {
     'self_care_contacted_title': 'تواصلنا مع من اخترتهم',
     'self_care_contacted_body': 'انقطعت أخبارك (عدد الأيام: @days)، فتواصلنا معهم في @date.',
     'self_care_contacted_safe': 'فتحت التطبيق للتو، فعرفنا أنك بخير.',
-    'self_care_contacted_safe_sent': 'فتحت التطبيق للتو، فعرفنا أنك بخير. *وأخبرناهم أيضًا بأنك بخير.*',
     'self_care_days_two': 'يومان (@days)',
     'self_care_days_many': '@days يومًا',
     'self_care_days_other': '@days يوم',

@@ -614,7 +614,6 @@ abstract class ZhCn {
     'self_care_contacted_title': '已联系您指定的人',
     'self_care_contacted_body': '因连续@days天无法确认您平安，已于@date联系对方。',
     'self_care_contacted_safe': '您刚刚打开了应用，已确认平安。',
-    'self_care_contacted_safe_sent': '您刚刚打开了应用，已确认平安。*我们也告诉了对方您平安无事。*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

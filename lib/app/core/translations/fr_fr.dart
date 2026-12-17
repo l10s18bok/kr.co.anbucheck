@@ -614,7 +614,6 @@ abstract class FrFr {
     'self_care_contacted_title': 'Nous avons prévenu les personnes choisies',
     'self_care_contacted_body': 'Sans nouvelles pendant @days jours, nous les avons prévenues le @date.',
     'self_care_contacted_safe': 'Vous venez d’ouvrir l’application : nous savons que vous allez bien.',
-    'self_care_contacted_safe_sent': 'Vous venez d’ouvrir l’application : nous savons que vous allez bien. *Nous les avons aussi rassurées.*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

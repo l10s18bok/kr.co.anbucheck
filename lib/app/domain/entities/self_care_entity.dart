@@ -303,14 +303,10 @@ class SelfCareConfirmResult {
   /// 이미 연락이 나갔으면 그 시각
   final DateTime? contactSentAt;
 
-  /// 무사하다는 소식까지 전했는가
-  final bool safeSent;
-
   const SelfCareConfirmResult({
     this.missedDays = 0,
     this.message,
     this.contactSentAt,
-    this.safeSent = false,
   });
 }
 

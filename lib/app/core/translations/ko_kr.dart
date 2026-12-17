@@ -633,7 +633,6 @@ abstract class KoKr {
     'self_care_contacted_title': '미리 정한 분께 연락드렸습니다',
     'self_care_contacted_body': '@days일 동안 안부가 확인되지 않아 @date에 연락드렸습니다.',
     'self_care_contacted_safe': '방금 앱을 열어 안부가 확인되었습니다.',
-    'self_care_contacted_safe_sent': '방금 앱을 열어 안부가 확인되었습니다. *무사하다는 소식도 전했습니다.*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

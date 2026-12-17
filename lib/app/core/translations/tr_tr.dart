@@ -614,7 +614,6 @@ abstract class TrTr {
     'self_care_contacted_title': 'Seçtiğiniz kişilere\nhaber verdik',
     'self_care_contacted_body': '@days gün haber alamadığımız için bu kişilere ulaştık. Tarih: @date.',
     'self_care_contacted_safe': 'Uygulamayı az önce açtığınız için iyi olduğunuzu biliyoruz.',
-    'self_care_contacted_safe_sent': 'Uygulamayı az önce açtığınız için iyi olduğunuzu biliyoruz. *Güvende olduğunuzu onlara da bildirdik.*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

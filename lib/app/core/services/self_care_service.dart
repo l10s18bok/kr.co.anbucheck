@@ -264,10 +264,7 @@ class SelfCareService extends GetxService {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: PaperStyle.box(line: const Color(0xFF2CA58D), width: 1, radius: 14),
-              child: MarkedText(
-                result.safeSent ? 'self_care_contacted_safe_sent' : 'self_care_contacted_safe',
-                style: body,
-              ),
+              child: MarkedText('self_care_contacted_safe', style: body),
             ),
           ],
         ),

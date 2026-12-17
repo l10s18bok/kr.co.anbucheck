@@ -614,7 +614,6 @@ abstract class PlPl {
     'self_care_contacted_title': 'Powiadomiliśmy\nwybrane osoby',
     'self_care_contacted_body': 'Przez @days dni brakowało znaku życia, więc powiadomiliśmy te osoby: @date.',
     'self_care_contacted_safe': 'Aplikacja została właśnie otwarta, więc wiemy, że wszystko u Ciebie dobrze.',
-    'self_care_contacted_safe_sent': 'Aplikacja została właśnie otwarta, więc wiemy, że wszystko u Ciebie dobrze. *Przekazaliśmy też, że nic Ci nie jest.*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

@@ -614,7 +614,6 @@ abstract class ViVn {
     'self_care_contacted_title': 'Chúng tôi đã liên hệ những người bạn chọn',
     'self_care_contacted_body': '@days ngày không có tin bình an nên chúng tôi đã liên hệ họ vào @date.',
     'self_care_contacted_safe': 'Bạn vừa mở ứng dụng nên chúng tôi biết bạn vẫn ổn.',
-    'self_care_contacted_safe_sent': 'Bạn vừa mở ứng dụng nên chúng tôi biết bạn vẫn ổn. *Chúng tôi cũng đã báo cho họ rằng bạn bình an.*',
     // ── 셀프케어 끝 ──
 
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──

@@ -81,7 +81,6 @@ class SelfCareRepositoryImpl implements SelfCareRepository {
       missedDays: (body['missed_days'] as num?)?.toInt() ?? 0,
       message: message == null || message.isEmpty ? null : message,
       contactSentAt: SelfCareModel.parseServerTime(body['contact_sent_at'] as String?),
-      safeSent: body['safe_sent'] as bool? ?? false,
     );
   }
 
