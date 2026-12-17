@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:anbucheck/app/core/widgets/glow_widgets.dart';
 import 'package:anbucheck/app/core/theme/app_colors.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
+import 'package:anbucheck/app/core/widgets/self_care_letter_card.dart';
 import 'package:anbucheck/app/core/theme/app_spacing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:anbucheck/app/core/utils/constants.dart';
@@ -99,40 +100,7 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
 
                   // 나를 위한 안부 — 등록 전이면 등록, 등록했으면 수정(서버가 지원할 때만 보인다)
                   if (controller.showSelfCareMenu) ...[
-                    GestureDetector(
-                      onTap: controller.goToSelfCare,
-                      child: Container(
-                        width: double.infinity,
-                        padding: EdgeInsets.all(AppSpacing.lg),
-                        decoration: PaperStyle.box(radius: 16.r),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.favorite_rounded,
-                              size: 22.w,
-                              color: AppColors.onSurfaceVariant,
-                            ),
-                            SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: Text(
-                                'self_care_title'.tr,
-                                style: AppTextTheme.bodyLarge(fw: FontWeight.w600),
-                              ),
-                            ),
-                            SizedBox(width: AppSpacing.sm),
-                            Text(
-                              controller.selfCareStatusText,
-                              style: AppTextTheme.bodyMedium(color: AppColors.onSurfaceVariant),
-                            ),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 22.w,
-                              color: AppColors.onSurfaceVariant,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    SelfCareLetterRow(status: controller.selfCareStatusText, onTap: controller.goToSelfCare),
                     SizedBox(height: AppSpacing.lg),
                   ],
 

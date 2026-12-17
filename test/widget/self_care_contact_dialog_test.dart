@@ -120,4 +120,33 @@ void main() {
       expect(find.text('이메일'), findsNWidgets(methods.length == 1 ? 1 : 2));
     });
   }
+
+  testWidgets('메일을 받을 수 없는 주소면 알려 주고, 고치면 추가된다', (tester) async {
+    await open(tester, const Size(375, 812), 1);
+    final asked = <String>[];
+    final result = SelfCareContactDialog.show(
+      options: const SelfCareOptions(methods: [SelfCareMethod.email], countries: []),
+      myEmail: 'me@a.com',
+      others: const [],
+      checkEmail: (email) async {
+        asked.add(email);
+        return !email.endsWith('.con');
+      },
+    );
+    await settle(tester);
+    await tester.enterText(find.byType(EditableText), 'a@naver.con');
+    await settle(tester);
+    await tester.tap(find.text('추가'));
+    await settle(tester);
+    expect(find.text('이메일 주소를 확인해 주세요'), findsOneWidget);
+
+    await tester.enterText(find.byType(EditableText), 'a@naver.com');
+    await settle(tester);
+    expect(find.text('이메일 주소를 확인해 주세요'), findsNothing);
+    await tester.tap(find.text('추가'));
+    await settle(tester);
+    expect((await result)?.value, 'a@naver.com');
+    expect(asked, ['a@naver.con', 'a@naver.com']);
+    expect(tester.takeException(), isNull);
+  });
 }

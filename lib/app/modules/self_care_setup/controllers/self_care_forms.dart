@@ -57,7 +57,7 @@ class SelfCareDaysForm {
   void dispose() => customController.dispose();
 }
 
-/// 이메일 규칙(모양만 본다 — 실제로 받을 수 있는지는 인증번호와 안내 메일이 확인한다)
+/// 이메일 규칙(모양만 본다 — 내 이메일은 인증번호로, 연락받을 분은 @ 뒤쪽만 서버가 확인한다)
 class SelfCareEmailRule {
   SelfCareEmailRule._();
 

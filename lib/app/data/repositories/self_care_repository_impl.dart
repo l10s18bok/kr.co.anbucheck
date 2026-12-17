@@ -53,6 +53,18 @@ class SelfCareRepositoryImpl implements SelfCareRepository {
   }
 
   @override
+  Future<bool> canReceiveEmail(String email) async {
+    try {
+      final body = await _remoteDs
+          .post(ApiEndpoints.selfCareCheckEmail, body: {'email': email})
+          .timeout(const Duration(seconds: 5));
+      return body['deliverable'] as bool? ?? true;
+    } catch (_) {
+      return true; // 조회하지 못했다고 등록을 막지 않는다
+    }
+  }
+
+  @override
   Future<void> pause() => _remoteDs.post(ApiEndpoints.selfCarePause);
 
   @override

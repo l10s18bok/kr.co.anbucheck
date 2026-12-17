@@ -11,6 +11,9 @@ abstract class SelfCareRepository {
   /// 맞으면 등록할 때 함께 보낼 확인표를 돌려준다.
   Future<String> confirmEmailCode(String email, String code);
 
+  /// @ 뒤쪽이 메일을 받는 곳인지 서버가 조회한다(메일은 보내지 않는다). 알 수 없으면 true.
+  Future<bool> canReceiveEmail(String email);
+
   /// 기간 없이 멈춘다 — [resume]을 부를 때까지
   Future<void> pause();
   Future<void> resume();

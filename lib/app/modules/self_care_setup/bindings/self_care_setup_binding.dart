@@ -14,6 +14,7 @@ class SelfCareSetupBinding implements Bindings {
         preview: PreviewSelfCareUseCase(repository),
         sendCode: SendEmailCodeUseCase(repository),
         confirmCode: ConfirmEmailCodeUseCase(repository),
+        checkEmail: CheckEmailDomainUseCase(repository),
       );
     });
   }

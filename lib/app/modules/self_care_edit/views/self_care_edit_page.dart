@@ -93,12 +93,10 @@ class _Main extends StatelessWidget {
             onPressed: controller.save,
           )),
       children: [
-        // 일부만 닿지 않으면 그 줄에만 적고, 모두 닿지 않을 때만 위에서 알린다.
+        // 일부만 거절했으면 그 줄에만 적고, 모두 거절했을 때만 위에서 알린다.
         if (entity.isContactBlocked) ...[
           _Alert(
-            title: entity.contacts.every((c) => c.status == SelfCareContactStatus.refused)
-                ? 'self_care_refused_title'.tr
-                : 'self_care_bounced_title'.tr,
+            title: 'self_care_refused_title'.tr,
             body: 'self_care_contact_problem_body'.tr,
           ),
           SizedBox(height: 12.h),
@@ -126,7 +124,7 @@ class _Main extends StatelessWidget {
                   label: 'self_care_contact'.tr,
                   sub: selfCareContactsSummary(controller.contacts),
                   // 고친 줄은 기록이 사라지므로 남은 줄만 본다
-                  warning: controller.contacts.any((c) => c.hasProblem) ? 'self_care_contact_check'.tr : null,
+                  warning: controller.contacts.any((c) => c.isRefused) ? 'self_care_contact_check'.tr : null,
                   trailing: change,
                   last: true,
                   onTap: () => controller.open(SelfCareEditSection.contacts),

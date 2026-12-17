@@ -31,9 +31,11 @@ class SelfCareSetupController extends BaseController {
     required PreviewSelfCareUseCase preview,
     required SendEmailCodeUseCase sendCode,
     required ConfirmEmailCodeUseCase confirmCode,
+    required CheckEmailDomainUseCase checkEmail,
   })  : _save = save,
         _draft = draft,
-        _preview = preview {
+        _preview = preview,
+        _checkEmail = checkEmail {
     emailForm = SelfCareEmailForm(sendCode, confirmCode, onChanged: _scheduleDraftSave);
     messageForm = SelfCareMessageForm(onChanged: _scheduleDraftSave);
   }
@@ -41,6 +43,7 @@ class SelfCareSetupController extends BaseController {
   final SaveSelfCareUseCase _save;
   final SelfCareDraftUseCase _draft;
   final PreviewSelfCareUseCase _preview;
+  final CheckEmailDomainUseCase _checkEmail;
   final _service = Get.find<SelfCareService>();
   final _subscription = Get.find<SubscriptionService>();
 
@@ -57,7 +60,7 @@ class SelfCareSetupController extends BaseController {
   final daysForm = SelfCareDaysForm();
   late final SelfCareEmailForm emailForm;
   late final SelfCareMessageForm messageForm;
-  late final contactsForm = SelfCareContactsForm(onChanged: _scheduleDraftSave);
+  late final contactsForm = SelfCareContactsForm(onChanged: _scheduleDraftSave, checkEmail: _checkEmail.call);
 
   /// 다른 사람에게 연락하지 않고 시작하는 중
   final solo = false.obs;

@@ -30,6 +30,7 @@ class SelfCareContactDialog extends StatefulWidget {
     required this.myEmail,
     required this.others,
     this.initial,
+    this.checkEmail,
   });
 
   final SelfCareOptions options;
@@ -39,14 +40,24 @@ class SelfCareContactDialog extends StatefulWidget {
   final List<SelfCareContact> others;
   final SelfCareContact? initial;
 
+  /// 메일을 받을 수 있는 주소인지 묻는다. 없으면 모양만 본다.
+  final Future<bool> Function(String email)? checkEmail;
+
   static Future<SelfCareContact?> show({
     required SelfCareOptions options,
     required String myEmail,
     required List<SelfCareContact> others,
     SelfCareContact? initial,
+    Future<bool> Function(String email)? checkEmail,
   }) =>
       AppDialog.show<SelfCareContact>(
-        SelfCareContactDialog(options: options, myEmail: myEmail, others: others, initial: initial),
+        SelfCareContactDialog(
+          options: options,
+          myEmail: myEmail,
+          others: others,
+          initial: initial,
+          checkEmail: checkEmail,
+        ),
         barrierDismissible: false, // 바깥을 잘못 눌러 쓰던 주소가 사라지지 않게
       );
 
@@ -65,6 +76,11 @@ class _SelfCareContactDialogState extends State<SelfCareContactDialog> {
     for (final m in SelfCareMethod.values)
       if (widget.options.methods.contains(m) || widget.initial?.method == m) m,
   ];
+
+  bool _checking = false;
+
+  /// 서버가 메일을 받을 수 없다고 한 주소 — 고치면 안내가 사라진다
+  String? _unreachable;
 
   bool get _isEmail => _method == SelfCareMethod.email;
 
@@ -132,6 +148,7 @@ class _SelfCareContactDialogState extends State<SelfCareContactDialog> {
           ? 'self_care_contact_phone_wrong'
           : null;
     }
+    if (_isEmail && contact.value == _unreachable) return 'self_care_contact_email_wrong';
     if (SelfCareContactsForm.isMine(contact, widget.myEmail)) return 'self_care_contact_same';
     if (widget.others.any((c) => c.key == contact.key)) {
       return _isEmail ? 'self_care_contact_duplicate_email' : 'self_care_contact_duplicate_phone';
@@ -156,9 +173,22 @@ class _SelfCareContactDialogState extends State<SelfCareContactDialog> {
     if (picked != null && mounted) setState(() => _country = picked);
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final contact = _contact;
-    if (contact == null || _errorKey != null) return;
+    if (contact == null || _errorKey != null || _checking) return;
+    final check = widget.checkEmail;
+    if (_isEmail && check != null && contact.key != widget.initial?.key) {
+      setState(() => _checking = true);
+      final ok = await check(contact.value);
+      if (!mounted) return;
+      setState(() => _checking = false);
+      // 묻는 사이에 고쳤으면 옛 주소를 넣지 않고 다시 누르게 한다
+      if (_contact?.key != contact.key) return;
+      if (!ok) {
+        setState(() => _unreachable = contact.value);
+        return;
+      }
+    }
     Get.back<SelfCareContact>(result: contact);
   }
 
@@ -255,7 +285,7 @@ class _SelfCareContactDialogState extends State<SelfCareContactDialog> {
             GlowPillButton(
               label: isNew ? 'self_care_add'.tr : 'common_save'.tr,
               height: 56,
-              onPressed: _contact == null || error != null ? null : _submit,
+              onPressed: _contact == null || error != null || _checking ? null : _submit,
             ),
             TextButton(
               onPressed: () => Get.back<SelfCareContact>(),

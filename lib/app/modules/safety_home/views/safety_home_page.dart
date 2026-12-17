@@ -314,7 +314,7 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
       _EmergencyConfirmDialog(
         guardians: controller.receivingGuardians,
         contacts: controller.canAlsoNotifyContact
-            ? (controller.selfCare.entity.value?.contacts.where((c) => !c.hasProblem).toList() ?? const [])
+            ? (controller.selfCare.entity.value?.contacts.where((c) => !c.isRefused).toList() ?? const [])
             : const [],
         onSend: (message, {required toGuardians, required toContact}) => controller.sendEmergency(
           message: message,

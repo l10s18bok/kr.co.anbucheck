@@ -18,6 +18,7 @@ class SelfCareEditBinding implements Bindings {
         stop: StopSelfCareUseCase(repository),
         sendCode: SendEmailCodeUseCase(repository),
         confirmCode: ConfirmEmailCodeUseCase(repository),
+        checkEmail: CheckEmailDomainUseCase(repository),
       );
     });
   }

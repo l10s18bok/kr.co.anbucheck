@@ -24,16 +24,10 @@ enum SelfCareMethod { email, sms, phone }
 
 /// 연락받을 분 한 곳의 상태
 enum SelfCareContactStatus {
-  /// 안내를 보냈고 아직 결과를 모름
-  pending,
-
-  /// 전달됨
+  /// 연락할 수 있음. 등록할 때는 상대에게 아무것도 보내지 않으므로 주소가 실제로 있는지는 모른다.
   ok,
 
-  /// 전달되지 않음(반송)
-  bounced,
-
-  /// 받지 않겠다고 함
+  /// 연락을 받은 분이 메일에서 [더 이상 받지 않기]를 누름 — 더 보내지 않는다
   refused,
 }
 
@@ -58,8 +52,8 @@ class SelfCareContact {
     this.statusAt,
   });
 
-  /// 보내도 닿지 않는 곳
-  bool get hasProblem => status == SelfCareContactStatus.bounced || status == SelfCareContactStatus.refused;
+  /// 받지 않겠다고 해서 더 보내지 않는 곳
+  bool get isRefused => status == SelfCareContactStatus.refused;
 
   /// 같은 곳인지 비교하는 값 — 이메일은 대소문자, 전화번호는 띄어쓰기와 기호를 무시한다.
   String get key => method == SelfCareMethod.email
@@ -190,11 +184,11 @@ class SelfCareEntity {
   /// 다른 사람에게 연락하지 않고 내 휴대폰으로만 묻는 중
   bool get isSolo => isRegistered && contacts.isEmpty;
 
-  /// 닿지 않는 곳이 하나라도 있는가 — 나머지에는 그대로 보낸다
-  bool get hasContactIssue => contacts.any((c) => c.hasProblem);
+  /// 받지 않겠다고 한 곳이 하나라도 있는가 — 나머지에는 그대로 보낸다
+  bool get hasContactIssue => contacts.any((c) => c.isRefused);
 
-  /// 등록한 곳이 모두 닿지 않아 연락할 수 없는 상태 — 본인이 고쳐야 한다
-  bool get isContactBlocked => contacts.isNotEmpty && contacts.every((c) => c.hasProblem);
+  /// 등록한 곳이 모두 받지 않겠다고 해서 연락할 수 없는 상태 — 본인이 고쳐야 한다
+  bool get isContactBlocked => contacts.isNotEmpty && contacts.every((c) => c.isRefused);
 
   /// 저장된 메시지를 지금 보낼 수 있는가 — 만료되면 연락까지 모두 멈추고, 닿는 곳이 없으면 보낼 수 없다.
   bool get canSendMessage =>

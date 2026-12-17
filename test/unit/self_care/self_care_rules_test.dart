@@ -141,12 +141,12 @@ void main() {
       expect(form.hasEmail(''), isFalse);
     });
 
-    test('고치지 않고 저장하면 전달되지 않은 기록이 남고, 고치면 사라진다', () {
-      final form = SelfCareContactsForm()..fill([mail('a@b.com', status: SelfCareContactStatus.bounced)]);
+    test('고치지 않고 저장하면 거절한 기록이 남고, 고치면 사라진다', () {
+      final form = SelfCareContactsForm()..fill([mail('a@b.com', status: SelfCareContactStatus.refused)]);
       form.put(mail('a@b.com'), at: 0);
-      expect(form.contacts.single.hasProblem, isTrue);
+      expect(form.contacts.single.isRefused, isTrue);
       form.put(mail('c@b.com'), at: 0);
-      expect(form.contacts.single.hasProblem, isFalse);
+      expect(form.contacts.single.isRefused, isFalse);
     });
   });
 
@@ -175,10 +175,10 @@ void main() {
           ],
         }).toEntity();
 
-    test('일부만 닿지 않으면 그대로 보낼 수 있고, 모두 닿지 않거나 만료되면 보낼 수 없다', () {
-      final some = withContacts(['ok', 'bounced']);
+    test('일부만 거절하면 그대로 보낼 수 있고, 모두 거절하거나 만료되면 보낼 수 없다', () {
+      final some = withContacts(['ok', 'refused']);
       expect((some.hasContactIssue, some.isContactBlocked, some.canSendMessage), (true, false, true));
-      final all = withContacts(['refused', 'bounced']);
+      final all = withContacts(['refused', 'refused']);
       expect((all.hasContactIssue, all.isContactBlocked, all.canSendMessage), (true, true, false));
       final fine = withContacts(['pending', null]);
       expect((fine.hasContactIssue, fine.canSendMessage), (false, true));

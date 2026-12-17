@@ -67,7 +67,10 @@ class SelfCarePhoneRule {
 
 /// 연락받을 분 목록(최대 [SelfCareEntity.maxContacts]개) — 등록 화면과 수정 화면이 함께 쓴다.
 class SelfCareContactsForm {
-  SelfCareContactsForm({this.onChanged});
+  SelfCareContactsForm({this.onChanged, this.checkEmail});
+
+  /// 메일을 받을 수 있는 주소인지 서버에 물어본다(추가·바꾸기 창에서 한 번)
+  final Future<bool> Function(String email)? checkEmail;
 
   final void Function()? onChanged;
 
@@ -84,7 +87,7 @@ class SelfCareContactsForm {
       if (!canAdd) return;
       contacts.add(contact);
     } else {
-      // 바뀐 것이 없으면 "전달되지 않음" 같은 기록을 지우지 않는다
+      // 바뀐 것이 없으면 "받지 않겠다고 하셨습니다" 기록을 지우지 않는다
       if (contacts[at].key == contact.key) return;
       contacts[at] = contact;
     }

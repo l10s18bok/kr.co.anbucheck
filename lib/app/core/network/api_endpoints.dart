@@ -56,6 +56,7 @@ class ApiEndpoints {
   static const String selfCare = '/api/v1/self-care';
   static const String selfCareVerifyEmail = '/api/v1/self-care/verify-email';
   static const String selfCareVerifyEmailConfirm = '/api/v1/self-care/verify-email/confirm';
+  static const String selfCareCheckEmail = '/api/v1/self-care/check-email';
   static const String selfCarePause = '/api/v1/self-care/pause';
   static const String selfCareResume = '/api/v1/self-care/resume';
   static const String selfCareConfirm = '/api/v1/self-care/confirm';

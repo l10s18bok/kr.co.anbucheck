@@ -14,7 +14,6 @@ import 'package:anbucheck/app/core/theme/app_spacing.dart';
 import 'package:anbucheck/app/modules/guardian_dashboard/controllers/guardian_dashboard_controller.dart';
 import 'package:anbucheck/app/core/utils/phone_utils.dart';
 import 'package:anbucheck/app/core/widgets/add_subject_button.dart';
-import 'package:anbucheck/app/core/widgets/self_care_widgets.dart';
 import 'package:anbucheck/app/core/widgets/banner_ad_widget.dart';
 import 'package:anbucheck/app/modules/safety_home/widgets/fit_to_height.dart';
 import 'package:anbucheck/app/core/widgets/guardian_bottom_nav.dart';
@@ -25,6 +24,7 @@ import 'package:anbucheck/app/core/utils/layout_breakpoints.dart';
 import 'package:anbucheck/app/core/services/fold_state_service.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 import 'package:anbucheck/app/modules/guardian_dashboard/views/activity_tier_animation.dart';
+import 'package:anbucheck/app/core/widgets/self_care_letter_card.dart';
 
 /// 보호자 대시보드 — 시안 _5 기준
 /// 폴더블을 접은 상태인가. 서비스가 없거나(테스트 등) 폰이면 false.
@@ -358,8 +358,13 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                   ),
                 );
               }),
+              // 편지봉투 카드가 있으면 여기서는 띄우지 않는다 — 카드가 위아래 같은 간격을 직접 갖는다.
               grow(Obx(() => SizedBox(
-                    height: _compact(context, wide, controller.subjects.isNotEmpty) ? AppSpacing.lg : AppSpacing.sp6,
+                    height: controller.showSelfCareIntro
+                        ? 0
+                        : _compact(context, wide, controller.subjects.isNotEmpty)
+                            ? AppSpacing.lg
+                            : AppSpacing.sp6,
                   ))),
 
               // 대상자 리스트 헤더 — 우측에 있던 등급별 카운터는 위 "오늘의 안부 요약"
@@ -632,14 +637,16 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                 );
               }),
               // 카드와 광고 사이 — 넓은 화면도 원래 간격(sp6)을 유지(광고가 카드에 붙어 보이지 않게)
-              grow(SizedBox(height: AppSpacing.sp6)),
+              grow(Obx(() => SizedBox(height: controller.showSelfCareIntro ? 0 : AppSpacing.sp6))),
 
               // 한 명도 등록하지 않은 사람에게만 — 나를 포함해 한 명이라도 등록하면 사라진다.
               Obx(() {
                 if (!controller.showSelfCareIntro) return const SizedBox.shrink();
                 return Padding(
-                  padding: EdgeInsets.only(bottom: AppSpacing.md),
-                  child: _SelfCareIntroBox(onStart: controller.goToSelfCareSetup),
+                  // 제목과의 간격 = 추가 박스와의 간격(2026-12-16 사용자 요청). 화면이 길어도 늘어나지 않는다.
+                  // 위는 제목 글자 아래의 빈 줄 높이만큼 뺀다(눈에 보이는 간격이 같게).
+                  padding: EdgeInsets.only(top: AppSpacing.sp4 - 6.w, bottom: AppSpacing.sp4),
+                  child: SelfCareLetterCard(onStart: controller.goToSelfCareSetup),
                 );
               }),
 
@@ -1149,49 +1156,6 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// 홈의 "나를 위한 안부" 상자 — 아이콘·이름·한 줄 설명·[시작하기]
-class _SelfCareIntroBox extends StatelessWidget {
-  const _SelfCareIntroBox({required this.onStart});
-
-  final VoidCallback onStart;
-
-  @override
-  Widget build(BuildContext context) {
-    final teal = SelfCareColors.teal;
-    return SelfCareBox(
-      line: teal,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40.w,
-                height: 40.w,
-                decoration: BoxDecoration(color: PaperStyle.iconTint(teal), shape: BoxShape.circle),
-                child: Icon(Icons.favorite_rounded, size: 22.w, color: teal),
-              ),
-              SizedBox(width: 12.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('self_care_title'.tr, style: AppTextTheme.bodyLarge(fw: FontWeight.w700)),
-                    SizedBox(height: 2.h),
-                    Text('self_care_home_desc'.tr, style: AppTextTheme.bodySmall()),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 12.h),
-          SelfCareOutlineButton(label: 'common_start'.tr, line: teal, onPressed: onStart),
-        ],
       ),
     );
   }

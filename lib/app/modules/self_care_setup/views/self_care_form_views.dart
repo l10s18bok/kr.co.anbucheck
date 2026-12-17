@@ -259,6 +259,7 @@ class SelfCareContactsFields extends StatelessWidget {
           if (i != at) list[i],
       ],
       initial: at == null ? null : list[at],
+      checkEmail: form.checkEmail,
     );
     if (result != null) form.put(result, at: at);
   }
@@ -314,20 +315,14 @@ class _ContactRow extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
-  /// 주소 아래에 남기는 기록 — "전달되지 않음 · 12월 14일 오후 6:12"
+  /// 주소 아래에 남기는 기록 — "받지 않겠다고 하셨습니다 · 12월 14일"
   static String? record(SelfCareContact contact) {
+    if (!contact.isRefused) return null;
     final at = contact.statusAt;
-    return switch (contact.status) {
-      SelfCareContactStatus.bounced => [
-          'self_care_record_bounced'.tr,
-          if (at != null) LocalDateText.monthDayTime(at),
-        ].join(' · '),
-      SelfCareContactStatus.refused => [
-          'self_care_record_refused'.tr,
-          if (at != null) LocalDateText.monthDay(at),
-        ].join(' · '),
-      _ => null,
-    };
+    return [
+      'self_care_record_refused'.tr,
+      if (at != null) LocalDateText.monthDay(at),
+    ].join(' · ');
   }
 
   @override

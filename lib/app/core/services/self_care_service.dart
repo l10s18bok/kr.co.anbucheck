@@ -287,7 +287,7 @@ class SelfCareService extends GetxService {
   /// 고쳐 보냈으면 저장할지 따로 묻는다 — 지금 상황에 맞춘 글이 소식이 끊겼을 때 나가면 안 된다.
   Future<void> askAndSendMessage() async {
     if (_sending) return;
-    // 닿는 곳이 하나도 없으면 보낼 수 없다 — 이유와 고치는 칸이 있는 수정 화면으로 보낸다.
+    // 모두 받지 않겠다고 했으면 보낼 수 없다 — 이유와 고치는 칸이 있는 수정 화면으로 보낸다.
     if (entity.value?.isContactBlocked ?? false) {
       await AppNav.toNamed<void>(AppRoutes.selfCareEdit);
       return;

@@ -29,6 +29,7 @@ class SelfCareEditController extends BaseController {
     required StopSelfCareUseCase stop,
     required SendEmailCodeUseCase sendCode,
     required ConfirmEmailCodeUseCase confirmCode,
+    required CheckEmailDomainUseCase checkEmail,
   })  : _load = load,
         _save = save,
         _preview = preview,
@@ -37,6 +38,7 @@ class SelfCareEditController extends BaseController {
         _resume = resume,
         _stop = stop {
     emailForm = SelfCareEmailForm(sendCode, confirmCode);
+    contactsForm = SelfCareContactsForm(checkEmail: checkEmail.call);
   }
 
   final GetSelfCareUseCase _load;
@@ -66,7 +68,7 @@ class SelfCareEditController extends BaseController {
   // 칸을 열었을 때 쓰는 입력 상태
   final daysForm = SelfCareDaysForm();
   late final SelfCareEmailForm emailForm;
-  final contactsForm = SelfCareContactsForm();
+  late final SelfCareContactsForm contactsForm;
 
   RxBool get notificationsOff => _service.notificationsOff;
 

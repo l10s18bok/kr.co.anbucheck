@@ -33,6 +33,13 @@ class ConfirmEmailCodeUseCase {
   Future<String> call(String email, String code) => _repository.confirmEmailCode(email, code);
 }
 
+/// 연락받을 분의 주소를 넣을 때 한 번 — @ 앞쪽이 실제로 있는지는 확인하지 않는다(2026-12-16 사용자 결정)
+class CheckEmailDomainUseCase {
+  final SelfCareRepository _repository;
+  CheckEmailDomainUseCase(this._repository);
+  Future<bool> call(String email) => _repository.canReceiveEmail(email);
+}
+
 class PauseSelfCareUseCase {
   final SelfCareRepository _repository;
   PauseSelfCareUseCase(this._repository);
