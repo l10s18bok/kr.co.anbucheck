@@ -222,17 +222,26 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
                   )),
 
               // 안전코드 공유 카드
-              FitGrow(child: Obx(() => InviteCodeShareCard(
-                    inviteCode: controller.inviteCode,
+              // 안전 코드 삭제는 보호자가 겸하는 경우(G+S)만 — 옛 대상자 전용 모드는 서버가 받지 않는다.
+              // 버튼 줄은 남는 높이를 나눌 때 세지 않는다(reserve) — 카드가 버튼이 없을 때와 같은 크기로 늘어나고
+              // 버튼은 그 안에 들어간다(2026-12-18 사용자 요청).
+              Obx(() {
+                final onDelete = switch (controller) {
+                  GuardianSafetyCodeController c => c.deleteSafetyCode,
+                  _ => null,
+                };
+                final inviteCode = controller.inviteCode;
+                return FitGrow(
+                  reserve: onDelete != null && inviteCode.isNotEmpty ? InviteCodeShareCard.deleteButtonExtent : 0,
+                  child: InviteCodeShareCard(
+                    inviteCode: inviteCode,
                     isDark: Get.find<ThemeService>().isDarkMode.value,
                     onCopy: controller.copyInviteCode,
                     onShare: controller.shareInviteCode,
-                    // 안전 코드 삭제는 보호자가 겸하는 경우(G+S)만 — 옛 대상자 전용 모드는 서버가 받지 않는다.
-                    onDelete: switch (controller) {
-                      GuardianSafetyCodeController c => c.deleteSafetyCode,
-                      _ => null,
-                    },
-                  ))),
+                    onDelete: onDelete,
+                  ),
+                );
+              }),
 
               // 활동 권한 거부 경고 (양쪽 공통 — S 누락 위젯이 통합으로 자동 적용)
               Obx(() => ActivityPermissionWarning(

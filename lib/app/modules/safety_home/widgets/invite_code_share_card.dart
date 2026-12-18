@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:anbucheck/app/core/theme/app_colors.dart';
@@ -41,6 +43,13 @@ class InviteCodeShareCard extends StatefulWidget {
     this.onDelete,
   });
 
+  /// 삭제 버튼이 있을 때 카드 아래 여백 — 버튼의 투명한 아래쪽만큼 줄여 보이는 여백을 버튼이 없을 때와 같게 둔다.
+  static double get _bottomWithDelete => math.max(0, AppSpacing.lg - _DeleteCodeButton.clearance);
+
+  /// [안전 코드 삭제]가 카드 높이에 더하는 몫. 화면 맞춤([FitGrow.reserve])에 넘겨, 카드가 버튼이 없을 때와 같은
+  /// 크기로 늘어나고 버튼은 그 늘어난 몫 안에 들어가게 한다(2026-12-18 사용자 요청 — 버튼 때문에 카드가 커졌다).
+  static double get deleteButtonExtent => _DeleteCodeButton.tapHeight - (AppSpacing.lg - _bottomWithDelete);
+
   @override
   State<InviteCodeShareCard> createState() => _InviteCodeShareCardState();
 }
@@ -54,6 +63,7 @@ class _InviteCodeShareCardState extends State<InviteCodeShareCard> {
   @override
   Widget build(BuildContext context) {
     final hasCode = inviteCode.isNotEmpty;
+    final showDelete = widget.onDelete != null && hasCode;
     final radius = BorderRadius.circular(16.r);
     final blue = _blue(isDark);
 
@@ -85,13 +95,17 @@ class _InviteCodeShareCardState extends State<InviteCodeShareCard> {
             Padding(
               // 좌우 여백은 반드시 같은 값을 쓴다 — 우측만 좁히면 아이콘 버튼은
               // 여유로워지지만 그 아래 큰 코드 텍스트가 카드 모서리에 붙어 보인다.
+              // 삭제 버튼이 있으면 아래 여백에서 버튼의 투명한 아래쪽을 뺀다 — 보이는 아래 여백은 버튼이 없을 때와 같다.
               padding: EdgeInsets.fromLTRB(
                 AppSpacing.sp4,
                 AppSpacing.md,
                 AppSpacing.sp4,
-                AppSpacing.lg,
+                showDelete ? InviteCodeShareCard._bottomWithDelete : AppSpacing.lg,
               ),
-              child: Column(
+              // 높이가 정해져 있으면(화면 맞춤으로 카드가 늘어난 경우) 삭제 버튼을 코드 아래 남는 공간의 세로 가운데에
+              // 둔다 — 버튼 위·아래 간격이 같다(2026-12-18 사용자 요청). 원래 높이를 잴 때는 높이가 열려 있어 코드
+              // 바로 밑에 붙는다.
+              child: LayoutBuilder(builder: (context, box) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
@@ -140,12 +154,25 @@ class _InviteCodeShareCardState extends State<InviteCodeShareCard> {
                       ),
                     ),
                   ),
-                  if (widget.onDelete != null && hasCode) ...[
-                    SizedBox(height: AppSpacing.vsm),
-                    _DeleteCodeButton(onTap: widget.onDelete!),
-                  ],
+                  // 따로 둔 간격은 없다 — 버튼의 누르는 영역이 보이는 테두리보다 위아래로 넓어 그 투명한 부분이
+                  // 최소 간격이 된다. 카드 크기는 안부 홈이 [InviteCodeShareCard.deleteButtonExtent]로 맞춘다.
+                  if (showDelete)
+                    if (box.hasBoundedHeight)
+                      Expanded(
+                        // 위 2pt 보정: 코드 글자 줄 아래의 빈 부분이 카드 아래 여백보다 그만큼 좁아, 그냥 가운데에
+                        // 두면 버튼 아래가 넓어 보인다(2026-12-18 시뮬레이터 실측 63px vs 69px @3x).
+                        child: Padding(
+                          padding: EdgeInsets.only(top: 2.h),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: _DeleteCodeButton(onTap: widget.onDelete!),
+                          ),
+                        ),
+                      )
+                    else
+                      _DeleteCodeButton(onTap: widget.onDelete!),
                 ],
-              ),
+              )),
             ),
           ],
         ),
@@ -180,6 +207,16 @@ class _DeleteCodeButton extends StatelessWidget {
 
   const _DeleteCodeButton({required this.onTap});
 
+  static const _density = VisualDensity.compact;
+  static double get _minHeight => 32.h;
+
+  /// 누르는 영역의 높이(= 버튼이 차지하는 높이). [MaterialTapTargetSize.padded]가 48dp에 밀도 보정을 더한다.
+  static double get tapHeight => kMinInteractiveDimension + _density.baseSizeAdjustment.dy;
+
+  /// 누르는 영역 중 보이는 테두리 위·아래의 투명한 몫(한쪽). 보이는 높이도 같은 밀도 보정을 받는다.
+  static double get clearance =>
+      math.max(0, (tapHeight - (_minHeight + _density.baseSizeAdjustment.dy)) / 2);
+
   @override
   Widget build(BuildContext context) {
     final color = AppColors.onSurfaceVariant;
@@ -191,9 +228,9 @@ class _DeleteCodeButton extends StatelessWidget {
         side: BorderSide(color: color.withValues(alpha: 0.6), width: PaperStyle.line),
         shape: const StadiumBorder(),
         padding: EdgeInsets.symmetric(horizontal: 14.w),
-        minimumSize: Size(0, 32.h),
+        minimumSize: Size(0, _minHeight),
         tapTargetSize: MaterialTapTargetSize.padded,
-        visualDensity: VisualDensity.compact,
+        visualDensity: _density,
       ),
       child: Text(
         'gs_delete_button'.tr,

@@ -156,18 +156,24 @@ class FitColumn extends MultiChildRenderObjectWidget {
 
 /// [FitColumn] 안에서 남는 높이를 나눠 받을 상자 표시.
 class FitGrow extends ParentDataWidget<FitColumnParentData> {
-  const FitGrow({super.key, required super.child, this.shrink = true});
+  const FitGrow({super.key, required super.child, this.shrink = true, this.reserve = 0});
 
   /// [FitColumn.minShrink]로 줄일 때 이 상자도 줄이는가 — 글자가 든 상자는 false로 두면 원래 높이 아래로
   /// 내려가지 않는다(대시보드 추가 박스: 줄이면 글자까지 작아졌다, 2026-12-12 폴드 분할 화면).
   final bool shrink;
 
+  /// 원래 높이 중 남는 높이를 나눌 때 **세지 않는** 몫 — 이 상자는 그 몫을 자기가 늘어난 높이 안에 넣는다.
+  /// 상자에 덧붙은 줄(안전 코드 카드의 [안전 코드 삭제], 2026-12-18) 때문에 상자가 커 보이지 않게 쓴다.
+  /// 늘어난 높이가 그 몫보다 작으면(빠듯한 화면) 원래 높이까지만 커진다 — 내용이 잘리지 않는다.
+  final double reserve;
+
   @override
   void applyParentData(RenderObject renderObject) {
     final data = renderObject.parentData! as FitColumnParentData;
-    if (!data.grow || data.shrink != shrink) {
+    if (!data.grow || data.shrink != shrink || data.reserve != reserve) {
       data.grow = true;
       data.shrink = shrink;
+      data.reserve = reserve;
       renderObject.parent?.markNeedsLayout();
     }
   }
@@ -179,6 +185,7 @@ class FitGrow extends ParentDataWidget<FitColumnParentData> {
 class FitColumnParentData extends ContainerBoxParentData<RenderBox> {
   bool grow = false;
   bool shrink = true;
+  double reserve = 0;
 }
 
 /// [FitColumn]의 렌더 객체.
@@ -224,10 +231,7 @@ class RenderFitColumn extends RenderBox
     final h = constraints.maxHeight.isFinite ? constraints.maxHeight : constraints.minHeight;
     final extra = h - total;
     if (extra > 0.5 && growTotal > 0) {
-      for (var c = firstChild; c != null; c = childAfter(c)) {
-        if (!(c.parentData! as FitColumnParentData).grow) continue;
-        final n = c.size.height;
-        final target = math.min(n * _maxGrow, n + extra * n / growTotal);
+      for (final MapEntry(key: c, value: target) in _growTargets(growTotal + extra).entries) {
         c.layout(BoxConstraints(maxWidth: w, minHeight: target, maxHeight: target), parentUsesSize: true);
       }
     } else if (_minShrink != null && h > 0 && extra < -0.5 && shrinkTotal > 0) {
@@ -245,6 +249,38 @@ class RenderFitColumn extends RenderBox
       y += c.size.height;
     }
     size = constraints.constrain(Size(w, y));
+  }
+
+  /// [FitGrow] 상자들이 높이 [avail]을 나눠 가질 높이 — 각자 (원래 높이 − reserve)에 비례하고, 원래 높이의
+  /// [maxGrow]배를 넘지 않으며, 원래 높이보다 낮아지지 않는다. reserve가 모두 0이면 원래 높이 비례와 같다.
+  /// 원래 높이에 못 미치는 상자는 원래 높이로 고정하고 나머지끼리 다시 나눈다.
+  Map<RenderBox, double> _growTargets(double avail) {
+    final grows = <RenderBox>[
+      for (var c = firstChild; c != null; c = childAfter(c))
+        if ((c.parentData! as FitColumnParentData).grow) c,
+    ];
+    double basis(RenderBox c) =>
+        math.max(0.0, c.size.height - (c.parentData! as FitColumnParentData).reserve);
+    final fixed = <RenderBox>{};
+    final targets = <RenderBox, double>{};
+    for (var round = 0; round <= grows.length; round++) {
+      final free = grows.where((c) => !fixed.contains(c)).toList();
+      final basisTotal = free.fold(0.0, (s, c) => s + basis(c));
+      if (basisTotal <= 0) break;
+      final ratio = (avail - fixed.fold(0.0, (s, c) => s + c.size.height)) / basisTotal;
+      var changed = false;
+      for (final c in free) {
+        final t = math.min(basis(c) * _maxGrow, basis(c) * ratio);
+        if (t < c.size.height) {
+          fixed.add(c);
+          changed = true;
+        } else {
+          targets[c] = t;
+        }
+      }
+      if (!changed) break;
+    }
+    return {for (final c in grows) c: fixed.contains(c) ? c.size.height : targets[c] ?? c.size.height};
   }
 
   @override
