@@ -1083,8 +1083,8 @@ Future<void> sendHeartbeat({
 | Android 대상자 안전망 (서버 FCM 푸시, 예약시각 +2h) | `subject_safety_net` | **safety_home** (`_routeToSafetyHome` — 역할 인식: G+S는 Dashboard base + push, 순수 S는 단독) | 컨트롤러 onResumed가 미전송 heartbeat 자동 전송 + 안내 다이얼로그. 보호자 유무·구독 무관 도달 |
 | ~~Android 일일 로컬 안전망 알림 (+3h)~~ | `safety_net` | **safety_home** (위와 동일 경로) | **폐지 — `subject_safety_net` 서버 푸시로 이관.** `safety_net` payload 핸들링은 잔존 기기용으로 유지 |
 | Android retry 실패 알림 (즉시) | `send_failed` | **safety_home** (위와 동일) | retry 3회 실패 시 즉시 표시, heartbeat 성공 시 `cancelSendFailed`로 제거. ⚠️ **미전송 칸 하나(2026-12-08)**: 이 알림·v2 실패 알림·서버 +60분/+2h `subject_safety_net` 푸시는 모두 태그 `anbu_safety_net` + ID 0(`LocalAlarmService.unsentTag/unsentId`, Kotlin `SAFETY_NET_TAG`)에 떠 서로 덮어쓴다 — 서버 푸시는 시스템이 바로 띄워 "이미 있으면 건너뛰기"가 불가능하므로 같은 칸이 유일한 방법. 칸을 나누지 말 것(같은 뜻 2개). ⚠️ **문구는 iOS 오프라인 폴백과 동일**(`offline_alarm_title`/`_body`, 2026-09-16) — 예전 제목 `📶 인터넷 연결을 확인해주세요`는 MIUI에서 **거짓**이었다(LTE `VALIDATED`인데 `APP_STANDBY` 방화벽에 막혀 발생, `android_scheduling_field_notes.md` 2026-08-28). 참인 조건은 "오늘 안부가 아직 나가지 않았다" 하나뿐이므로 **원인을 단정하는 문구로 되돌리지 말 것**(§2.2.1 불변 규칙 3과 같은 근거) |
-| ~~무료체험 종료 알림 (가입 +90일, 1회)~~ | `trial_ended` | **보호자 설정** (`_routeToGuardianSettings`, 구독 동선) | **2026-12-18 폐지 — 서버 푸시로 이관**(체험 7일 전·1일 전 `trial_ending`, 당일 `subscription_expired`). 온보딩은 더 예약하지 않고 스플래시가 남은 예약을 `cancelTrialEnded`로 지운다. payload 처리는 이미 뜬 알림용으로 유지 |
-| 무료 체험 끝나기 전 알림 (7일·1일 전) | `trial_ending` | **보호자 설정** (`subscription_expired`와 같은 경로) | 서버 `job_trial_ending_notice`. 결제한 보호자 덕분에 막히지 않는 사람에게는 보내지 않는다 |
+| ~~무료체험 종료 알림 (가입 +90일, 1회)~~ | `trial_ended` | **보호자 설정** (`_routeToGuardianSettings`, 구독 동선) | **2026-12-18 폐지 — 서버 푸시로 이관**(체험 7일 전·1일 전 `trial_ending`, 체험이 끝난 날에는 알리지 않음). 온보딩은 더 예약하지 않고 스플래시가 남은 예약을 `cancelTrialEnded`로 지운다. payload 처리는 이미 뜬 알림용으로 유지 |
+| 무료 체험 끝나기 전 알림 (7일·1일 전) | `trial_ending` | **보호자 설정** (`subscription_expired`와 같은 경로) | 서버 `job_trial_ending_notice`. 지켜보는 대상자가 있거나 나를 위한 안부를 쓰는 사람에게만(안전 코드만 있는 사람은 잃는 것이 없다) |
 
 ```
 [알림 탭 라우팅 흐름]
@@ -2748,7 +2748,7 @@ iOS는 BGTaskScheduler의 불안정성 때문에 백그라운드 예약 실행�
   - 수동 보고·시각 변경의 완료 스낵바는 제목 문구("✅ 오늘의 안부를 기록했습니다")를 쓴다.
 - **서버**는 받을 사람이 없는 사람에게 +60분·+2시간 미전송 안내 푸시를 보내지 않는다(Android). iPhone 오프라인 안내(로컬 예약)는 그대로 둔다.
 - **대시보드 만료 카드**는 `isSubscriptionActive || coveredByPayingGuardian`이면 숨긴다. `coveredByPayingGuardian` = 코드가 있고, 받을 수 있는 보호자가 1명 이상이며, 지켜보는 대상자가 없고, **나를 위한 안부를 쓰지 않는다**(쓰면 내 구독이 끝날 때 멈추므로 카드를 보인다). 서버 만료 당일 알림을 건너뛰는 조건과 같다.
-- 서버 푸시: 체험 7일 전·1일 전 `trial_ending`(무료 체험만 — **대상·문구 재결정 대기**), 당일 `subscription_expired`("프리미엄 구독이 만료되었습니다", 위 조건의 사람은 건너뜀). 앱의 로컬 `trial_ended` 예약은 폐지.
+- 서버 푸시(2026-12-18 확정): 무료 체험은 7일 전·1일 전 `trial_ending`("무료 체험이 7일 남았습니다 / 내일 끝납니다. 계속 이용하시려면 구독해 주세요.")만, 끝난 날에는 알리지 않는다. 유료 구독은 끝난 날 `subscription_expired`("프리미엄 구독이 만료되었습니다") 한 번. 둘 다 **지켜보는 대상자가 있거나 나를 위한 안부를 쓰는 사람에게만** 보낸다. 앱의 로컬 `trial_ended` 예약은 폐지.
 
 
 ---
