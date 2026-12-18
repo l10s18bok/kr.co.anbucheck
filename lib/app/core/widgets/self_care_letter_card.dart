@@ -425,15 +425,22 @@ class _StampPainter extends CustomPainter {
 
   final bool dark;
 
+  // ⚠️ 구멍 뚫린 모양을 Path.combine으로 만들어 그리지 말 것 — 구멍 30여 개를 뺀 경로는 안드로이드(Skia)
+  // 저사양 GPU에서 한 장 그리는 데 수 초가 걸려 화면 전환이 몇 분씩 멈췄다(2026-12-18 갤럭시 A32 실측,
+  // 그림자를 빼도 같았다). 종이를 칠한 뒤 구멍 자리만 지우개(BlendMode.clear)로 지운다.
   @override
   void paint(Canvas canvas, Size size) {
-    final holes = Path();
+    final rect = Offset.zero & size;
     final gap = size.width / 8;
     final r = gap * 0.30;
+    canvas.drawShadow(Path()..addRect(rect.deflate(r)), Colors.black.withValues(alpha: 0.6), 1.5, false);
+    canvas.saveLayer(rect.inflate(r), Paint());
+    canvas.drawRect(rect, Paint()..color = dark ? const Color(0xFFD9D3C2) : const Color(0xFFFFF6E0));
+    final clear = Paint()..blendMode = BlendMode.clear;
     void row(double length, Offset Function(double t) at) {
       final count = (length / gap).round();
       for (var i = 0; i <= count; i++) {
-        holes.addOval(Rect.fromCircle(center: at(length * i / count), radius: r));
+        canvas.drawCircle(at(length * i / count), r, clear);
       }
     }
 
@@ -441,9 +448,7 @@ class _StampPainter extends CustomPainter {
     row(size.width, (t) => Offset(t, size.height));
     row(size.height, (t) => Offset(0, t));
     row(size.height, (t) => Offset(size.width, t));
-    final shape = Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & size), holes);
-    canvas.drawShadow(shape, Colors.black.withValues(alpha: 0.6), 1.5, false);
-    canvas.drawPath(shape, Paint()..color = dark ? const Color(0xFFD9D3C2) : const Color(0xFFFFF6E0));
+    canvas.restore();
   }
 
   @override
