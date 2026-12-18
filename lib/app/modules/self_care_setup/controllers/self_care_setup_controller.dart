@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:anbucheck/app/core/base/base_controller.dart';
@@ -10,6 +10,7 @@ import 'package:anbucheck/app/core/services/subscription_service.dart';
 import 'package:anbucheck/app/core/utils/app_nav.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/core/utils/constants.dart';
+import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 import 'package:anbucheck/app/core/widgets/self_care_preview_dialog.dart';
 import 'package:anbucheck/app/domain/entities/self_care_entity.dart';
 import 'package:anbucheck/app/domain/usecases/self_care_usecases.dart';
@@ -23,7 +24,8 @@ import 'package:anbucheck/app/routes/app_pages.dart';
 /// 1단계에서 [다른 사람에게 연락하지 않기]를 누르면 2·3을 건너뛰고 확인(4)으로 간다([solo]).
 /// 그렇게 쓰던 사람이 수정 화면에서 연락받을 분을 추가하면 1단계부터 다시 연다([adding]).
 ///
-/// 쓰던 내용은 휴대폰에만 남기고, 4단계를 마쳐야 서버에 저장한다.
+/// 쓰던 내용은 휴대폰에만 남기고, 4단계를 마쳐야 서버에 저장한다. 사용자가 직접 닫으면 지운다([_exit]) —
+/// 구독 화면으로 보낼 때와 폰이 앱을 정리했을 때만 남아 다시 들어오면 이어서 쓴다.
 class SelfCareSetupController extends BaseController {
   SelfCareSetupController({
     required SaveSelfCareUseCase save,
@@ -185,11 +187,11 @@ class SelfCareSetupController extends BaseController {
     if (submitting.value) return;
     switch (step.value) {
       case showStep:
-        AppNav.back<void>();
+        _exit();
       case doneStep:
         finish();
       case 1 when adding:
-        AppNav.back<void>();
+        _exit();
       case confirmStep when solo.value:
         step.value = 1;
       default:
@@ -197,10 +199,41 @@ class SelfCareSetupController extends BaseController {
     }
   }
 
-  /// 제목 줄의 X — 어느 단계에서든 바로 닫는다. 쓰던 내용은 닫힐 때 저장돼 다음에 이어서 쓴다([onClose]).
+  /// 제목 줄의 X — 어느 단계에서든 닫는다([_exit]).
   void leave() {
     FocusManager.instance.primaryFocus?.unfocus();
     if (submitting.value) return;
+    _exit();
+  }
+
+  /// 쓰던 내용이 있는가 — 날짜를 기본값에서 바꿨거나 칸 하나라도 채웠다
+  bool get _hasInput =>
+      daysForm.days.value != const SelfCareDraft().days ||
+      emailForm.email.value.trim().isNotEmpty ||
+      contactsForm.contacts.isNotEmpty ||
+      messageForm.nickname.value.trim().isNotEmpty ||
+      messageForm.message.value.trim().isNotEmpty;
+
+  /// 사용자가 직접 나간다 — 쓰던 내용을 지우고 닫는다(2026-12-18 사용자 결정). 입력한 것이 있을 때만 한 번 묻는다.
+  /// ⚠️ 구독 화면으로 보낼 때([_goToSubscribe])는 이 길을 타지 말 것 — 구독하고 돌아와 이어서 써야 한다.
+  Future<void> _exit() async {
+    if (_hasInput) {
+      final ok = await AppDialog.show<bool>(
+        GlassAlertDialog(
+          icon: Icons.delete_outline_rounded,
+          title: Text('self_care_discard_title'.tr),
+          content: Text('self_care_discard_body'.tr),
+          actions: [
+            TextButton(onPressed: () => Get.back(result: false), child: Text('self_care_discard_keep'.tr)),
+            TextButton(onPressed: () => Get.back(result: true), child: Text('self_care_discard_confirm'.tr)),
+          ],
+        ),
+      );
+      if (ok != true || isClosed) return;
+    }
+    _finished = true;
+    _draftTimer?.cancel();
+    await _draft.clear();
     AppNav.back<void>();
   }
 
