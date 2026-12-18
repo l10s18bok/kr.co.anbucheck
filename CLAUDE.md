@@ -11,7 +11,7 @@
   - iOS BGTaskScheduler의 불안정성(앱 스와이프 종료 시 미실행) 때문에 대상자 heartbeat 전송 신뢰성을 보장할 수 없음
   - App Store 심사 시 "보호자 모니터링 앱"으로 포지셔닝
   - 심사 메모에 Android 언급 금지 — "대상자 기기에서 자동 전송되는 안부 신호를 보호자가 모니터링하는 앱"
-  - 분기 코드: `splash_controller.dart` → `Platform.isIOS` 시 `AppRoutes.permission`(guardian)으로 직행
+  - 분기 코드: `splash_controller.dart` → `FirstRunEntry.start()` → `AppRoutes.permission`(새 사용자는 guardian)
 
 ## 기술 스택
 

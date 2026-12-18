@@ -110,7 +110,7 @@ class GetConnectClient extends ApiClient {
   }
 }
 
-/// 401 응답 시 자동 재등록 시도 → 실패 시 로컬 초기화 + 모드 선택 화면 이동
+/// 401 응답 시 자동 재등록 시도 → 실패 시 로컬 초기화 + 처음 화면(FirstRunEntry) 이동
 /// 중복 호출 방지를 위한 플래그
 bool _handlingUnauthorized = false;
 
@@ -183,14 +183,14 @@ Future<void> _handleUnauthorized() async {
           '[401 복구] 자동 재등록 성공 → $role 홈으로 이동'.printLog();
           return;
         } catch (e) {
-          '[401 복구] 재등록 실패: $e → 모드 선택으로 이동'.printLog();
+          '[401 복구] 재등록 실패: $e → 처음 화면으로 이동'.printLog();
           // fallthrough: cancel + clear
         }
       }
       // exists=false: 서버가 명시적으로 계정 없음 응답 → fallthrough: cancel + clear
     }
 
-    // 재등록 불가 → 기존 로직: 로컬 초기화 + 모드 선택
+    // 재등록 불가 → 기존 로직: 로컬 초기화 + 처음 화면(FirstRunEntry)
     // **순서 중요 (race 차단)**: clear를 cancel보다 먼저. 워커 isolate의 _rescheduleNextDay
     // 가 reload 후 role=null을 보고 skip하도록.
     await tokenDs.clear();
@@ -254,7 +254,7 @@ class _InternalGetConnect extends GetConnect {
           .forEach((l) => l.printLog());
       '*************************************'.printLog();
 
-      // 401: 서버에서 계정 삭제됨 → 로컬 초기화 + 모드 선택 화면 이동
+      // 401: 서버에서 계정 삭제됨 → 로컬 초기화 + 처음 화면 이동
       // heartbeat 401은 재등록을 트리거하지 않는다 — pending 큐에 저장하고 다음 주기 재시도
       // users 엔드포인트 자체의 401도 스킵 (재귀 방지)
       if (response.statusCode == 401) {
