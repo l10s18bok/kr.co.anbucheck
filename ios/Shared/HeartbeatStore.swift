@@ -438,20 +438,6 @@ struct HeartbeatStore {
     ///
     /// 범위가 롤링 일수와 같은 이유: 폴백은 마지막 확장/앱 실행 시점부터 최대 7일치만
     /// 심겨 있으므로, 그보다 오래된 날짜의 폴백은 애초에 발화할 수 없다.
-    /// 안부 보내기가 멈췄을 때만 — 지난 7일·앞으로 7일치 오프라인 폴백을 예약·표시 모두 지운다.
-    /// 식별자를 하나하나 지정한다(`removeAllPendingNotificationRequests` 금지 — 다른 예약까지 사라진다).
-    static func clearAllOfflineFallbacks() {
-        let cal = Calendar.current
-        let now = Date()
-        let ids: [String] = (-offlineRollingDays...offlineRollingDays).compactMap { off in
-            guard let day = cal.date(byAdding: .day, value: off, to: now) else { return nil }
-            return offlineIdPrefix + dayFormatter.string(from: day)
-        }
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: ids)
-        center.removeDeliveredNotifications(withIdentifiers: ids)
-    }
-
     static func clearPastDeliveredOfflineFallbacks() {
         let cal = Calendar.current
         let now = Date()
@@ -488,14 +474,6 @@ struct HeartbeatStore {
     /// 최후 보루가 조용히 사라진다 — 안드로이드에서 one-off 재무장 유실로 트리거가
     /// 영구 소실됐던 것과 같은 종류의 위험이다. 7일치를 미리 깔아 한 번의 실패를 흡수한다.
     static func rearmOfflineFallback(hour: Int, minute: Int) {
-        // 구독이 끝나 안부 보내기가 멈췄다(2026-12-18) — 서버가 정시 푸시를 보내지 않으므로 심어 두면 매일
-        // "아직 전하지 못했습니다"가 뜬다. 심지 않고 남은 것도 지운다. 확장·앱의 모든 재무장이 이 함수를 지나므로 여기
-        // 한 곳에서 막는다. 다시 결제하면 서버가 정시 푸시를 다시 보내고, 확장이 그 응답(`blocked: false`)을 적은 뒤
-        // 여기를 다시 지나며 평소대로 심는다. ⚠️ 멈춘 사람에게만 적용되는 예외다 — 폴백을 없애는 규칙으로 넓히지 말 것.
-        if sendBlocked {
-            clearAllOfflineFallbacks()
-            return
-        }
         let center = UNUserNotificationCenter.current()
         let cal = Calendar.current
         // ⚠️ **오늘 이미 전송됐으면 오늘치는 다시 심지 않는다.**

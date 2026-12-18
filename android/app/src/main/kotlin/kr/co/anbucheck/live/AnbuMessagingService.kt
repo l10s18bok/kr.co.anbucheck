@@ -80,10 +80,7 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
         val response = when (outcome) {
             V2HeartbeatSender.Outcome.SENT, V2HeartbeatSender.Outcome.ALREADY_SENT -> {
                 clearStaleAlerts()
-                // 구독이 끝나 안부 보내기가 멈췄으면 아무 알림도 띄우지 않는다(2026-12-18). 서버는 멈춘 사람에게 v2를
-                // 보내지 않으므로 거의 없는 경우다(결제가 끝나는 그 순간과 겹칠 때만).
-                if (sendBlocked()) NotificationResponse.suppress()
-                else NotificationResponse.create(RECEIPT_TAG, 0, receipt())
+                NotificationResponse.create(RECEIPT_TAG, 0, receiptOrPaused())
             }
             // ⚠️ 실패 알림은 **미전송 칸**(태그 `anbu_safety_net` + ID 0)에 게시한다 — 서버 +60분·+2h 미전송
             // 푸시(FCM이 같은 태그로 ID 0에 게시)와 Dart "전송 실패" 알림(`notifySendFailed`)도 이 칸이라
@@ -156,10 +153,28 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
         return builder.build()
     }
 
-    /** 마지막 안부 응답의 `blocked`(Dart `SendPauseStore`와 같은 키). */
-    private fun sendBlocked(): Boolean = try {
-        getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE).getBoolean("flutter.hb_send_blocked", false)
-    } catch (_: Throwable) { false }
+    /**
+     * 구독이 끝나 안부 보내기가 멈췄으면(마지막 안부 응답 `blocked`, `flutter.hb_send_blocked`) 영수증 대신 멈춤 안내.
+     * 같은 칸(태그 `anbu_receipt`·ID 0·채널 `anbu_quiet`)이라 Dart `_showPausedNotice`와 하나만 남는다. 위치 버튼 없음,
+     * 탭하면 구독 화면(`subscription_expired`). 문구 캐시가 비면 영수증을 그대로 띄운다(업데이트 뒤 앱을 아직 안 연 기기).
+     */
+    private fun receiptOrPaused(): Notification {
+        val blocked = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            .getBoolean("flutter.hb_send_blocked", false)
+        val title = cached("nse_paused_title", "")
+        val body = cached("nse_paused_body", "")
+        if (!blocked || title.isEmpty() || body.isEmpty()) return receipt()
+        // 채널 이름은 영수증과 같게 — 이미 만들어졌으면 그대로다.
+        ensureChannel(RECEIPT_CHANNEL_ID, NotificationManager.IMPORTANCE_LOW, cached("nse_delivered_title", "✅ Anbu"))
+        return Notification.Builder(this, RECEIPT_CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setContentIntent(launchIntent(TAP_TYPE_PAUSED, TAP_REQUEST_CODE_PAUSED))
+            .build()
+    }
 
     /** D7: 앞서 뜬 실패 알림·서버 안전망 알림 정리(Dart `_onHeartbeatSent`가 하던 일). */
     private fun clearStaleAlerts() {
@@ -219,6 +234,8 @@ class AnbuMessagingService : FlutterFirebaseMessagingService() {
         private const val TAP_TYPE = "subject_safety_net"
         private const val TAP_REQUEST_CODE = 0x41763254 // 'Av2T' — 다른 PendingIntent와 겹치지 않게
         /** 멈춤 안내 탭 — Dart가 구독 만료 알림 탭과 같게 구독 화면으로 연다(`fcm_service` `subscription_expired`). */
+        private const val TAP_TYPE_PAUSED = "subscription_expired"
+        private const val TAP_REQUEST_CODE_PAUSED = 0x41763250 // 'Av2P'
         /**
          * 영수증 본문 탭(`receipt_<yyyy-MM-dd>`) — Dart가 "전달 완료 알림"으로 알아보고 앱만 연다(위치 없음).
          * 위치는 [TAP_TYPE_RECEIPT_SHARE_PREFIX] 버튼일 때만 바로 보낸다(`LocationShareService`, 2026-12-11).

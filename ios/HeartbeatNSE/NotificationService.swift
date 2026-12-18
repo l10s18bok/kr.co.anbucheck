@@ -132,16 +132,6 @@ final class NotificationService: UNNotificationServiceExtension {
 
         let isPiggyback = piggybackable.contains(type) || isLateAlert
 
-        // 구독(무료 체험)이 끝나 안부 보내기가 멈춘 날 서버가 본인에게 보내는 안내(`send_paused`, 2026-12-18).
-        // 안부는 보내지 않는다 — 멈춤만 적고, 미리 깔아 둔 미전송 예약(최대 7일치)을 지운다. 서버가 정시 푸시를 멈추므로
-        // 그대로 두면 매일 "아직 전하지 못했습니다"가 뜬다. 알림은 원본 그대로 즉시 통과(네트워크를 기다리지 않는다).
-        if (request.content.userInfo["send_paused"] as? String) == "1" {
-            HeartbeatStore.sendBlocked = true
-            HeartbeatStore.clearAllOfflineFallbacks()
-            contentHandler(request.content)
-            return
-        }
-
         guard isTrigger || isPiggyback else {
             contentHandler(request.content)
             return

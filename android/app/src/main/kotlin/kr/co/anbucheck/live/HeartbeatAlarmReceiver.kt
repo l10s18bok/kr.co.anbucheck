@@ -70,12 +70,6 @@ class HeartbeatAlarmReceiver : BroadcastReceiver() {
         //    창 만료·lmkd 킬로 이 프로세스가 곧 죽어도 트리거가 살아남아야 한다.
         armNextDaily(context, reason = "refire", force = true)
 
-        // 구독이 끝나 안부 보내기가 멈췄으면 아무것도 하지 않는다 — 위 armNextDaily가 이미 알람을 지웠다(2026-12-18).
-        if (isSendBlocked(context.getSharedPreferences(FLUTTER_PREFS, Context.MODE_PRIVATE))) {
-            Log.d(TAG, "FIRED but send paused — 전송 안 함")
-            return
-        }
-
         Log.d(TAG, "FIRED at=${now()} ${context(context)}")
 
         // 네트워크를 건드리는 첫 동작이 expedited worker여야 한다(위 클래스 주석 참조).
@@ -167,7 +161,6 @@ class HeartbeatAlarmReceiver : BroadcastReceiver() {
          */
         private const val KEY_ROLE = "flutter.user_role"
         private const val KEY_IS_ALSO_SUBJECT = "flutter.is_also_subject"
-        private const val KEY_SEND_BLOCKED = "flutter.hb_send_blocked"
         /**
          * 알람용 PendingIntent — **무장·취소·조회가 모두 이 하나를 거친다.**
          *
@@ -286,13 +279,6 @@ class HeartbeatAlarmReceiver : BroadcastReceiver() {
                 Log.d(TAG, "ARM skipped ($reason) — 대상자 기능 꺼짐")
                 return
             }
-            // 구독이 끝나 안부 보내기가 멈췄다 — 무장하지 않고 남은 알람도 지운다. 프로세스가 뜰 때마다(Application)
-            // 여기를 지나므로 멈춘 동안 알람이 되살아나지 않는다. 풀리면 [applySendPause]가 다시 건다.
-            if (isSendBlocked(prefs)) {
-                cancel(context)
-                Log.d(TAG, "ARM skipped ($reason) — 안부 보내기 멈춤")
-                return
-            }
             val hour = readScheduleInt(prefs, KEY_HOUR)
             val minute = readScheduleInt(prefs, KEY_MINUTE)
             if (hour < 0 || minute < 0) {
@@ -378,40 +364,6 @@ class HeartbeatAlarmReceiver : BroadcastReceiver() {
         }
 
         /** Dart 워커 콜백과 같은 기준: `role == 'subject' || isAlsoSubject`. */
-        /** 마지막 안부 응답의 `blocked`(Dart `SendPauseStore`와 같은 키). 읽지 못하면 멈추지 않은 것으로 본다. */
-        private fun isSendBlocked(prefs: android.content.SharedPreferences): Boolean =
-            try { prefs.getBoolean(KEY_SEND_BLOCKED, false) } catch (_: Throwable) { false }
-
-        /**
-         * 구독(무료 체험)이 끝나 **안부 보내기가 멈추거나 다시 풀렸을 때** 앱 자체 예약을 따라 바꾼다(2026-12-18 사용자 결정).
-         *
-         * 멈춤: 알람과 워커(Dart periodic·날짜 붙은 one-off·알람이 띄우는 work)를 모두 지운다. 서버도 이 사람에게 안부 계열
-         * 푸시를 보내지 않으므로 아무 알림도 뜨지 않는다. 풀림: 알람을 다시 건다 — 다음 발화가 Dart 워커를 띄우고, 그 전송
-         * 성공이 periodic까지 다시 등록한다. 풀림은 서버가 다시 보내기 시작한 v2 트리거(또는 앱 열기)로 알게 된다.
-         * ⚠️ 이 멈춤은 **멈춘 사람에게만** 적용되는 예외다 — "periodic 15분 폴링 약화 금지" 규칙을 다른 데로 넓히지 말 것.
-         */
-        fun applySendPause(context: Context, blocked: Boolean) {
-            if (!blocked) {
-                armNextDaily(context, reason = "send-resumed", force = true)
-                return
-            }
-            cancel(context)
-            try {
-                val wm = WorkManager.getInstance(context)
-                val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-                val today = Calendar.getInstance()
-                val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
-                listOf(
-                    "heartbeat_periodic", "heartbeat_scheduled",
-                    "heartbeat_scheduled_${fmt.format(today.time)}", "heartbeat_scheduled_${fmt.format(tomorrow.time)}",
-                    HEARTBEAT_WORK_NAME, HOLDER_WORK_NAME,
-                ).forEach { wm.cancelUniqueWork(it) }
-                Log.d(TAG, "send paused — 알람·워커 해제")
-            } catch (e: Throwable) {
-                Log.d(TAG, "send paused — 워커 해제 실패: ${e.message}")
-            }
-        }
-
         private fun isSubjectEnabled(prefs: android.content.SharedPreferences): Boolean = try {
             val role = prefs.getString(KEY_ROLE, null)
             val alsoSubject = try { prefs.getBoolean(KEY_IS_ALSO_SUBJECT, false) } catch (_: Throwable) { false }

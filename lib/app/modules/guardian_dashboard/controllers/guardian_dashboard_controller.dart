@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:anbucheck/app/core/utils/send_pause_store.dart';
 import 'package:anbucheck/app/core/utils/app_nav.dart';
 import 'dart:io';
 
@@ -97,9 +96,7 @@ class GuardianDashboardController extends BaseController
   bool get coveredByPayingGuardian =>
       isAlsoSubject.value &&
       (reachableGuardianCount.value ?? 0) > 0 &&
-      subjects.isEmpty &&
-      // 나를 위한 안부는 **내 구독**만 보고 멈춘다 — 보호자가 결제해도 멈추므로 만료 카드를 보여야 한다(2026-12-18).
-      !_selfCare.isRegistered;
+      subjects.isEmpty;
   final isEnabling = false.obs;
 
   // ── G+S heartbeat 보고 상태 (SafetyCode 카드가 Obx로 구독) ──
@@ -150,8 +147,6 @@ class GuardianDashboardController extends BaseController
       unawaited(_selfCare.load()); // 만료되면 서버가 나를 위한 안부도 멈추고, 구독하면 다시 시작한다
       if (active) {
         _loadSubjects(force: true); // 최신 실제값 확보 + 재매핑
-        // 내가 구독해 안부 보내기가 다시 풀렸으면 바로 예약을 되살린다(`/devices/me`의 send_blocked, 2026-12-18).
-        unawaited(_scheduleHeartbeatIfGS());
       } else {
         _mapSubjects(); // 마스킹 적용 (재조회 불필요)
       }
@@ -353,11 +348,6 @@ class GuardianDashboardController extends BaseController
       await _sub.set(subscriptionActive);
       guardianCount.value = count;
       reachableGuardianCount.value = data['reachable_guardian_count'] as int?;
-      // 구독이 끝나 안부 보내기가 멈췄는가 — 아래 예약이 이 값을 보고 걸거나 지운다(SendPauseStore, 2026-12-18).
-      // 값이 없으면(옛 서버) 마지막 안부 응답으로 아는 값을 그대로 둔다.
-      if (data.containsKey('send_blocked')) {
-        await SendPauseStore.save(data['send_blocked'] == true);
-      }
       applySchedule(hour, minute);
       // G+S 본인의 걸음수 공개 여부(시각 설정 창의 스위치) — 표시용 캐시. 예약과 무관하다.
       await applyShareStepsFromDevice(data);

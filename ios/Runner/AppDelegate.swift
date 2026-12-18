@@ -292,16 +292,6 @@ import GoogleMaps
       // 오프라인 폴백 알림 롤링 재무장 — Dart LocalAlarmService.schedule()이 호출한다.
       // 구현은 앱·확장이 공유하는 HeartbeatStore에 있다(확장도 전송 성공 시 같은 함수를
       // 부른다 — 두 벌로 나누면 규칙이 어긋난다).
-      // 안부 보내기 멈춤 상태 — Dart가 서버 응답(안부·`/devices/me`)으로 알게 됐을 때 확장 쪽(App Group)에 적는다.
-      // 멈추면 남은 미전송 예약도 지운다. 풀리면 이어지는 armOfflineFallback이 평소대로 심는다(2026-12-18).
-      if call.method == "setSendBlocked" {
-        let blocked = (call.arguments as? [String: Any])?["blocked"] as? Bool ?? false
-        HeartbeatStore.sendBlocked = blocked
-        if blocked { HeartbeatStore.clearAllOfflineFallbacks() }
-        result(nil)
-        return
-      }
-
       if call.method == "armOfflineFallback" {
         let args = call.arguments as? [String: Any]
         let hour = args?["hour"] as? Int ?? 18

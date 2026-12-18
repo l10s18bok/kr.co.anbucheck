@@ -230,9 +230,8 @@ class V2HeartbeatSender(private val context: Context) {
         logSend(ok, okButton, scheduledKey, steps, suspicious, startedAt, "http=$code")
         if (!ok) return Outcome.FAILED
         // 구독이 끝나 안부 보내기가 멈췄는가(서버 `blocked`) — Dart `SendPauseStore`와 같은 키. 전송은 성공이라
-        // 결과는 SENT 그대로이고, 알림은 띄우지 않는다(AnbuMessagingService). 앱 예약은 아래에서 따라 바꾼다.
+        // 결과는 SENT 그대로이고, 보이는 알림만 영수증 대신 멈춤 안내가 된다(AnbuMessagingService.receiptOrPaused).
         val blocked = try { respBody?.let { JSONObject(it).optBoolean("blocked", false) } ?: false } catch (_: Exception) { false }
-        val wasBlocked = try { prefs.getBoolean("flutter.hb_send_blocked", false) } catch (_: Throwable) { false }
         // D5: Dart가 읽는 마커를 **commit()으로** 즉시 기록 — 콜백 직후 프로세스가 죽어도 남게.
         val now = LocalTime.now(zone)
         prefs.edit()
@@ -244,10 +243,6 @@ class V2HeartbeatSender(private val context: Context) {
             .putString("flutter.v2_sent_date", todayStr)
             .putBoolean("flutter.hb_send_blocked", blocked)
             .commit()
-        // 멈추면 알람·워커를 지우고, 멈췄다가 풀렸으면(다시 결제 — 서버가 v2를 다시 보낸다) 알람을 다시 건다.
-        if (blocked || wasBlocked) {
-            try { HeartbeatAlarmReceiver.applySendPause(context, blocked) } catch (_: Throwable) {}
-        }
         return Outcome.SENT
     }
 
