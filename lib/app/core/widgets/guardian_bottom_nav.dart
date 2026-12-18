@@ -38,10 +38,9 @@ class GuardianBottomNav extends StatelessWidget {
       decoration: BoxDecoration(
         color: GuardianPalette.navBar,
         borderRadius: radius,
-        // 종이 디자인: 그림자 없음(2026-12-12) — 윗선 빛이 바탕과의 경계 역할을 한다.
+        // 종이 디자인: 그림자 없음(2026-12-12) — 윗선 테두리가 바탕과의 경계 역할을 한다.
       ),
       child: Stack(
-        clipBehavior: Clip.none, // 윗선 빛의 번짐이 위로 살짝 퍼지게
         children: [
           ClipRRect(
             borderRadius: radius,
@@ -84,116 +83,41 @@ class GuardianBottomNav extends StatelessWidget {
               },
             ),
           ),
-          // 윗선을 따라 빛이 천천히 좌우로 오간다(2026-12-11 사용자 요청 — 탭바 윗선 하나만 예외로 둔다).
-          Positioned.fill(child: _TopEdgeGlow(radius: _radius.r)),
+          // 윗선 테두리 — 움직이는 빛은 뺐다(2026-12-18 사용자 결정). 빛이 늘 움직여 저사양 안드로이드에서
+          // 그리기 부하가 20~40%p 더 들었다(갤럭시 A32 실측, 대시보드 52~70% → 31%).
+          Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _TopEdgeLinePainter(radius: _radius.r)))),
         ],
       ),
     );
   }
 }
 
-/// 탭바 윗선의 움직이는 빛. 탭바는 다시 그리지 않고 이 층만 다시 그린다(repaint).
-class _TopEdgeGlow extends StatefulWidget {
-  const _TopEdgeGlow({required this.radius});
+/// 탭바 윗선 테두리 — 왼쪽 모서리 곡선 → 위쪽 직선 → 오른쪽 모서리 곡선. 종이 디자인의 기본 테두리.
+class _TopEdgeLinePainter extends CustomPainter {
+  _TopEdgeLinePainter({required this.radius}) : dark = AppColors.isDark;
 
   final double radius;
-
-  @override
-  State<_TopEdgeGlow> createState() => _TopEdgeGlowState();
-}
-
-class _TopEdgeGlowState extends State<_TopEdgeGlow> with SingleTickerProviderStateMixin {
-  // 한 번 오가는 데(왼쪽→오른쪽→왼쪽) 9초.
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 9))..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: RepaintBoundary(
-        child: CustomPaint(
-          painter: _TopEdgeGlowPainter(
-            _c,
-            radius: widget.radius,
-            colors: GuardianPalette.glow,
-            dark: AppColors.isDark,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TopEdgeGlowPainter extends CustomPainter {
-  _TopEdgeGlowPainter(this.t, {required this.radius, required this.colors, required this.dark})
-      : super(repaint: t);
-
-  final Animation<double> t;
-  final double radius;
-  final List<Color> colors;
   final bool dark;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    // 윗선 경로: 왼쪽 모서리 곡선 → 위쪽 직선 → 오른쪽 모서리 곡선.
     final r = math.min(radius, size.height / 2);
     final edge = Path()
       ..moveTo(0, r)
       ..arcToPoint(Offset(r, 0), radius: Radius.circular(r))
       ..lineTo(size.width - r, 0)
       ..arcToPoint(Offset(size.width, r), radius: Radius.circular(r));
-
-    // 빛 중심 x: 사인으로 부드럽게 좌우 왕복(양 끝에서 천천히).
-    final phase = (1 - math.cos(t.value * 2 * math.pi)) / 2; // 0→1→0
-    final cx = size.width * (0.08 + 0.84 * phase);
-    final spread = size.width * 0.22;
-
-    // 은은한 바탕 선 — 빛이 없는 곳도 윗선이 살짝 보이게.
     canvas.drawPath(
       edge,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = colors.first.withValues(alpha: dark ? 0.18 : 0.12),
-    );
-
-    final shader = LinearGradient(
-      colors: [
-        colors.first.withValues(alpha: 0),
-        colors.first,
-        colors.last,
-        colors.last.withValues(alpha: 0),
-      ],
-      stops: const [0, 0.45, 0.55, 1],
-    ).createShader(Rect.fromLTWH(cx - spread, 0, spread * 2, r));
-
-    // 번짐(바깥 빛, 옅게 넓게) + 가늘고 밝은 심 — 색은 엷고 빛은 밝게.
-    canvas.drawPath(
-      edge,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 8
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8)
-        ..shader = shader,
-    );
-    canvas.drawPath(
-      edge,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..strokeCap = StrokeCap.round
-        ..shader = shader,
+        ..strokeWidth = PaperStyle.line
+        // 다크는 남색 탭바 위에서 잘 보이게 밝은 회청색(2026-12-18 사용자 요청) — 라이트는 카드와 같은 테두리
+        ..color = dark ? const Color(0xFF9AA2C8) : PaperStyle.neutralLine,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _TopEdgeGlowPainter old) =>
-      old.dark != dark || old.radius != radius || old.colors != colors;
+  bool shouldRepaint(covariant _TopEdgeLinePainter old) => old.dark != dark || old.radius != radius;
 }

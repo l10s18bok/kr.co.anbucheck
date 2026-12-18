@@ -117,10 +117,6 @@ abstract class GuardianPalette {
   static Color get navSelected => _dark ? const Color(0xFF70F5E2) : const Color(0xFF4355B9);
   static Color get navUnselected => _dark ? const Color(0xFF555C7E) : const Color(0xFFA9AECB);
 
-  /// 움직이는 빛(하단 탭 윗선) 그라데이션 — 아주 엷지만 밝게(2026-12-12, 이전: 진한 민트·남색).
-  static List<Color> get glow =>
-      _dark ? const [Color(0xFFD9FFF8), Color(0xFFE3E7FF)] : const [Color(0xFFA9B8FF), Color(0xFFC9BEFF)];
-
   /// 점선 기본색
   static Color get dash => _dark ? const Color(0xFF4A5275) : const Color(0xFFB8BEDF);
 }
