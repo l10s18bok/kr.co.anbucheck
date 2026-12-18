@@ -11,6 +11,7 @@ import 'package:anbucheck/app/core/base/base_controller.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/core/utils/time_utils.dart';
+import 'package:anbucheck/app/core/utils/no_receiver_store.dart';
 import 'package:anbucheck/app/core/mixins/heartbeat_schedule_mixin.dart';
 import 'package:anbucheck/app/core/services/fcm_service.dart';
 import 'package:anbucheck/app/core/services/guardian_subject_service.dart';
@@ -90,13 +91,15 @@ class GuardianDashboardController extends BaseController
   /// 지금 알림을 받을 수 있는(무료 체험·구독 중인) 보호자 수. null = 서버가 알려 주지 않음(모름).
   final reachableGuardianCount = RxnInt();
 
-  /// 본인 구독은 끝났지만 **결제한 보호자 덕에 내 안부가 계속 가고**, 내가 지켜보는 사람도 없다 — 만료 카드를 감춘다
-  /// (2026-12-18). 이 사람에게 구독이 끝나 달라지는 것이 없어 "안부가 멈춰 있습니다"는 사실과 다르다.
-  /// 서버의 멈춤 판정(`services/send_gate.py`)과 같은 기준 — 구독 중인 보호자 수([reachableGuardianCount]).
+  /// 본인 구독은 끝났지만 **결제한 보호자 덕에 내 안부가 계속 전해지고**, 내가 지켜보는 사람도 없으며, 나를 위한 안부도
+  /// 쓰지 않는다 — 만료 카드를 감춘다(2026-12-18). 이 사람에게는 구독이 끝나 달라지는 것이 없다.
+  /// 나를 위한 안부를 쓰면 내 구독이 끝날 때 멈추므로 카드를 보인다. 서버의 만료 당일 알림을 건너뛰는 조건
+  /// (`services/no_receiver.py` `notify_subscription_ended`)과 같은 기준이다.
   bool get coveredByPayingGuardian =>
       isAlsoSubject.value &&
       (reachableGuardianCount.value ?? 0) > 0 &&
-      subjects.isEmpty;
+      subjects.isEmpty &&
+      !_selfCare.isRegistered;
   final isEnabling = false.obs;
 
   // ── G+S heartbeat 보고 상태 (SafetyCode 카드가 Obx로 구독) ──
@@ -837,6 +840,8 @@ class GuardianDashboardController extends BaseController
         await HeartbeatWorkerService.cancel();
       }
       await LocalAlarmService.cancel();
+      // 내 안부를 보내지 않으니 "받을 사람 없음"도 비운다 — 다시 만들면 첫 안부 응답이 새로 적는다.
+      await NoReceiverStore.clear();
 
       // G+S 재활성화 시 이전 락이 남아있으면 첫 heartbeat가 스킵될 수 있음
       await HeartbeatLockDatasource().clearAll();

@@ -24,8 +24,8 @@ enum SharedStore {
     // ⚠️ 옛 `nse_delivered_location_hint`는 내보내지 않는다 — App Group에 남은 옛 값을 확장이 읽지 않게.
     "nse_delivered_action", "nse_delivered_action_hint_ios",
     "offline_alarm_title", "offline_alarm_body",
-    // 구독이 끝나 안부 보내기가 멈췄을 때 "전달 완료" 자리에 띄우는 안내(확장·AppDelegate).
-    "nse_paused_title", "nse_paused_body",
+    // 지금 내 안부를 받을 사람이 없을 때 "전달 완료" 자리에 띄우는 안내(확장·AppDelegate, 2026-12-18).
+    "nse_no_receiver_title", "nse_no_receiver_body",
     // 나를 위한 안부 — 매일 묻는 알림의 [괜찮아요] 버튼과 결과 알림. `locale`은 서버에 같은 언어의 문구를 달라고 할 때 쓴다.
     "self_care_ok_action", "self_care_ok_hint_ios", "self_care_ok_done_title", "self_care_ok_done_body",
     "self_care_ok_failed_title", "self_care_ok_failed_body", "locale",

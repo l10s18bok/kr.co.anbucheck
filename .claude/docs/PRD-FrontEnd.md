@@ -2734,15 +2734,21 @@ iOS는 BGTaskScheduler의 불안정성 때문에 백그라운드 예약 실행�
 - **G+S 안전코드 페이지(`safety_home`)는 구독 만료에 영향받지 않는다** — 보고/긴급의 활성화는 **받을 사람이 있는가**로만 판정한다(S/G+S 공통, `SafetyHomeActions` — 만료되지 않은 보호자 수와 나를 위한 안부. 2026-12-15에 "연결된 보호자 수만"에서 바꿈: 보호자가 모두 만료면 서버가 Push를 보내지 않는데도 "전송되었습니다"로 안내하던 거짓 안심을 막는다). 서버가 받을 수 있는 보호자 수를 보내기 전에는 연결된 보호자 수로 대신 판단한다. 받을 사람이 없으면 두 버튼을 **끈 모습으로 남긴다**. 나를 위한 안부 이용 중이면 보고는 켜 두고 긴급 자리에 [저장된 메시지 보내기]를 둔다. ⚠️ **시각 변경만은 이 게이트에서 제외되어 항상 활성이다** — 보고/긴급을 막는 목적은 "받을 보호자가 없는데 전달됐다고 믿게 하는 거짓 안심" 차단인데 시각 변경은 전달이 아니라 설정이라 그 위험이 없고, 스케줄 자체는 보호자 유무와 무관하게 이미 동작 중이다(WorkManager 발화 → heartbeat 전송 → 걸음수 적재). 막으면 "연결부터 하고 설정은 나중에"를 강제하게 되어, 야간 노동자가 기본값 18:00인 채 보호자를 연결하면 그 시각엔 수면 중이라 `suspicious=true` → **보호자의 첫 알림이 거짓 경고**가 된다. 본인의 구독이 만료돼도 **받을 사람이 있으면** 모든 기능이 동작하고, **받을 사람이 없을 때만** 비활성된다. 화면 새로고침(pull-to-refresh)과 페이지 로드는 이 조건과도 무관하게 항상 동작한다. `SubscriptionService.set`은 safety_home에서 **쓰기(데이터 흐름)만** 경유하고 **읽기-게이트로 쓰지 않는다.** (구독 만료의 영향은 보호자(guardian) 기능 = 경고 Push 발송 + 대시보드·알림 모니터링에 한정되며, 대상자(subject) 기능에는 미치지 않는다.)
   - ⚠️ 과거에는 `safety_home`이 `isGuardianConnected`(실제로는 `subscription_active`로 채워진 misnamed Rx)로 게이팅해 G+S 구독 만료 시 안전코드 페이지가 마비되는 버그가 있었음 — 게이팅을 `guardianCount`로 통일하고 해당 Rx는 제거함
 
-#### 9.8.1 구독이 끝나면 안부 보내기가 멈춘다 (2026-12-18, "나를 위한 안부" 구독 구조)
+#### 9.8.1 받을 사람이 없을 때 (2026-12-18, "나를 위한 안부" 구독 구조)
 
-**막히는 사람** = 안전 코드가 있는 보호자(G+S) 가운데 **내 구독도, 나를 지켜보는 보호자들의 구독도 유효하지 않은** 사람(서버 `services/send_gate.py`). 위의 "화면은 막지 않는다"는 그대로다 — 바뀐 것은 서버가 그 안부를 보호자에게 전하지 않는다는 것이다.
+**안부 보내기는 구독과 무관하게 계속된다.** 본인 구독은 나를 위한 안부에만 쓰인다. (같은 날 오후의 "구독이 끝나면 안부 보내기를 멈춘다(앱 예약·알림·서버 푸시 모두)" 설계는 폐기했다 — 백그라운드가 막힌 Android는 서버 v2가 유일한 트리거라, 멈추면 기록이 끊겨 보호자가 결제·연결한 날 "며칠째 소식 없음" 거짓 경고가 난다.)
 
-- **앱의 예약(알람·워커·iPhone 오프라인 안내)은 건드리지 않는다.** 서버가 안부를 받아 기록하고 응답에 `blocked: true`를 싣는다. 앱은 이것을 **성공**으로 다룬다(재시도·실패 알림 없음). 예약을 지우면 보호자가 다시 결제해도 본인이 앱을 열어야 돌아온다.
-- `blocked`는 `SendPauseStore`(prefs `hb_send_blocked`)에 남는다 — Dart `HeartbeatRemoteDatasource.send()`, Android v2 `V2HeartbeatSender`, iOS 확장(`HeartbeatStore.sendBlocked`)이 각각 저장한다.
-- 막혀 있으면 "전달 완료" 알림 대신 같은 칸에 **"안부 보내기가 멈춰 있습니다 / 구독하면 다시 시작됩니다."**(`nse_paused_title/body`, 조용한 채널)를 띄운다. 탭하면 보호자 설정(구독). Android 태그 `anbu_receipt`·ID 0, iOS는 `anbu_paused`=오늘(영수증 정리 규칙을 같이 탄다). 수동 보고·시각 변경의 완료 스낵바도 이 문구로 바꾼다.
-- **대시보드 만료 카드**는 `isSubscriptionActive || coveredByPayingGuardian`이면 숨긴다. `coveredByPayingGuardian` = 코드가 있고, 지켜보는 대상자가 없고, 받을 수 있는 보호자가 1명 이상 — 결제한 보호자 덕분에 안부가 계속 가는 사람에게 "구독이 끝났다"를 보이지 않는다.
-- 서버 푸시: 체험 7일 전·1일 전 `trial_ending`(무료 체험만), 당일 `subscription_expired`(막히는 사람은 "안부 보내기가 멈췄습니다" 문구). 앱의 로컬 `trial_ended` 예약은 폐지.
+**받을 사람 없음** = 안전 코드가 있는 사람(G+S·옛 대상자) 가운데 **무료 체험·구독 중인 보호자가 없고**(연결된 보호자가 아직 없어도 해당) **나를 위한 안부도 이용 중이 아닌** 사람(서버 `services/no_receiver.py`). ⚠️ 본인이 구독 중이어도 이 두 조건이면 받을 사람이 없다.
+
+- **앱의 예약(알람·워커·iPhone 오프라인 안내)과 전송은 그대로다.** 서버는 안부를 받아 기록하고, iOS 정시 트리거·Android v2 구제 푸시도 그대로 보낸다. 응답에 `no_receiver: true`를 싣는다(`GET /devices/me`에도 같은 값). 앱은 이것을 **성공**으로 다룬다.
+- `no_receiver`는 `NoReceiverStore`(prefs `hb_no_receiver`)에 남는다 — Dart `HeartbeatRemoteDatasource.send()`, Android v2 `V2HeartbeatSender`, iOS 확장(`HeartbeatStore.noReceiver`, App Group `nse_no_receiver`)이 각자 응답으로 적는다. 값이 없으면 false로 **덮어쓴다**. 탈퇴(`TokenLocalDatasource.clear`)·[안전 코드 삭제](`disableSubjectFeature`) 때 지운다.
+- **보이는 알림만 바뀐다:**
+  - **Android** — 아무것도 띄우지 않는다. 전달 완료(`showDeliveredReceipt`)·전송 실패(`notifySendFailed`)를 건너뛰고, v2 콜백(`AnbuMessagingService`)은 결과(성공·이미 보냄·실패)와 무관하게 `suppress()`(성공이면 방금 응답 값, 그 밖은 마지막 응답 값). ⚠️ 콜백이 ~20초 안에 답하지 못하면 GMS가 서버 원본을 그대로 띄운다 — 느린 기기에서 드물게 보일 수 있는 알려진 한계.
+  - **iPhone** — 확장은 알림을 숨길 수 없어(원본이 뜬다) "전달 완료" 대신 **"✅ 오늘의 안부를 기록했습니다 / 지금은 안부를 받을 보호자가 없습니다."**(`nse_no_receiver_title/body`, 조용한 표시)로 바꾼다. 전달 완료와 같은 `anbu_receipt` 표시·type이라 탭은 앱만 열고 트레이 규칙도 같다. [📍 위치 전달하기] 버튼은 달지 않는다. 앱이 보낸 날은 AppDelegate `replaceUnsentWithReceipt(noReceiver:)`가 같은 모양으로 올린다.
+  - 수동 보고·시각 변경의 완료 스낵바는 제목 문구("✅ 오늘의 안부를 기록했습니다")를 쓴다.
+- **서버**는 받을 사람이 없는 사람에게 +60분·+2시간 미전송 안내 푸시를 보내지 않는다(Android). iPhone 오프라인 안내(로컬 예약)는 그대로 둔다.
+- **대시보드 만료 카드**는 `isSubscriptionActive || coveredByPayingGuardian`이면 숨긴다. `coveredByPayingGuardian` = 코드가 있고, 받을 수 있는 보호자가 1명 이상이며, 지켜보는 대상자가 없고, **나를 위한 안부를 쓰지 않는다**(쓰면 내 구독이 끝날 때 멈추므로 카드를 보인다). 서버 만료 당일 알림을 건너뛰는 조건과 같다.
+- 서버 푸시: 체험 7일 전·1일 전 `trial_ending`(무료 체험만 — **대상·문구 재결정 대기**), 당일 `subscription_expired`("프리미엄 구독이 만료되었습니다", 위 조건의 사람은 건너뜀). 앱의 로컬 `trial_ended` 예약은 폐지.
 
 
 ---

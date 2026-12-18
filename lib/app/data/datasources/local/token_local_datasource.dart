@@ -4,6 +4,7 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:anbucheck/app/core/utils/no_receiver_store.dart';
 
 /// 인증/사용자 관련 로컬 저장소
 /// device_id, device_token, user_id, user_role, invite_code
@@ -337,6 +338,7 @@ class TokenLocalDatasource {
     await prefs.remove(_keySubscriptionPlan);
     await prefs.remove(_keyPendingBuy);
     await prefs.remove(_keyShareSteps);
+    await prefs.remove(NoReceiverStore.key);
     await prefs.setBool(_keySubscriptionActive, false);
   }
 

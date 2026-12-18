@@ -200,9 +200,9 @@ import GoogleMaps
   ///   식별자는 원본 것(없으면 이미 떠 있는 전달 완료 알림 것, 그것도 없으면 서버 `apns-collapse-id` 값)이라 다음 날
   ///   확장 알림이 같은 칸을 덮어써 쌓이지 않는다. 이미 떠 있던 전달 완료 알림은 새 것으로 바뀐다(하나만 남김).
   ///   버튼 글자·안내가 캐시돼 있지 않으면 올리지 않는다(확장과 같은 규칙 — 표시 없이 뜬 영수증은 미전송처럼 보인다).
-  /// [paused]면(구독이 끝나 안부 보내기가 멈춤) 전달 완료 대신 멈춤 안내(`nse_paused_*`)를 같은 자리에 올린다 — 위치 버튼·
-  /// `anbu_receipt` 표시 없음, type `subscription_expired`(탭하면 구독 화면). 확장의 멈춤 안내와 같은 모양이다.
-  static func replaceUnsentWithReceipt(showReceipt: Bool, paused: Bool = false, done: @escaping () -> Void) {
+  /// [noReceiver]면(지금 내 안부를 받을 사람이 없음, 2026-12-18) 전달 완료 대신 "오늘의 안부를 기록했습니다"
+  /// (`nse_no_receiver_*`)를 같은 자리에 올린다 — 위치 버튼(카테고리) 없이, 같은 `anbu_receipt` 표시·type. 확장과 같은 모양이다.
+  static func replaceUnsentWithReceipt(showReceipt: Bool, noReceiver: Bool = false, done: @escaping () -> Void) {
     let center = UNUserNotificationCenter.current()
     center.getDeliveredNotifications { delivered in
       let unsent = delivered.filter {
@@ -212,26 +212,26 @@ import GoogleMaps
       let ids = unsent.map { $0.request.identifier }
       if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
 
-      let pausedTitle = HeartbeatStore.text("nse_paused_title", fallback: "")
-      let pausedBody = HeartbeatStore.text("nse_paused_body", fallback: "")
-      if showReceipt && paused && !pausedTitle.isEmpty && !pausedBody.isEmpty {
-        // 이미 떠 있는 전달 완료 알림(멈추기 전)·미전송 원본 자리를 이어받아 하나만 남긴다.
+      let noReceiverTitle = HeartbeatStore.text("nse_no_receiver_title", fallback: "")
+      let noReceiverBody = HeartbeatStore.text("nse_no_receiver_body", fallback: "")
+      if showReceipt && noReceiver && !noReceiverTitle.isEmpty && !noReceiverBody.isEmpty {
+        // 이미 떠 있는 전달 완료 알림·미전송 원본 자리를 이어받아 하나만 남긴다.
         let receiptIds = delivered
-          .filter { $0.request.content.userInfo["anbu_receipt"] != nil || $0.request.content.userInfo["anbu_paused"] != nil }
+          .filter { $0.request.content.userInfo["anbu_receipt"] != nil }
           .map { $0.request.identifier }
         let identifier = ids.first ?? receiptIds.first ?? "anbu_heartbeat_push"
         let stale = receiptIds.filter { $0 != identifier }
         if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
         let content = UNMutableNotificationContent()
-        content.title = pausedTitle
-        content.body = pausedBody
-        content.userInfo = ["type": "subscription_expired", "anbu_paused": HeartbeatStore.today()]
+        content.title = noReceiverTitle
+        content.body = noReceiverBody
+        content.userInfo = ["type": "heartbeat_push", "anbu_receipt": HeartbeatStore.today()]
         content.sound = nil
         if #available(iOS 15.0, *) {
           content.interruptionLevel = .passive
         }
         center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil)) { error in
-          if let error = error { NSLog("[Anbu] 앱 전송 뒤 멈춤 안내 실패: \(error.localizedDescription)") }
+          if let error = error { NSLog("[Anbu] 앱 전송 뒤 기록 안내 실패: \(error.localizedDescription)") }
           done()
         }
         return
@@ -241,10 +241,10 @@ import GoogleMaps
       let hint = HeartbeatStore.text("nse_delivered_action_hint_ios", fallback: "")
       guard showReceipt, !action.isEmpty, !hint.isEmpty else { done(); return }
 
-      // 이미 떠 있는 전달 완료 알림(확장·이전 앱 전송)·멈춤 안내(`anbu_paused` — 다시 구독한 날) — 첫 것의 식별자를
+      // 이미 떠 있는 전달 완료 알림(확장·이전 앱 전송, 받을 사람 없던 날의 기록 안내 포함) — 첫 것의 식별자를
       // 이어받아 덮어쓰고 나머지는 지운다.
       let receiptIds = delivered
-        .filter { $0.request.content.userInfo["anbu_receipt"] != nil || $0.request.content.userInfo["anbu_paused"] != nil }
+        .filter { $0.request.content.userInfo["anbu_receipt"] != nil }
         .map { $0.request.identifier }
       let identifier = ids.first ?? receiptIds.first ?? "anbu_heartbeat_push"
       let stale = receiptIds.filter { $0 != identifier }
@@ -325,12 +325,12 @@ import GoogleMaps
       // 앱이 안부를 보내는 데 성공했다(확장이 못 돈 날) — Dart `LocalAlarmService.onIosAppSent`.
       if call.method == "onAppSent" {
         let receipt = (call.arguments as? [String: Any])?["receipt"] as? Bool ?? false
-        // 구독이 끝나 안부 보내기가 멈췄다(Dart `SendPauseStore`) — 같은 자리에 멈춤 안내를 올린다.
-        let paused = (call.arguments as? [String: Any])?["paused"] as? Bool ?? false
+        // 지금 내 안부를 받을 사람이 없다(Dart `NoReceiverStore`) — 같은 자리에 "오늘의 안부를 기록했습니다".
+        let noReceiver = (call.arguments as? [String: Any])?["noReceiver"] as? Bool ?? false
         // ⚠️ 먼저 번역 문구·버튼 카테고리를 App Group으로 밀어 넣는다. 런치 직후 export는 Dart가 문구를 캐시하기
         // **전**이라 첫 설치 직후의 첫 전송에서는 hb_text_*가 비어, 전달 완료 알림이 뜨지 않았다(2026-12-12).
         SharedStore.exportToExtension()
-        AppDelegate.replaceUnsentWithReceipt(showReceipt: receipt, paused: paused) { DispatchQueue.main.async { result(nil) } }
+        AppDelegate.replaceUnsentWithReceipt(showReceipt: receipt, noReceiver: noReceiver) { DispatchQueue.main.async { result(nil) } }
         return
       }
 
@@ -348,7 +348,7 @@ import GoogleMaps
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { delivered in
           let ids = delivered
-            .filter { $0.request.content.userInfo["anbu_receipt"] != nil || $0.request.content.userInfo["anbu_paused"] != nil }
+            .filter { $0.request.content.userInfo["anbu_receipt"] != nil }
             .map { $0.request.identifier }
           if !ids.isEmpty {
             center.removeDeliveredNotifications(withIdentifiers: ids)

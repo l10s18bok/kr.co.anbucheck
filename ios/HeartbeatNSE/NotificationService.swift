@@ -389,18 +389,18 @@ final class NotificationService: UNNotificationServiceExtension {
             return
         }
 
-        // 구독이 끝나 안부 보내기가 멈췄다(이번 응답 `blocked`) — "전달 완료" 대신 멈춤 안내. 받을 사람이 없어 위치 버튼·
-        // `anbu_receipt` 표시도 달지 않는다. type을 바꿔 탭하면 구독 화면으로 간다(앱 `subscription_expired`) — `heartbeat_push`
-        // 그대로면 미전송 원본으로 여겨져 안부 홈 + "이미 전달됨" 안내를 탄다. 확장은 알림을 숨길 수 없어(원본이 뜬다)
-        // 매일 이 조용한 안내가 같은 칸(collapse-id)에 남는다. 문구 캐시가 비면 기존 전달 완료 문구로 둔다.
-        let pausedTitle = HeartbeatStore.text("nse_paused_title", fallback: "")
-        let pausedBody = HeartbeatStore.text("nse_paused_body", fallback: "")
-        if HeartbeatStore.sendBlocked, !pausedTitle.isEmpty, !pausedBody.isEmpty {
-            body.title = pausedTitle
-            body.body = pausedBody
+        // 지금 내 안부를 받을 사람이 없다(이번 응답 `no_receiver`, 2026-12-18) — "전달 완료" 대신
+        // "✅ 오늘의 안부를 기록했습니다 / 지금은 안부를 받을 보호자가 없습니다". 확장은 알림을 숨길 수 없어(원본이 뜬다)
+        // 조용한 이 안내로 바꾼다. 전달 완료와 같은 `anbu_receipt` 표시·type이라 탭은 앱만 열고 트레이 규칙도 같다
+        // (영수증은 남긴다). 받을 사람이 없어 [📍 위치 전달하기] 버튼(카테고리)은 달지 않는다.
+        // 문구 캐시가 비면(업데이트 뒤 앱을 아직 안 연 기기) 아래 전달 완료 문구로 둔다.
+        let noReceiverTitle = HeartbeatStore.text("nse_no_receiver_title", fallback: "")
+        let noReceiverBody = HeartbeatStore.text("nse_no_receiver_body", fallback: "")
+        if HeartbeatStore.noReceiver, !noReceiverTitle.isEmpty, !noReceiverBody.isEmpty {
+            body.title = noReceiverTitle
+            body.body = noReceiverBody
             var info = body.userInfo
-            info["type"] = "subscription_expired"
-            info["anbu_paused"] = HeartbeatStore.today()  // 다시 구독한 날 앱이 이 자리를 전달 완료로 바꾼다(AppDelegate)
+            info["anbu_receipt"] = HeartbeatStore.today()
             body.userInfo = info
             body.sound = nil
             if #available(iOS 15.0, *) {
@@ -749,9 +749,10 @@ final class NotificationService: UNNotificationServiceExtension {
             }
             let ok = (200...299).contains(code)
             if ok {
-                // 구독이 끝나 안부 보내기가 멈췄는가 — 전송은 성공이고, 보이는 알림만 멈춤 안내가 된다(deliver).
+                // 지금 내 안부를 받을 사람이 없는가 — 전송은 성공이고, 보이는 알림만 바뀐다(deliver).
+                // 값이 없으면 false로 덮어쓴다(이전 값을 남기지 않는다).
                 let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
-                HeartbeatStore.sendBlocked = (json?["blocked"] as? Bool) ?? false
+                HeartbeatStore.noReceiver = (json?["no_receiver"] as? Bool) ?? false
             }
             done(ok)
         }.resume()

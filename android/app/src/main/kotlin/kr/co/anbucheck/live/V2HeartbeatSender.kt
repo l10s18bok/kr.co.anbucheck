@@ -229,9 +229,9 @@ class V2HeartbeatSender(private val context: Context) {
         val ok = code in 200..299
         logSend(ok, okButton, scheduledKey, steps, suspicious, startedAt, "http=$code")
         if (!ok) return Outcome.FAILED
-        // 구독이 끝나 안부 보내기가 멈췄는가(서버 `blocked`) — Dart `SendPauseStore`와 같은 키. 전송은 성공이라
-        // 결과는 SENT 그대로이고, 보이는 알림만 영수증 대신 멈춤 안내가 된다(AnbuMessagingService.receiptOrPaused).
-        val blocked = try { respBody?.let { JSONObject(it).optBoolean("blocked", false) } ?: false } catch (_: Exception) { false }
+        // 지금 내 안부를 받을 사람이 없는가(서버 `no_receiver`) — Dart `NoReceiverStore`와 같은 키. 전송은 성공이라
+        // 결과는 SENT 그대로이고, 보이는 알림만 숨긴다(AnbuMessagingService). 값이 없으면 false로 덮어쓴다.
+        val noReceiver = try { respBody?.let { JSONObject(it).optBoolean("no_receiver", false) } ?: false } catch (_: Exception) { false }
         // D5: Dart가 읽는 마커를 **commit()으로** 즉시 기록 — 콜백 직후 프로세스가 죽어도 남게.
         val now = LocalTime.now(zone)
         prefs.edit()
@@ -241,7 +241,7 @@ class V2HeartbeatSender(private val context: Context) {
             // Dart `_onHeartbeatSent`가 돌지 않은 날 — 워커가 이 값을 보고 보류 메모 전송 +
             // periodic 재우기를 대신한다(heartbeat_worker_service.dart `_v2SentDateKey`, D8·D9).
             .putString("flutter.v2_sent_date", todayStr)
-            .putBoolean("flutter.hb_send_blocked", blocked)
+            .putBoolean("flutter.hb_no_receiver", noReceiver)
             .commit()
         return Outcome.SENT
     }
