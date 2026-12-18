@@ -98,6 +98,11 @@ class SelfCareEmailForm {
   /// 칸 아래에 보여 줄 오류(번역 키)
   final errorKey = RxnString();
 
+  /// 인증번호를 보낸 시각과 다시 받기 대기(초) — 임시 저장에 남겨, 메일 앱에 다녀오는 사이 앱이 정리돼도
+  /// 다시 열면 번호 칸이 켜진 채로 이어진다([restoreSentCode]).
+  DateTime? codeSentAt;
+  int codeCooldown = 0;
+
   Timer? _timer;
   int _request = 0;
 
@@ -112,6 +117,18 @@ class SelfCareEmailForm {
     email.value = value;
     verifiedEmail.value = verified;
     token = verifiedToken;
+  }
+
+  /// 앱이 정리됐다 다시 켜졌을 때 — 보낸 번호가 아직 살아 있으면 번호 칸을 켜고 남은 대기 시간을 이어서 센다.
+  void restoreSentCode(DateTime? sentAt, int cooldownSeconds) {
+    if (sentAt == null || isVerified) return;
+    final elapsed = DateTime.now().difference(sentAt);
+    if (elapsed.isNegative || elapsed >= SelfCareDraft.codeValidFor) return;
+    codeSentAt = sentAt;
+    codeCooldown = cooldownSeconds;
+    codeSent.value = true;
+    final left = cooldownSeconds - elapsed.inSeconds;
+    if (left > 0) _startCooldown(left);
   }
 
   /// 인증한 지 오래되어 서버가 확인표를 받지 않는다(쓰다 만 등록을 며칠 뒤에 이어 할 때) — 다시 인증하게 한다.
@@ -129,6 +146,7 @@ class SelfCareEmailForm {
       // 다른 주소로 바꾸면 앞 주소로 받은 번호는 쓸 수 없다
       _request++;
       codeSent.value = false;
+      codeSentAt = null;
       codeController.clear();
       errorKey.value = null;
       _timer?.cancel();
@@ -149,6 +167,9 @@ class SelfCareEmailForm {
       codeSent.value = true;
       codeController.clear();
       _startCooldown(sent.cooldownSeconds);
+      codeSentAt = DateTime.now();
+      codeCooldown = sent.cooldownSeconds;
+      onChanged?.call();
       // 번호 칸은 이 순간까지 꺼져 있다 — 켜진 화면이 그려진 뒤에 옮겨야 커서가 들어간다.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (request == _request) codeFocus.requestFocus();
@@ -188,6 +209,7 @@ class SelfCareEmailForm {
       if (request != _request) return;
       token = result;
       verifiedEmail.value = target;
+      codeSentAt = null;
       _timer?.cancel();
       cooldown.value = 0;
       codeFocus.unfocus();
@@ -204,6 +226,8 @@ class SelfCareEmailForm {
           codeController.clear();
           _timer?.cancel();
           cooldown.value = 0;
+          codeSentAt = null;
+          onChanged?.call();
         default:
           errorKey.value = 'self_care_network_failed';
       }

@@ -235,6 +235,22 @@ class SelfCareDraft {
   /// [다른 사람에게 연락하지 않기]를 골랐는가 — 구독하고 돌아왔을 때 같은 단계로 되돌리는 데 쓴다.
   final bool solo;
 
+  /// 인증번호를 보낸 시각과 다시 받기까지의 대기(초) — 메일 앱에 다녀오는 사이 앱이 정리돼도 번호 칸을 이어 쓰게 남긴다.
+  final DateTime? codeSentAt;
+  final int codeCooldown;
+
+  /// 서버가 인증번호를 받아 주는 시간(self_care_verify.EXPIRES_SECONDS와 같게)
+  static const codeValidFor = Duration(minutes: 10);
+
+  /// 아직 쓸 수 있는 인증번호를 보내 두고 인증을 마치지 않았는가
+  bool get hasLiveCode {
+    final sentAt = codeSentAt;
+    if (sentAt == null) return false;
+    if (verifiedEmail != null && verifiedEmail!.trim().toLowerCase() == myEmail.trim().toLowerCase()) return false;
+    final elapsed = DateTime.now().difference(sentAt);
+    return !elapsed.isNegative && elapsed < codeValidFor;
+  }
+
   const SelfCareDraft({
     this.days = 5,
     this.myEmail = '',
@@ -244,6 +260,8 @@ class SelfCareDraft {
     this.nickname = '',
     this.message = '',
     this.solo = false,
+    this.codeSentAt,
+    this.codeCooldown = 0,
   });
 }
 

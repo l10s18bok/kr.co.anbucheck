@@ -97,27 +97,38 @@ class SelfCareSetupController extends BaseController {
     super.onInit();
     final args = AppNav.arguments;
     final resume = args is Map && args['resume'] == true;
+    final resumeCode = args is Map && args['resume_code'] == true;
     adding = _service.isRegistered;
     if (adding) {
       introRead.value = true;
       step.value = 1;
     }
-    _loadDraft(resumeToConfirm: resume);
+    _loadDraft(resumeToConfirm: resume, resumeToCode: resumeCode);
   }
 
-  Future<void> _loadDraft({required bool resumeToConfirm}) async {
+  Future<void> _loadDraft({required bool resumeToConfirm, bool resumeToCode = false}) async {
     final draft = await _draft.load();
     if (isClosed) return;
     daysForm.set(draft.days);
     emailForm.fill(draft.myEmail, verified: draft.verifiedEmail, verifiedToken: draft.emailToken);
     contactsForm.fill(draft.contacts);
     messageForm.fill(nicknameText: draft.nickname, messageText: draft.message);
+    emailForm.restoreSentCode(draft.codeSentAt, draft.codeCooldown);
     _loaded = true;
     _daysWorker = ever(daysForm.days, (_) => _scheduleDraftSave());
     if (resumeToConfirm) {
       introRead.value = true;
       solo.value = draft.solo && !adding;
       step.value = solo.value ? confirmStep : _firstIncompleteStep();
+    }
+    // 인증번호를 받으러 메일 앱에 간 사이 앱이 정리됐다 다시 켜졌다([SelfCareService.resumeEmailCodeIfPending]) —
+    // 이메일 단계로 열고 번호 칸에 바로 칠 수 있게 커서를 둔다. 화면 전환이 끝난 뒤에 옮겨야 키보드가 올라온다.
+    if (resumeToCode && emailForm.codeSent.value && !emailForm.isVerified) {
+      introRead.value = true;
+      solo.value = false;
+      step.value = 2;
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      if (!isClosed && step.value == 2) emailForm.codeFocus.requestFocus();
     }
   }
 
@@ -147,6 +158,8 @@ class SelfCareSetupController extends BaseController {
       nickname: messageForm.nickname.value,
       message: messageForm.message.value,
       solo: solo.value,
+      codeSentAt: emailForm.codeSentAt,
+      codeCooldown: emailForm.codeCooldown,
     ));
   }
 

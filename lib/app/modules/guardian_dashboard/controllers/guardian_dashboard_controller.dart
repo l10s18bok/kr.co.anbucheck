@@ -158,6 +158,8 @@ class GuardianDashboardController extends BaseController
     _loadSubjectState();
     _initGuardianSubjectMode();
     unawaited(_selfCare.confirmIfNeeded());
+    // 앱이 새로 켜졌다 — 인증번호를 받으러 간 사이 정리됐으면 번호 칸으로 데려간다
+    unawaited(_selfCare.resumeEmailCodeIfPending());
   }
 
   /// 탈퇴 후 같은 실행에서 재가입해 대시보드에 다시 들어올 때 — permanent라 [onInit]이 다시 돌지

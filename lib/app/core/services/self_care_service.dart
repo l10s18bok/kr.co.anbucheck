@@ -32,13 +32,15 @@ class SelfCareService extends GetxService {
       : _getUseCase = GetSelfCareUseCase(repository),
         _saveUseCase = SaveSelfCareUseCase(repository),
         _confirmUseCase = ConfirmSelfCareUseCase(repository),
-        _sendMessageUseCase = SendSelfCareMessageUseCase(repository);
+        _sendMessageUseCase = SendSelfCareMessageUseCase(repository),
+        _draftUseCase = SelfCareDraftUseCase(repository);
 
   final SelfCareLocalDatasource _localDs;
   final GetSelfCareUseCase _getUseCase;
   final SaveSelfCareUseCase _saveUseCase;
   final ConfirmSelfCareUseCase _confirmUseCase;
   final SendSelfCareMessageUseCase _sendMessageUseCase;
+  final SelfCareDraftUseCase _draftUseCase;
 
   final entity = Rxn<SelfCareEntity>();
 
@@ -337,6 +339,22 @@ class SelfCareService extends GetxService {
     } catch (_) {
       AppSnackbar.message('self_care_save_failed'.tr, type: SnackType.error);
     }
+  }
+
+  // ── 인증번호를 받으러 간 사이 앱이 정리됐을 때 ──
+
+  /// 앱이 새로 켜져 대시보드가 처음 뜰 때 — 등록 중 이메일 인증번호를 보내 두고(10분 안) 인증을 마치지 못했으면
+  /// 등록 화면의 번호 칸으로 바로 데려간다. 메일 앱(네이버 등)에 다녀오는 사이 메모리가 모자라 안드로이드가 앱을
+  /// 정리하면 처음부터 다시 켜진다(2026-12-18 갤럭시 A32 실측). 알림을 눌러 다른 화면으로 가는 중이면 데려가지 않는다.
+  Future<void> resumeEmailCodeIfPending() async {
+    final draft = await _draftUseCase.load();
+    if (!draft.hasLiveCode) return;
+    // 스플래시가 대시보드로 넘어간 뒤에 연다(첫 화면 전환과 겹치지 않게)
+    for (var i = 0; i < 10 && Get.currentRoute != AppRoutes.guardianDashboard; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
+    if (Get.currentRoute != AppRoutes.guardianDashboard) return;
+    AppNav.toNamed<void>(AppRoutes.selfCareSetup, arguments: {'resume_code': true});
   }
 
   // ── 구독이 필요할 때 등록 화면으로 돌아오기 ──

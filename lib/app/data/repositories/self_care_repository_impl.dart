@@ -135,6 +135,11 @@ class SelfCareRepositoryImpl implements SelfCareRepository {
       nickname: d['nickname'] as String? ?? '',
       message: d['message'] as String? ?? '',
       solo: d['solo'] as bool? ?? false,
+      codeSentAt: switch (d['code_sent_at']) {
+        final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
+        _ => null,
+      },
+      codeCooldown: d['code_cooldown'] as int? ?? 0,
     );
   }
 
@@ -148,6 +153,8 @@ class SelfCareRepositoryImpl implements SelfCareRepository {
         'nickname': draft.nickname,
         'message': draft.message,
         'solo': draft.solo,
+        'code_sent_at': draft.codeSentAt?.millisecondsSinceEpoch,
+        'code_cooldown': draft.codeCooldown,
       });
 
   @override
