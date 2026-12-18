@@ -191,9 +191,9 @@ class LocalAlarmService {
   static Future<void> onIosAppSent({required bool receipt}) async {
     if (!Platform.isIOS) return;
     try {
-      // paused: 구독이 끝나 안부 보내기가 멈췄다 — 같은 자리에 "전달 완료" 대신 멈춤 안내(AppDelegate).
+      // 구독이 끝나 안부 보내기가 멈췄으면 미전송 원본만 지우고 "전달 완료"는 올리지 않는다(2026-12-18).
       await _iosNotificationChannel.invokeMethod<void>('onAppSent',
-          {'receipt': receipt, 'paused': receipt && await SendPauseStore.get()});
+          {'receipt': receipt && !await SendPauseStore.get()});
     } catch (e) {
       debugPrint('[LocalAlarm] iOS 전송 성공 알림 처리 실패: $e');
     }
@@ -319,12 +319,9 @@ class LocalAlarmService {
   /// 실패해도 던지지 않는다 — 전송 성공 경로에서 불린다(알림 권한 꺼짐 등).
   static Future<void> showDeliveredReceipt() async {
     if (!Platform.isAndroid) return;
-    // 구독이 끝나 안부 보내기가 멈췄으면(서버 응답 `blocked`) "전달 완료" 대신 멈춤 안내를 같은 칸에 — 받을 사람이
-    // 없는데 전달했다고 하지 않는다. 전송 자체는 성공이라 나머지 정리는 호출부가 그대로 한다.
-    if (await SendPauseStore.get()) {
-      await _showPausedNotice();
-      return;
-    }
+    // 구독이 끝나 안부 보내기가 멈췄으면(서버 응답 `blocked`) 아무 알림도 띄우지 않는다(2026-12-18 사용자 결정 —
+    // 만료는 대시보드 만료 카드와 서버의 만료 알림으로 충분하다). 전송 자체는 성공이라 나머지 정리는 호출부가 한다.
+    if (await SendPauseStore.get()) return;
     try {
       await _ensureInitialized();
       final title = await NotificationTextCache.get(
@@ -381,40 +378,6 @@ class LocalAlarmService {
       );
     } catch (e) {
       debugPrint('[LocalAlarm] 영수증 표시 실패: $e');
-    }
-  }
-
-  /// "안부 보내기가 멈춰 있습니다" (Android) — 영수증과 **같은 칸**(태그 `anbu_receipt`·ID 0·채널 `anbu_quiet`)에
-  /// 띄운다. Kotlin v2(`AnbuMessagingService.paused()`)도 같은 칸·같은 문구라, 어느 경로가 보내도 하나만 남는다.
-  /// 위치 버튼은 달지 않는다(받을 사람이 없다). 탭하면 구독 화면(`subscription_expired`). 캐시가 비면 띄우지 않는다.
-  static Future<void> _showPausedNotice() async {
-    try {
-      await _ensureInitialized();
-      final title = await NotificationTextCache.get('nse_paused_title');
-      final body = await NotificationTextCache.get('nse_paused_body');
-      if (title.isEmpty || body.isEmpty) return;
-      await _plugin!.show(
-        id: _receiptId,
-        title: title,
-        body: body,
-        notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(
-            _receiptChannelId,
-            await NotificationTextCache.get('nse_delivered_title', fallback: '✅ Anbu'),
-            importance: Importance.low,
-            priority: Priority.low,
-            playSound: false,
-            enableVibration: false,
-            onlyAlertOnce: true,
-            icon: '@mipmap/ic_launcher',
-            tag: _receiptTag,
-            styleInformation: BigTextStyleInformation(body),
-          ),
-        ),
-        payload: 'subscription_expired',
-      );
-    } catch (e) {
-      debugPrint('[LocalAlarm] 멈춤 안내 표시 실패: $e');
     }
   }
 

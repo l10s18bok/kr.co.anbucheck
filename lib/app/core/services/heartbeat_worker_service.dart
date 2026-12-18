@@ -6,6 +6,7 @@ import 'package:screen_state/screen_state.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tzlib;
 import 'package:workmanager/workmanager.dart';
+import 'package:anbucheck/app/core/utils/send_pause_store.dart';
 import 'package:anbucheck/app/core/network/api_client_factory.dart';
 import 'package:anbucheck/app/core/services/heartbeat_service.dart';
 import 'package:anbucheck/app/core/services/heartbeat_alarm.dart';
@@ -64,6 +65,16 @@ void heartbeatWorkerCallback() {
       debugPrint('[HeartbeatWorker] task=$taskName role=$role, '
           'isAlsoSubject=$isAlsoSubject, unique=${HeartbeatWorkerService.runningUniqueName}');
       if (role != 'subject' && !isAlsoSubject) return true;
+
+      // 구독(무료 체험)이 끝나 안부 보내기가 멈췄다(마지막 안부 응답 `blocked`, 2026-12-18 사용자 결정) — 보내지 않고
+      // 예약을 모두 지운다. 남은 periodic·one-off가 매일 깨어나지 않게 여기서 끊는다(멈춘 사람에게만 적용되는 예외 —
+      // self-cancel 금지 규칙은 "보내야 하는 사람"의 워커가 사라지는 것을 막기 위한 것이다). 다시 결제하면 서버 v2 트리거
+      // 또는 앱 열기가 `blocked: false`를 받아 예약을 되살린다(Kotlin `applySendPause`, 대시보드 `_scheduleHeartbeatIfGS`).
+      if (await SendPauseStore.get()) {
+        debugPrint('[HeartbeatWorker] 안부 보내기 멈춤 — 예약 해제 후 종료');
+        await HeartbeatWorkerService.cancel();
+        return true;
+      }
 
       final (hour, minute) = await tokenDs.getHeartbeatSchedule();
 
@@ -345,6 +356,12 @@ class HeartbeatWorkerService {
   /// 실패해도 다른 쪽이 stranded되지 않으며, 가장 중요한 periodic이 우선 자리잡는다.
   /// "둘 다 영구 유실"은 두 독립 연산이 각각 2회씩 실패해야 발생해 확률이 크게 낮다.
   static Future<void> schedule(int hour, int minute) async {
+    // 구독이 끝나 안부 보내기가 멈췄으면 예약하지 않고 지운다 — 예약을 거는 모든 경로(전송 성공·앱 열기·시각 변경)가
+    // 여기를 지나므로 한 곳에서 막는다(2026-12-18). ⚠️ 멈춘 사람에게만 적용되는 예외다.
+    if (await SendPauseStore.get()) {
+      await cancel();
+      return;
+    }
     // [실험] Doze 관통 알람 프로브를 **heartbeat와 같은 시각**으로 무장한다.
     // 같은 순간을 두 메커니즘이 겨루게 해야 비교가 성립한다 —
     // WorkManager one-off은 창을 기다리고(실측 +2.5~3h), 알람은 안 기다린다(기대 +2~15m).
@@ -370,6 +387,7 @@ class HeartbeatWorkerService {
   /// **worker 콜백 진입 시(네트워크보다 먼저)와 전송 실패 경로**에서 호출된다.
   /// one-off은 dated 이름이라 몇 번을 불러도 같은 대상 1건으로 수렴한다(idempotent).
   static Future<void> rescheduleOneOffOnly(int hour, int minute) async {
+    if (await SendPauseStore.get()) return; // 멈춤 — [schedule] 참고
     await _retryRegister('one-off 재무장', () => _registerOneOff(hour, minute));
   }
 

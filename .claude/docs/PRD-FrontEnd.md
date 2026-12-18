@@ -2736,14 +2736,22 @@ iOS는 BGTaskScheduler의 불안정성 때문에 백그라운드 예약 실행�
 
 #### 9.8.1 구독이 끝나면 안부 보내기가 멈춘다 (2026-12-18, "나를 위한 안부" 구독 구조)
 
-**막히는 사람** = 안전 코드가 있는 보호자(G+S) 가운데 **내 구독도, 나를 지켜보는 보호자들의 구독도 유효하지 않은** 사람(서버 `services/send_gate.py`). 위의 "화면은 막지 않는다"는 그대로다 — 바뀐 것은 서버가 그 안부를 보호자에게 전하지 않는다는 것이다.
+**막히는 사람** = 안전 코드가 있는 보호자(G+S) 가운데 **내 구독도, 나를 지켜보는 보호자들의 구독도 유효하지 않은** 사람(서버 `services/send_gate.py`). 위의 "화면은 막지 않는다"는 그대로다.
 
-- **앱의 예약(알람·워커·iPhone 오프라인 안내)은 건드리지 않는다.** 서버가 안부를 받아 기록하고 응답에 `blocked: true`를 싣는다. 앱은 이것을 **성공**으로 다룬다(재시도·실패 알림 없음). 예약을 지우면 보호자가 다시 결제해도 본인이 앱을 열어야 돌아온다.
-- `blocked`는 `SendPauseStore`(prefs `hb_send_blocked`)에 남는다 — Dart `HeartbeatRemoteDatasource.send()`, Android v2 `V2HeartbeatSender`, iOS 확장(`HeartbeatStore.sendBlocked`)이 각각 저장한다.
-- 막혀 있으면 "전달 완료" 알림 대신 같은 칸에 **"안부 보내기가 멈춰 있습니다 / 구독하면 다시 시작됩니다."**(`nse_paused_title/body`, 조용한 채널)를 띄운다. 탭하면 보호자 설정(구독). Android 태그 `anbu_receipt`·ID 0, iOS는 `anbu_paused`=오늘(영수증 정리 규칙을 같이 탄다). 수동 보고·시각 변경의 완료 스낵바도 이 문구로 바꾼다.
-- **대시보드 만료 카드**는 `isSubscriptionActive || coveredByPayingGuardian`이면 숨긴다. `coveredByPayingGuardian` = 코드가 있고, 지켜보는 대상자가 없고, 받을 수 있는 보호자가 1명 이상 — 결제한 보호자 덕분에 안부가 계속 가는 사람에게 "구독이 끝났다"를 보이지 않는다.
-- 서버 푸시: 체험 7일 전·1일 전 `trial_ending`(무료 체험만), 당일 `subscription_expired`(막히는 사람은 "안부 보내기가 멈췄습니다" 문구). 앱의 로컬 `trial_ended` 예약은 폐지.
+**2026-12-18 사용자 결정 — 멈추면 모두 멈추고 아무 알림도 띄우지 않는다.** 만료는 대시보드 만료 카드와 서버의 만료 당일·체험 7일·1일 전 알림으로만 알린다.
 
+| 곳 | 멈췄을 때 |
+|---|---|
+| 서버 | iOS 정시 트리거·Android v2·+60분·+2시간 본인 푸시를 보내지 않는다. 안부가 오면 기록하고 `blocked: true` |
+| Android | 알람·워커(periodic·one-off)를 지우고 다시 걸지 않는다. 전달 완료 알림 없음. 진입점마다 막는다 — `HeartbeatWorkerService.schedule/rescheduleOneOffOnly`, 워커 콜백 시작, Kotlin `armNextDaily`(프로세스가 뜰 때마다)·알람 발화·v2 응답(`applySendPause`) |
+| iOS | 오프라인 폴백(`anbu_offline_<날짜>`)을 심지 않고 남은 것을 지운다 — `HeartbeatStore.rearmOfflineFallback` 한 곳에서 막는다. 만료 당일 알림의 `send_paused="1"`을 확장이 보고 지운다. 전달 완료 알림 없음 |
+| 앱 안 | 수동 보고·시각 변경의 완료 스낵바는 "안부 보내기가 멈춰 있습니다"(알림이 아니라 화면 안내) |
+
+- 상태 저장: `SendPauseStore`(prefs `hb_send_blocked`) — Dart 안부 응답, `/devices/me`의 `send_blocked`(앱 열 때), Kotlin v2 응답이 적는다. iOS는 `setSendBlocked` 채널로 App Group(`HeartbeatStore.sendBlocked`)에도 적고, 확장은 자기 응답·`send_paused`로 적는다.
+- **다시 풀릴 때(앱을 열 필요 없음)**: 서버가 다음 예약시각부터 정시·v2 푸시를 다시 보낸다 → 확장·v2가 안부를 보내고 `blocked: false`를 받는다 → iOS는 폴백을 다시 심고, Android는 알람을 다시 건다(다음 발화가 Dart 워커와 periodic을 되살린다). 앱을 열면 `/devices/me`로, 내가 결제하면 대시보드 `ever(isActive)`가 바로 되살린다. v2 대상이 아닌 Android 기기는 +60분 미전송 알림이 돌아와 그걸 누르면 되살아난다.
+- **대시보드 만료 카드**는 `isSubscriptionActive || coveredByPayingGuardian`이면 숨긴다. `coveredByPayingGuardian` = 코드가 있고, 지켜보는 대상자가 없고, 받을 수 있는 보호자가 1명 이상이고, **나를 위한 안부를 쓰지 않음**(나를 위한 안부는 내 구독만 보고 멈추므로 그 이용자에게는 카드를 보인다).
+- iOS 확장의 멈춤 문구(`nse_paused_*`)는 결제가 끝나는 그 순간 정시 푸시와 겹친 경우에만 쓰인다(확장은 알림을 숨길 수 없다).
+- 앱의 로컬 `trial_ended` 예약은 폐지(서버 푸시로 이관).
 
 ---
 
