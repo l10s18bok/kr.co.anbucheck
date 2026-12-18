@@ -202,3 +202,6 @@ manual_report·auto_report·battery_low·emergency), `push_alert_cleared_body` �
 - **물음은 "괜찮으세요?" 하나** — 건강 상태를 묻는 말로 옮기지 않는다.
 - 일본어 `〜しませんか？`는 권유로 읽힌다 — "연락하지 않을까요?"는 `連絡しないようにしますか？`.
 - 태국어 애니메이션 자막은 글자 사이를 좁히지 않는다(폭이 잘못 재져 마지막 낱말이 밀린다 — `self_care_show.dart`).
+- **문서·스토어·홈페이지에서는 "서비스"를 붙인 이름을 쓴다**(2026-12-18 사용자 결정, 한국어 "나를 위한 안부 서비스"). 앱 화면 라벨은 위 표 그대로. 처리방침·약관(averic-lab)에 쓴 형태:
+  en Anbu for Me service · ja 自分のための安否確認サービス · zh_CN 为自己报平安服务 · zh_TW 為自己報平安服務 · de Dienst „Anbu für mich“ · fr service Anbu pour moi · es servicio Anbu para mí · it servizio Anbu per me · nl dienst Anbu voor mij · pt_BR serviço Anbu para mim · ru сервис «Anbu для себя» · ar خدمة Anbu من أجلي · tr Benim için Anbu hizmeti · pl usługa Anbu dla mnie · vi dịch vụ Anbu cho tôi · th บริการ Anbu สำหรับฉัน · sv tjänsten Anbu för mig · hi मेरे लिए Anbu सेवा · id layanan Anbu untuk saya
+  - 처리방침·약관의 역할명은 **그 페이지가 이미 쓰는 말**을 따랐다(zh_TW 受關注者·關注者, pt_BR Protetor, es Persona Protegida·Cuidador) — 위 §2 표와 다른 곳이 있으니 페이지를 고칠 때 섞지 말 것
