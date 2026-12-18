@@ -206,8 +206,10 @@ class SelfCareSetupController extends BaseController {
     _exit();
   }
 
-  /// 쓰던 내용이 있는가 — 날짜를 기본값에서 바꿨거나 칸 하나라도 채웠다
+  /// 쓰던 내용이 있는가 — 날짜를 기본값에서 바꿨거나 칸 하나라도 채웠다. 저장해 둔 내용을 다 읽기 전에는
+  /// 있다고 본다(구독하고 돌아오자마자 X를 눌러도 묻지 않고 지우지 않게).
   bool get _hasInput =>
+      !_loaded ||
       daysForm.days.value != const SelfCareDraft().days ||
       emailForm.email.value.trim().isNotEmpty ||
       contactsForm.contacts.isNotEmpty ||

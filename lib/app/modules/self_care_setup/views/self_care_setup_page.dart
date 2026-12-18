@@ -21,7 +21,8 @@ class SelfCareSetupPage extends GetView<SelfCareSetupController> {
     return Obx(() {
       final step = controller.step.value;
       return PopScope(
-        canPop: step == SelfCareSetupController.showStep || (step == 1 && controller.adding),
+        // 시스템 뒤로 가기도 언제나 controller.back()을 거친다 — 화면을 닫는 길에서 쓰던 내용을 지울지 묻는다(_exit).
+        canPop: false,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) controller.back();
         },
