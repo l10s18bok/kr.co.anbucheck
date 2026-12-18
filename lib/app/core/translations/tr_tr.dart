@@ -281,8 +281,8 @@ abstract class TrTr {
     'gs_enable_confirm': 'Oluştur',
     'gs_enabled_message': 'Haber verme açıldı',
     'gs_enable_failed': 'Haber verme açılamadı',
-    'gs_disabled_message': 'Haber verme kapatıldı',
-    'gs_disable_failed': 'Haber verme kapatılamadı',
+    'gs_disabled_message': 'Güvenlik kodunuz silindi',
+    'gs_disable_failed': 'Güvenlik kodu silinemedi. Lütfen biraz sonra yeniden deneyin',
     'gs_activity_permission_denied_warning': 'Adım sayma izni kapalı. İzin vermek için buraya dokunun.',
     'gs_activity_permission_settings_title': 'İzin gerekli',
     'gs_activity_permission_settings_body': 'Lütfen uygulama ayarlarından "Fiziksel aktivite" (Hareket ve Fitness) iznini verin.',
@@ -291,7 +291,7 @@ abstract class TrTr {
     // ── Koruyucu modunda G+S geçişi (Drawer/Diyalog) ──
     'drawer_enable_guardian': 'Ailemi de takip et',
     's_to_gs_dialog_title': 'Koruyucu özelliklerini ekle',
-    's_to_gs_dialog_body': 'Böylece ailenizi ve diğer sevdiklerinizi de takip edebilirsiniz.\n(Not: Koruyucu özellikleri 3 ay ücretsizdir, sonrasında ücretlidir.)\n\nGüvenlik kodunuz ve şu an gönderdiğiniz haberler aynen devam eder ve yine ücretsizdir.',
+    's_to_gs_dialog_body': 'Böylece ailenizi ve diğer sevdiklerinizi de takip edebilirsiniz.\n(Not: Koruyucu özellikleri 3 ay ücretsizdir, sonrasında ücretlidir.)\n\nGüvenlik kodunuz ve şu an gönderdiğiniz haberler aynen devam eder.',
     's_to_gs_dialog_confirm': 'Devam',
     's_to_gs_switch_failed': 'Koruyucu özellikleri açılamadı',
 
@@ -619,10 +619,16 @@ abstract class TrTr {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': 'Korumayı devre dışı bırak',
-    'gs_disable_dialog_body':
-        'Korumayı devre dışı bırakmak güvenlik kodunuzu silecek ve bağlı koruyuculara kontrol gönderimini durduracaktır.',
-    'gs_disable_confirm': 'Devre dışı bırak',
+    'gs_disable_dialog_title': 'Güvenlik kodunuz silinsin mi?',
+    'gs_disable_confirm': 'Sil',
+    'gs_delete_button': 'Güvenlik kodunu sil',
+    'gs_delete_line_guardians': 'Sizi takip eden koruyucularla (@count) bağlantınız kesilir ve onlara bildirim gider.',
+    'gs_delete_line_self_care': 'Benim için Anbu sona erer. Kayıtlı iletişim bilgileri ve mesaj silinir.',
+    'gs_delete_line_self_care_solo': 'Benim için Anbu sona erer.',
+    'gs_delete_line_new_code': 'Yeniden oluşturursanız yeni bir numarası olur.',
+    'gs_delete_line_new_code_reconnect': 'Yeniden oluşturursanız yeni bir numarası olur. Koruyucularınızın yeni kodla yeniden bağlanması gerekir.',
+    'nse_paused_title': 'Haber gönderimi duraklatıldı',
+    'nse_paused_body': 'Abone olursanız yeniden başlar.',
     'error_unknown': 'Bilinmeyen bir hata oluştu.',
     'error_timeout': 'İstek zaman aşımına uğradı.',
     'error_network': 'Lütfen ağ bağlantınızı kontrol edin.',

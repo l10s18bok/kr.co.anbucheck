@@ -281,8 +281,8 @@ abstract class EnUs {
     'gs_enable_confirm': 'Create',
     'gs_enabled_message': 'Your wellness checks are now on',
     'gs_enable_failed': 'Couldn\'t turn on your wellness checks',
-    'gs_disabled_message': 'Your wellness checks are now off',
-    'gs_disable_failed': 'Couldn\'t turn off your wellness checks',
+    'gs_disabled_message': 'Your safety code has been deleted',
+    'gs_disable_failed': 'Couldn’t delete your safety code. Please try again in a moment',
     'gs_activity_permission_denied_warning': 'Step count permission is off. Tap here to allow it.',
     'gs_activity_permission_settings_title': 'Permission needed',
     'gs_activity_permission_settings_body': 'Please allow Physical Activity (Motion & Fitness) in the app settings.',
@@ -291,7 +291,7 @@ abstract class EnUs {
     // ── Guardian → G+S switch (Drawer/Dialog) ──
     'drawer_enable_guardian': 'Look after my family too',
     's_to_gs_dialog_title': 'Add guardian features',
-    's_to_gs_dialog_body': 'This adds guardian features so you can look after family or others you care about.\n(Note: guardian features are free for 3 months, then require a subscription.)\n\nYour safety code and the wellness checks you send now stay as they are, and remain free.',
+    's_to_gs_dialog_body': 'This adds guardian features so you can look after family or others you care about.\n(Note: guardian features are free for 3 months, then require a subscription.)\n\nYour safety code and the wellness checks you send now stay as they are.',
     's_to_gs_dialog_confirm': 'Continue',
     's_to_gs_switch_failed': 'Couldn\'t turn on guardian features',
 
@@ -620,10 +620,16 @@ abstract class EnUs {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': 'Disable Wellness Protection',
-    'gs_disable_dialog_body':
-        'Disabling wellness protection will delete your safety code and stop sending wellness checks to connected guardians.',
-    'gs_disable_confirm': 'Disable',
+    'gs_disable_dialog_title': 'Delete your safety code?',
+    'gs_disable_confirm': 'Delete',
+    'gs_delete_button': 'Delete safety code',
+    'gs_delete_line_guardians': 'Your connection with the guardians watching over you (@count) will end, and they will be notified.',
+    'gs_delete_line_self_care': 'Anbu for Me will stop. The contact details and message you saved will be deleted.',
+    'gs_delete_line_self_care_solo': 'Anbu for Me will stop.',
+    'gs_delete_line_new_code': 'If you create one again, it will have a new number.',
+    'gs_delete_line_new_code_reconnect': 'If you create one again, it will have a new number. Your guardians will need to connect again with the new code.',
+    'nse_paused_title': 'Sending your wellness checks is paused',
+    'nse_paused_body': 'Subscribe to start again.',
     'error_unknown': 'An unknown error occurred.',
     'error_timeout': 'Request timed out.',
     'error_network': 'Please check your network connection.',

@@ -3,8 +3,6 @@ import 'package:anbucheck/app/modules/splash/bindings/splash_binding.dart';
 import 'package:anbucheck/app/modules/splash/views/splash_page.dart';
 import 'package:anbucheck/app/modules/permission/bindings/permission_binding.dart';
 import 'package:anbucheck/app/modules/permission/views/permission_page.dart';
-import 'package:anbucheck/app/modules/mode_select/bindings/mode_select_binding.dart';
-import 'package:anbucheck/app/modules/mode_select/views/mode_select_page.dart';
 import 'package:anbucheck/app/modules/onboarding/bindings/onboarding_binding.dart';
 import 'package:anbucheck/app/modules/onboarding/views/onboarding_page.dart';
 import 'package:anbucheck/app/modules/safety_home/bindings/safety_home_binding.dart';
@@ -45,11 +43,6 @@ class AppPages {
       name: AppRoutes.permission,
       page: () => const PermissionPage(),
       binding: PermissionBinding(),
-    ),
-    GetPage(
-      name: AppRoutes.modeSelect,
-      page: () => const ModeSelectPage(),
-      binding: ModeSelectBinding(),
     ),
     GetPage(
       name: AppRoutes.onboarding,

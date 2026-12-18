@@ -42,6 +42,16 @@ struct HeartbeatStore {
         /// 최근 N건 롤링 기록. 케이블을 계속 물고 있지 않아도 며칠치를 몰아 읽기 위함.
         static let logRing  = "nse_log_ring"
         static let inflight = "nse_inflight"
+        /// 마지막 안부 응답의 `blocked` — 구독이 끝나 안부 보내기가 멈췄는가(서버 `services/send_gate.py`).
+        /// 확장이 자기 응답으로 적고 같은 실행에서 읽는다. 전송은 성공이라 `markSent`는 그대로 하고,
+        /// "전달 완료" 대신 멈춤 안내(`nse_paused_*`)를 띄운다.
+        static let sendBlocked = "nse_send_blocked"
+    }
+
+    /// 마지막 안부 응답이 "멈춤"이었는가.
+    static var sendBlocked: Bool {
+        get { group?.bool(forKey: K.sendBlocked) ?? false }
+        set { group?.set(newValue, forKey: K.sendBlocked) }
     }
 
     /// 나를 위한 안부 — 매일 묻는 알림의 버튼 묶음. 앱이 등록하고(`SharedStore`) 확장이 알림에 단다.

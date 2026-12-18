@@ -23,6 +23,10 @@ class NotificationTextCache {
     'nse_delivered_action',
     'nse_delivered_action_hint_android',
     'nse_delivered_action_hint_ios',
+    // 구독이 끝나 안부 보내기가 멈췄을 때 "전달 완료" 자리에 띄우는 안내(Dart·Kotlin v2·iOS 확장·AppDelegate).
+    // ⚠️ iOS `SharedStore.textKeys`에도 같은 키가 있어야 확장이 읽는다.
+    'nse_paused_title',
+    'nse_paused_body',
     'offline_alarm_title',
     'offline_alarm_body',
     // 나를 위한 안부 — 매일 묻는 알림의 [괜찮아요] 버튼. 버튼과 안내는 서버가 아니라 앱(네이티브)이 붙인다.

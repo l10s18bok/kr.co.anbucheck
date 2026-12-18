@@ -281,8 +281,8 @@ abstract class EsEs {
     'gs_enable_confirm': 'Crear',
     'gs_enabled_message': 'Sus avisos están activados',
     'gs_enable_failed': 'No se pudieron activar sus avisos',
-    'gs_disabled_message': 'Sus avisos están desactivados',
-    'gs_disable_failed': 'No se pudieron desactivar sus avisos',
+    'gs_disabled_message': 'Se eliminó su código de seguridad',
+    'gs_disable_failed': 'No se pudo eliminar el código de seguridad. Vuelva a intentarlo en un momento',
     'gs_activity_permission_denied_warning': 'El permiso para contar pasos está desactivado. Toque aquí para permitirlo.',
     'gs_activity_permission_settings_title': 'Se necesita un permiso',
     'gs_activity_permission_settings_body': 'Permita «Actividad física» (Movimiento y Estado Físico) en los ajustes de la aplicación.',
@@ -291,7 +291,7 @@ abstract class EsEs {
     // ── Modo Protector → G+S (Drawer/Diálogo) ──
     'drawer_enable_guardian': 'Cuidar también de mi familia',
     's_to_gs_dialog_title': 'Añadir funciones de cuidador',
-    's_to_gs_dialog_body': 'Podrá estar pendiente también de su familia y de otras personas queridas.\n(Nota: las funciones de cuidador son gratis durante 3 meses y después de pago).\n\nSu código de seguridad y los avisos que envía ahora siguen igual y siguen siendo gratis.',
+    's_to_gs_dialog_body': 'Podrá estar pendiente también de su familia y de otras personas queridas.\n(Nota: las funciones de cuidador son gratis durante 3 meses y después de pago).\n\nSu código de seguridad y los avisos que envía ahora siguen igual.',
     's_to_gs_dialog_confirm': 'Continuar',
     's_to_gs_switch_failed': 'No se pudieron activar las funciones de cuidador',
 
@@ -619,10 +619,16 @@ abstract class EsEs {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': 'Desactivar protección',
-    'gs_disable_dialog_body':
-        'Al desactivar se eliminará su código de seguridad y se dejará de enviar verificaciones a sus protectores conectados.',
-    'gs_disable_confirm': 'Desactivar',
+    'gs_disable_dialog_title': '¿Eliminar su código de seguridad?',
+    'gs_disable_confirm': 'Eliminar',
+    'gs_delete_button': 'Eliminar código de seguridad',
+    'gs_delete_line_guardians': 'Se cortará la conexión con los cuidadores que están pendientes de usted (@count) y se les avisará.',
+    'gs_delete_line_self_care': 'Anbu para mí se detendrá. Se borrarán los datos de contacto y el mensaje guardados.',
+    'gs_delete_line_self_care_solo': 'Anbu para mí se detendrá.',
+    'gs_delete_line_new_code': 'Si lo vuelve a crear, tendrá un número nuevo.',
+    'gs_delete_line_new_code_reconnect': 'Si lo vuelve a crear, tendrá un número nuevo. Sus cuidadores tendrán que volver a conectarse con el código nuevo.',
+    'nse_paused_title': 'El envío de su aviso está en pausa',
+    'nse_paused_body': 'Suscríbase para reanudarlo.',
     'error_unknown': 'Se ha producido un error desconocido.',
     'error_timeout': 'La solicitud ha expirado.',
     'error_network': 'Compruebe su conexión a internet.',

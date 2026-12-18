@@ -281,8 +281,8 @@ abstract class PtBr {
     'gs_enable_confirm': 'Criar',
     'gs_enabled_message': 'Seu check-in está ativado',
     'gs_enable_failed': 'Não foi possível ativar seu check-in',
-    'gs_disabled_message': 'Seu check-in está desativado',
-    'gs_disable_failed': 'Não foi possível desativar seu check-in',
+    'gs_disabled_message': 'Seu código de segurança foi excluído',
+    'gs_disable_failed': 'Não foi possível excluir o código de segurança. Tente de novo em instantes',
     'gs_activity_permission_denied_warning': 'A permissão para contar passos está desativada. Toque aqui para permitir.',
     'gs_activity_permission_settings_title': 'Permissão necessária',
     'gs_activity_permission_settings_body': 'Permita "Atividade física" (Movimento e Atividade Física) nos ajustes do app.',
@@ -291,7 +291,7 @@ abstract class PtBr {
     // ── Modo Guardião → G+S (Drawer/Diálogo) ──
     'drawer_enable_guardian': 'Acompanhar também a família',
     's_to_gs_dialog_title': 'Adicionar funções de cuidador',
-    's_to_gs_dialog_body': 'Você também poderá acompanhar sua família e outras pessoas queridas.\n(Atenção: as funções de cuidador são grátis por 3 meses e depois pagas.)\n\nSeu código de segurança e o check-in que você envia hoje continuam iguais e grátis.',
+    's_to_gs_dialog_body': 'Você também poderá acompanhar sua família e outras pessoas queridas.\n(Atenção: as funções de cuidador são grátis por 3 meses e depois pagas.)\n\nSeu código de segurança e o check-in que você envia hoje continuam iguais.',
     's_to_gs_dialog_confirm': 'Continuar',
     's_to_gs_switch_failed': 'Não foi possível ativar as funções de cuidador',
 
@@ -619,10 +619,16 @@ abstract class PtBr {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': 'Desativar proteção',
-    'gs_disable_dialog_body':
-        'Ao desativar, seu código de segurança será excluído e as verificações aos guardiões conectados serão interrompidas.',
-    'gs_disable_confirm': 'Desativar',
+    'gs_disable_dialog_title': 'Excluir seu código de segurança?',
+    'gs_disable_confirm': 'Excluir',
+    'gs_delete_button': 'Excluir código de segurança',
+    'gs_delete_line_guardians': 'A conexão com os cuidadores que acompanham você (@count) será encerrada, e eles serão avisados.',
+    'gs_delete_line_self_care': 'O Anbu para mim será encerrado. Os contatos e a mensagem salvos serão apagados.',
+    'gs_delete_line_self_care_solo': 'O Anbu para mim será encerrado.',
+    'gs_delete_line_new_code': 'Se você criar de novo, ele terá um número novo.',
+    'gs_delete_line_new_code_reconnect': 'Se você criar de novo, ele terá um número novo. Seus cuidadores precisarão se conectar de novo com o código novo.',
+    'nse_paused_title': 'O envio do seu check-in está pausado',
+    'nse_paused_body': 'Assine para retomar.',
     'error_unknown': 'Ocorreu um erro desconhecido.',
     'error_timeout': 'A solicitação expirou.',
     'error_network': 'Verifique sua conexão de rede.',

@@ -281,8 +281,8 @@ abstract class SvSe {
     'gs_enable_confirm': 'Skapa',
     'gs_enabled_message': 'Dina incheckningar är påslagna',
     'gs_enable_failed': 'Det gick inte att slå på dina incheckningar',
-    'gs_disabled_message': 'Dina incheckningar är avstängda',
-    'gs_disable_failed': 'Det gick inte att stänga av dina incheckningar',
+    'gs_disabled_message': 'Säkerhetskoden har raderats',
+    'gs_disable_failed': 'Det gick inte att radera säkerhetskoden. Försök igen om en stund',
     'gs_activity_permission_denied_warning': 'Stegräkning är inte tillåten. Tryck här för att tillåta.',
     'gs_activity_permission_settings_title': 'Behörighet behövs',
     'gs_activity_permission_settings_body': 'Tillåt ”Fysisk aktivitet” (Rörelse och kondition) i appens inställningar.',
@@ -291,7 +291,7 @@ abstract class SvSe {
     // ── Vårdare → G+S växling (Drawer/Dialog) ──
     'drawer_enable_guardian': 'Håll koll på familjen också',
     's_to_gs_dialog_title': 'Lägg till funktioner för kontaktpersoner',
-    's_to_gs_dialog_body': 'Då kan du även hålla koll på familjen och andra närstående.\n(Obs! Funktionerna för kontaktpersoner är gratis i 3 månader och kostar sedan.)\n\nDin säkerhetskod och de incheckningar du skickar nu förblir oförändrade och fortsatt gratis.',
+    's_to_gs_dialog_body': 'Då kan du även hålla koll på familjen och andra närstående.\n(Obs! Funktionerna för kontaktpersoner är gratis i 3 månader och kostar sedan.)\n\nDin säkerhetskod och de incheckningar du skickar nu förblir oförändrade.',
     's_to_gs_dialog_confirm': 'Fortsätt',
     's_to_gs_switch_failed': 'Det gick inte att slå på funktionerna för kontaktpersoner',
 
@@ -619,10 +619,16 @@ abstract class SvSe {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': 'Inaktivera välmåendeskydd',
-    'gs_disable_dialog_body':
-        'Att inaktivera raderar din säkerhetskod och stoppar välmåendekontroller till anslutna vårdare.',
-    'gs_disable_confirm': 'Inaktivera',
+    'gs_disable_dialog_title': 'Radera säkerhetskoden?',
+    'gs_disable_confirm': 'Radera',
+    'gs_delete_button': 'Radera säkerhetskoden',
+    'gs_delete_line_guardians': 'Kopplingen till kontaktpersonerna som håller koll på dig (@count) bryts, och de får ett meddelande om det.',
+    'gs_delete_line_self_care': 'Anbu för mig avslutas. Sparade kontaktuppgifter och meddelandet raderas.',
+    'gs_delete_line_self_care_solo': 'Anbu för mig avslutas.',
+    'gs_delete_line_new_code': 'Om du skapar en ny får den ett nytt nummer.',
+    'gs_delete_line_new_code_reconnect': 'Om du skapar en ny får den ett nytt nummer. Dina kontaktpersoner måste koppla upp sig igen med den nya koden.',
+    'nse_paused_title': 'Dina incheckningar skickas inte just nu',
+    'nse_paused_body': 'Prenumerera för att börja igen.',
     'error_unknown': 'Ett okänt fel uppstod.',
     'error_timeout': 'Förfrågan tog för lång tid.',
     'error_network': 'Kontrollera din nätverksanslutning.',

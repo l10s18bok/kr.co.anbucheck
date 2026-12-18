@@ -27,6 +27,7 @@ import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 import 'package:anbucheck/app/core/widgets/self_care_widgets.dart';
 import 'package:anbucheck/app/domain/entities/self_care_entity.dart';
 import 'package:anbucheck/app/modules/self_care_setup/views/self_care_contact_dialog.dart' show selfCareMethodName;
+import 'package:anbucheck/app/modules/safety_home/controllers/guardian_safety_code_controller.dart';
 
 /// 안전 홈 페이지 — S 모드와 G+S 모드 통합 페이지
 ///
@@ -226,6 +227,11 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
                     isDark: Get.find<ThemeService>().isDarkMode.value,
                     onCopy: controller.copyInviteCode,
                     onShare: controller.shareInviteCode,
+                    // 안전 코드 삭제는 보호자가 겸하는 경우(G+S)만 — 옛 대상자 전용 모드는 서버가 받지 않는다.
+                    onDelete: switch (controller) {
+                      GuardianSafetyCodeController c => c.deleteSafetyCode,
+                      _ => null,
+                    },
                   ))),
 
               // 활동 권한 거부 경고 (양쪽 공통 — S 누락 위젯이 통합으로 자동 적용)

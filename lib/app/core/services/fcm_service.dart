@@ -207,7 +207,8 @@ Future<void> _handleNotificationTap(String type,
       break;
     case 'subscription_expired':
     case 'subscription_grace_period':
-      // 구독 만료/Grace Period(결제 재시도) 알림 — 보호자 설정 화면으로 직접 이동.
+    case 'trial_ending':
+      // 구독 만료(안부 보내기 멈춤 안내 포함)/Grace Period(결제 재시도)/체험 종료 7일·1일 전 알림 — 보호자 설정 화면으로 직접 이동.
       // 사용자가 즉시 [구독하기]/[구독 관리] 버튼으로 결제 수단 갱신 가능.
       _routeToGuardianSettings();
       break;
@@ -849,9 +850,13 @@ class FcmService extends GetxService {
     // (서버가 설정하는 AndroidNotification.tag와 동일하게 유지).
     final type = message.data['type']?.toString() ?? '';
     final isUnsent = type == 'subject_safety_net' || type == 'self_care_check';
+    // 연결 해제 알림은 서버와 같은 `anbu_withdrawn_<코드>` — 트레이 정리(`anbu_subject_` 접두사)에 지워지지 않고
+    // 보호자가 직접 지울 때까지 남는다(알림 목록에 없는 알림이다).
     final groupKey = isUnsent
         ? LocalAlarmService.unsentTag
-        : 'anbu_subject_${message.data['subject_user_id'] ?? message.data['invite_code'] ?? 'default'}';
+        : type == 'subject_withdrawn'
+            ? 'anbu_withdrawn_${message.data['invite_code'] ?? ''}'
+            : 'anbu_subject_${message.data['subject_user_id'] ?? message.data['invite_code'] ?? 'default'}';
 
     // 시스템 알림 표시
     // payload는 type + 부가 데이터(lat/lng 등)를 JSON 문자열로 저장해,

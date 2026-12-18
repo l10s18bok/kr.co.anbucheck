@@ -4,6 +4,7 @@ import 'package:anbucheck/app/core/theme/app_colors.dart';
 import 'package:anbucheck/app/core/theme/app_spacing.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 import 'package:anbucheck/app/modules/safety_home/widgets/day_orbit_widgets.dart';
+import 'package:get/get.dart';
 
 /// 안전 코드 표시 + 복사/공유 히어로 카드 — S/G+S 공통
 ///
@@ -27,12 +28,17 @@ class InviteCodeShareCard extends StatefulWidget {
   final VoidCallback onCopy;
   final VoidCallback onShare;
 
+  /// [안전 코드 삭제] — 있을 때만 코드 밑에 투명 배경·테두리 버튼으로 둔다(2026-12-18 사용자 결정: 카드와 시계 사이에
+  /// 따로 두면 화면 비율이 깨져 카드 **안**에 넣는다). 보호자가 겸하는 경우(G+S)만 넘긴다.
+  final VoidCallback? onDelete;
+
   const InviteCodeShareCard({
     super.key,
     required this.inviteCode,
     required this.isDark,
     required this.onCopy,
     required this.onShare,
+    this.onDelete,
   });
 
   @override
@@ -134,6 +140,10 @@ class _InviteCodeShareCardState extends State<InviteCodeShareCard> {
                       ),
                     ),
                   ),
+                  if (widget.onDelete != null && hasCode) ...[
+                    SizedBox(height: AppSpacing.vsm),
+                    _DeleteCodeButton(onTap: widget.onDelete!),
+                  ],
                 ],
               ),
             ),
@@ -160,6 +170,37 @@ class _InviteCodeShareCardState extends State<InviteCodeShareCard> {
       border: Border.all(color: line.withValues(alpha: 0.25), width: 1.2),
     ),
   );
+}
+
+/// [안전 코드 삭제] — 투명 배경 + 얇은 테두리(2026-12-18 사용자 결정). 실수로 누르지 않게 화면의 다른 버튼보다
+/// 눈에 덜 띄는 회색 계열로 두고, 보이는 높이는 낮아도 누르는 영역은 48dp를 지킨다(디자인 규칙 — 64px 최소 높이는
+/// 카드 비율을 깨서 이 버튼에는 적용하지 않는다).
+class _DeleteCodeButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _DeleteCodeButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = AppColors.onSurfaceVariant;
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: Colors.transparent,
+        foregroundColor: color,
+        side: BorderSide(color: color.withValues(alpha: 0.6), width: PaperStyle.line),
+        shape: const StadiumBorder(),
+        padding: EdgeInsets.symmetric(horizontal: 14.w),
+        minimumSize: Size(0, 32.h),
+        tapTargetSize: MaterialTapTargetSize.padded,
+        visualDensity: VisualDensity.compact,
+      ),
+      child: Text(
+        'gs_delete_button'.tr,
+        style: AppTextTheme.labelSmall(color: color, fw: FontWeight.w600),
+      ),
+    );
+  }
 }
 
 /// 카드 위의 원형 아이콘 버튼 (복사/공유) — 채움 없이 테두리만

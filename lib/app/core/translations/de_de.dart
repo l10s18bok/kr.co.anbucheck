@@ -283,8 +283,8 @@ abstract class DeDe {
     'gs_enable_confirm': 'Erstellen',
     'gs_enabled_message': 'Ihr Lebenszeichen ist jetzt eingeschaltet',
     'gs_enable_failed': 'Lebenszeichen konnte nicht eingeschaltet werden',
-    'gs_disabled_message': 'Ihr Lebenszeichen ist jetzt ausgeschaltet',
-    'gs_disable_failed': 'Lebenszeichen konnte nicht ausgeschaltet werden',
+    'gs_disabled_message': 'Ihr Sicherheitscode wurde gelöscht',
+    'gs_disable_failed': 'Der Sicherheitscode konnte nicht gelöscht werden. Bitte versuchen Sie es gleich noch einmal',
     'gs_activity_permission_denied_warning': 'Die Schrittzählung ist nicht erlaubt. Zum Erlauben hier tippen.',
     'gs_activity_permission_settings_title': 'Berechtigung erforderlich',
     'gs_activity_permission_settings_body': 'Bitte erlauben Sie in den App-Einstellungen „Körperliche Aktivität“ (Bewegung & Fitness).',
@@ -293,7 +293,7 @@ abstract class DeDe {
     // ── Betreuer → G+S Umschaltung (Drawer/Dialog) ──
     'drawer_enable_guardian': 'Auch auf die Familie achten',
     's_to_gs_dialog_title': 'Funktionen als Kontaktperson hinzufügen',
-    's_to_gs_dialog_body': 'So können Sie auch auf Familie und liebe Menschen achten.\n(Hinweis: Die Funktionen als Kontaktperson sind 3 Monate kostenlos, danach kostenpflichtig.)\n\nIhr Sicherheitscode und Ihr eigenes Lebenszeichen bleiben unverändert und weiterhin kostenlos.',
+    's_to_gs_dialog_body': 'So können Sie auch auf Familie und liebe Menschen achten.\n(Hinweis: Die Funktionen als Kontaktperson sind 3 Monate kostenlos, danach kostenpflichtig.)\n\nIhr Sicherheitscode und Ihr eigenes Lebenszeichen bleiben unverändert.',
     's_to_gs_dialog_confirm': 'Weiter',
     's_to_gs_switch_failed': 'Funktionen als Kontaktperson konnten nicht eingeschaltet werden',
 
@@ -621,10 +621,16 @@ abstract class DeDe {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': 'Wohlbefindens-Schutz deaktivieren',
-    'gs_disable_dialog_body':
-        'Bei Deaktivierung wird Ihr Sicherheitscode gelöscht und die Wohlbefindens-Meldungen an verbundene Betreuer werden gestoppt.',
-    'gs_disable_confirm': 'Deaktivieren',
+    'gs_disable_dialog_title': 'Sicherheitscode löschen?',
+    'gs_disable_confirm': 'Löschen',
+    'gs_delete_button': 'Sicherheitscode löschen',
+    'gs_delete_line_guardians': 'Die Verbindung zu Ihren Kontaktpersonen (@count) wird getrennt, und sie werden darüber benachrichtigt.',
+    'gs_delete_line_self_care': 'Anbu für mich wird beendet. Die gespeicherten Kontaktdaten und Ihre Nachricht werden gelöscht.',
+    'gs_delete_line_self_care_solo': 'Anbu für mich wird beendet.',
+    'gs_delete_line_new_code': 'Wenn Sie ihn neu erstellen, erhält er eine neue Nummer.',
+    'gs_delete_line_new_code_reconnect': 'Wenn Sie ihn neu erstellen, erhält er eine neue Nummer. Ihre Kontaktpersonen müssen sich mit dem neuen Code neu verbinden.',
+    'nse_paused_title': 'Ihr Lebenszeichen wird nicht mehr gesendet',
+    'nse_paused_body': 'Mit einem Abo startet es wieder.',
     'error_unknown': 'Ein unbekannter Fehler ist aufgetreten.',
     'error_timeout': 'Zeitüberschreitung der Anfrage.',
     'error_network': 'Bitte überprüfen Sie Ihre Internetverbindung.',

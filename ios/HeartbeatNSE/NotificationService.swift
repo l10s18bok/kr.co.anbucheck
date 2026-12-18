@@ -389,6 +389,27 @@ final class NotificationService: UNNotificationServiceExtension {
             return
         }
 
+        // 구독이 끝나 안부 보내기가 멈췄다(이번 응답 `blocked`) — "전달 완료" 대신 멈춤 안내. 받을 사람이 없어 위치 버튼·
+        // `anbu_receipt` 표시도 달지 않는다. type을 바꿔 탭하면 구독 화면으로 간다(앱 `subscription_expired`) — `heartbeat_push`
+        // 그대로면 미전송 원본으로 여겨져 안부 홈 + "이미 전달됨" 안내를 탄다. 확장은 알림을 숨길 수 없어(원본이 뜬다)
+        // 매일 이 조용한 안내가 같은 칸(collapse-id)에 남는다. 문구 캐시가 비면 기존 전달 완료 문구로 둔다.
+        let pausedTitle = HeartbeatStore.text("nse_paused_title", fallback: "")
+        let pausedBody = HeartbeatStore.text("nse_paused_body", fallback: "")
+        if HeartbeatStore.sendBlocked, !pausedTitle.isEmpty, !pausedBody.isEmpty {
+            body.title = pausedTitle
+            body.body = pausedBody
+            var info = body.userInfo
+            info["type"] = "subscription_expired"
+            info["anbu_paused"] = HeartbeatStore.today()  // 다시 구독한 날 앱이 이 자리를 전달 완료로 바꾼다(AppDelegate)
+            body.userInfo = info
+            body.sound = nil
+            if #available(iOS 15.0, *) {
+                body.interruptionLevel = .passive
+            }
+            handler(body)
+            return
+        }
+
         body.title = HeartbeatStore.text("nse_delivered_title", fallback: "✅ Wellness check sent")
         let delivered = HeartbeatStore.text(
             "nse_delivered_body",
@@ -721,12 +742,18 @@ final class NotificationService: UNNotificationServiceExtension {
         cfg.timeoutIntervalForRequest = Self.netTimeout
         cfg.timeoutIntervalForResource = Self.netTimeout
 
-        URLSession(configuration: cfg).dataTask(with: req) { _, resp, err in
+        URLSession(configuration: cfg).dataTask(with: req) { data, resp, err in
             let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
             if let err = err {
                 HeartbeatStore.log("post error: \(err.localizedDescription)")
             }
-            done((200...299).contains(code))
+            let ok = (200...299).contains(code)
+            if ok {
+                // 구독이 끝나 안부 보내기가 멈췄는가 — 전송은 성공이고, 보이는 알림만 멈춤 안내가 된다(deliver).
+                let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+                HeartbeatStore.sendBlocked = (json?["blocked"] as? Bool) ?? false
+            }
+            done(ok)
         }.resume()
     }
 

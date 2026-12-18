@@ -24,6 +24,7 @@ import 'package:anbucheck/app/data/datasources/remote/user_remote_datasource.dar
 import 'package:anbucheck/app/domain/entities/self_care_entity.dart';
 import 'package:anbucheck/app/modules/guardian_dashboard/controllers/guardian_dashboard_controller.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
+import 'package:anbucheck/app/core/services/first_run_entry.dart';
 
 /// 보호자 설정 컨트롤러 — 설정 페이지 UI 전용.
 /// heartbeat 전송/예약, G+S 라이프사이클은 [GuardianDashboardController]가 단독 소유한다.
@@ -246,7 +247,7 @@ class GuardianSettingsController extends BaseController {
       // 서비스 인메모리 캐시도 초기화 — permanent 등록이라 컨트롤러 해제되어도 유지됨
       try { _svc.clearCache(); } catch (_) {}
     } finally {
-      Get.offAllNamed(AppRoutes.modeSelect);
+      await FirstRunEntry.start();
     }
   }
 }

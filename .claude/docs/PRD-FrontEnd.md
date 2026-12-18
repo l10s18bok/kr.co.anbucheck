@@ -63,7 +63,7 @@
 
 | 플랫폼 | 대상자 모드 | 보호자 모드 | 모드 선택 화면 |
 |--------|------------|------------|--------------|
-| **Android** | ✅ 지원 | ✅ 지원 | 표시 (대상자/보호자 선택) |
+| **Android** | 기존 사용자만 | ✅ 지원 | **없음** (2026-12-18 삭제) |
 | **iOS** | ❌ 미지원 | ✅ 전용 | **스킵** (Splash → 바로 권한 화면) |
 
 **iOS 보호자 전용 사유:**
@@ -77,6 +77,8 @@
 - 앱 카테고리: Health & Fitness 또는 Lifestyle
 
 **구현:** `splash_controller.dart`에서 `Platform.isIOS` 분기 → `AppRoutes.permission`(guardian)으로 직행
+
+> ⚠️ **2026-12-18 — 모드 선택 화면 삭제("나를 위한 안부" 구독 구조).** 첫 실행은 두 플랫폼 모두 `FirstRunEntry.start()`(`core/services/first_run_entry.dart`)가 `checkDevice`로 기존 등록만 보고 이어 준다: 기존 대상자(role subject) → 권한 화면(subject), 안전 코드가 있는 보호자 → 권한 화면(guardian, `isAlsoSubject=true`), 그 밖·조회 실패 → 권한 화면(guardian). **새 사용자는 보호자로 가입**하고, 내 안부를 보내려면 설정의 [내 안전 코드 생성]으로 코드를 만든다(자동 발급하지 않음 — 두 플랫폼 같음). 아래 흐름도의 "[Android] 모드 선택" 가지는 옛 구조다. 모드 선택 번역 키는 지우지 않았다.
 
 ```
 [앱 최초 실행]
@@ -1081,7 +1083,8 @@ Future<void> sendHeartbeat({
 | Android 대상자 안전망 (서버 FCM 푸시, 예약시각 +2h) | `subject_safety_net` | **safety_home** (`_routeToSafetyHome` — 역할 인식: G+S는 Dashboard base + push, 순수 S는 단독) | 컨트롤러 onResumed가 미전송 heartbeat 자동 전송 + 안내 다이얼로그. 보호자 유무·구독 무관 도달 |
 | ~~Android 일일 로컬 안전망 알림 (+3h)~~ | `safety_net` | **safety_home** (위와 동일 경로) | **폐지 — `subject_safety_net` 서버 푸시로 이관.** `safety_net` payload 핸들링은 잔존 기기용으로 유지 |
 | Android retry 실패 알림 (즉시) | `send_failed` | **safety_home** (위와 동일) | retry 3회 실패 시 즉시 표시, heartbeat 성공 시 `cancelSendFailed`로 제거. ⚠️ **미전송 칸 하나(2026-12-08)**: 이 알림·v2 실패 알림·서버 +60분/+2h `subject_safety_net` 푸시는 모두 태그 `anbu_safety_net` + ID 0(`LocalAlarmService.unsentTag/unsentId`, Kotlin `SAFETY_NET_TAG`)에 떠 서로 덮어쓴다 — 서버 푸시는 시스템이 바로 띄워 "이미 있으면 건너뛰기"가 불가능하므로 같은 칸이 유일한 방법. 칸을 나누지 말 것(같은 뜻 2개). ⚠️ **문구는 iOS 오프라인 폴백과 동일**(`offline_alarm_title`/`_body`, 2026-09-16) — 예전 제목 `📶 인터넷 연결을 확인해주세요`는 MIUI에서 **거짓**이었다(LTE `VALIDATED`인데 `APP_STANDBY` 방화벽에 막혀 발생, `android_scheduling_field_notes.md` 2026-08-28). 참인 조건은 "오늘 안부가 아직 나가지 않았다" 하나뿐이므로 **원인을 단정하는 문구로 되돌리지 말 것**(§2.2.1 불변 규칙 3과 같은 근거) |
-| 무료체험 종료 알림 (가입 +90일, 1회) | `trial_ended` | **보호자 설정** (`_routeToGuardianSettings`, 구독 동선) | 최초 설치 보호자 전용. `scheduleTrialEnded`로 단발 예약, 구독/탈퇴 시 `cancelTrialEnded`. kill 런치는 대시보드(만료 카드) — `subscription_*`와 동일 |
+| ~~무료체험 종료 알림 (가입 +90일, 1회)~~ | `trial_ended` | **보호자 설정** (`_routeToGuardianSettings`, 구독 동선) | **2026-12-18 폐지 — 서버 푸시로 이관**(체험 7일 전·1일 전 `trial_ending`, 당일 `subscription_expired`). 온보딩은 더 예약하지 않고 스플래시가 남은 예약을 `cancelTrialEnded`로 지운다. payload 처리는 이미 뜬 알림용으로 유지 |
+| 무료 체험 끝나기 전 알림 (7일·1일 전) | `trial_ending` | **보호자 설정** (`subscription_expired`와 같은 경로) | 서버 `job_trial_ending_notice`. 결제한 보호자 덕분에 막히지 않는 사람에게는 보내지 않는다 |
 
 ```
 [알림 탭 라우팅 흐름]
@@ -2200,8 +2203,8 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 │         [확인]              │
 └─────────────────────────────┘
 ```
-- 모드 선택 화면에서 모드 선택 후 이 화면으로 진입 (`arguments['mode']`, `arguments['isAlsoSubject']`로 모드 및 G+S 구분)
-- G+S 재설치 감지: `mode_select_controller.dart`에서 `checkDevice` API의 `has_invite_code` 응답으로 판별 → `isAlsoSubject=true` 전달
+- 스플래시의 `FirstRunEntry.start()`가 이 화면으로 보낸다 (`arguments['mode']`, `arguments['isAlsoSubject']`로 모드 및 G+S 구분)
+- G+S 재설치 감지: `first_run_entry.dart`에서 `checkDevice` API의 `has_invite_code` 응답으로 판별 → `isAlsoSubject=true` 전달
 - **권한 요청 시점 정책**:
   - **up-front (이 화면에서 사전 요청)**: 알림 / 신체 활동 / 위치(긴급 도움 요청 첨부용). 사용자 납득이 쉽고 OS 팝업이 반드시 표시되는 시점
   - **Lazy (활성화 시점 요청)**: iOS G+S 활성화 시 모션 권한. 선택적 기능 활성화에 연동된 권한만 Lazy 유지
@@ -2220,7 +2223,9 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 - 온보딩에서는 권한 요청 없음 — 서버 등록 + 화면 이동만 담당
 
 
-### 9.1 모드 선택 화면 (최초 실행 시)
+### 9.1 ~~모드 선택 화면 (최초 실행 시)~~ — 2026-12-18 삭제
+
+> 화면 모듈(`modules/mode_select`)과 라우트를 지웠다. 첫 실행 분기는 §1.8의 `FirstRunEntry`. 아래는 옛 설계 기록이다.
 
 ```
 ┌─────────────────────────────┐
@@ -2297,7 +2302,7 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 
 - PageView 기반 스와이프 + [다음]/마지막 [시작하기] 버튼으로 이동. 버튼은 `Expanded(PageView)` 바깥의 별도 고정 하단 블록(인디케이터+버튼)에 있어 일러스트 콘텐츠 크기와 무관하게 항상 노출됨
 - 마지막 스텝에서 [시작하기] 탭 시 서버에 자동 등록 (`POST /api/v1/users`)
-- **기존 기기 감지는 모드 선택 화면(ModeSelectController)에서 처리** — 온보딩 진입 전에 이미 완료
+- **기존 기기 감지는 스플래시의 `FirstRunEntry`에서 처리** — 온보딩 진입 전에 이미 완료
 - `OnboardingController.completeOnboarding()`: 서버 등록 → `_saveAndNavigate()` → 홈 이동
 - 등록 완료 시:
   - 대상자: invite_code + device_token 저장 → SubjectHome 이동
@@ -2728,6 +2733,16 @@ iOS는 BGTaskScheduler의 불안정성 때문에 백그라운드 예약 실행�
 - ⚠️ **거짓 안심 / client·server 불일치(의도된 선택)**: (1) 만료 중 대시보드는 실제로 긴급/경고 상태인 대상자도 **'정상'으로 표시**한다(거짓 안심). (2) 서버는 만료 보호자에게 긴급 도움 요청(emergency/SOS)을 **포함한 보호자 Push를 전부 보내지 않고**(`_get_active_guardians`가 구독 활성 보호자만 반환 — 긴급 경로도 같은 함수), 클라이언트도 만료 시 알림 목록 로드를 차단하므로 **대상자의 실제 SOS가 Push로도 in-app으로도 전달되지 않는다.** (2026-11-07 확정 — 이전 문서의 "SOS는 구독 무관 발송"은 코드와 달랐다) 둘 다 "결제 끊김 시 모니터링을 가린다"는 제품 결정의 결과이며 안전 공백을 수반한다. **한쪽을 다른 쪽에 맞춰 "수정"하지 말 것** — 의도된 동작이다.
 - **G+S 안전코드 페이지(`safety_home`)는 구독 만료에 영향받지 않는다** — 보고/긴급의 활성화는 **받을 사람이 있는가**로만 판정한다(S/G+S 공통, `SafetyHomeActions` — 만료되지 않은 보호자 수와 나를 위한 안부. 2026-12-15에 "연결된 보호자 수만"에서 바꿈: 보호자가 모두 만료면 서버가 Push를 보내지 않는데도 "전송되었습니다"로 안내하던 거짓 안심을 막는다). 서버가 받을 수 있는 보호자 수를 보내기 전에는 연결된 보호자 수로 대신 판단한다. 받을 사람이 없으면 두 버튼을 **끈 모습으로 남긴다**. 나를 위한 안부 이용 중이면 보고는 켜 두고 긴급 자리에 [저장된 메시지 보내기]를 둔다. ⚠️ **시각 변경만은 이 게이트에서 제외되어 항상 활성이다** — 보고/긴급을 막는 목적은 "받을 보호자가 없는데 전달됐다고 믿게 하는 거짓 안심" 차단인데 시각 변경은 전달이 아니라 설정이라 그 위험이 없고, 스케줄 자체는 보호자 유무와 무관하게 이미 동작 중이다(WorkManager 발화 → heartbeat 전송 → 걸음수 적재). 막으면 "연결부터 하고 설정은 나중에"를 강제하게 되어, 야간 노동자가 기본값 18:00인 채 보호자를 연결하면 그 시각엔 수면 중이라 `suspicious=true` → **보호자의 첫 알림이 거짓 경고**가 된다. 본인의 구독이 만료돼도 **받을 사람이 있으면** 모든 기능이 동작하고, **받을 사람이 없을 때만** 비활성된다. 화면 새로고침(pull-to-refresh)과 페이지 로드는 이 조건과도 무관하게 항상 동작한다. `SubscriptionService.set`은 safety_home에서 **쓰기(데이터 흐름)만** 경유하고 **읽기-게이트로 쓰지 않는다.** (구독 만료의 영향은 보호자(guardian) 기능 = 경고 Push 발송 + 대시보드·알림 모니터링에 한정되며, 대상자(subject) 기능에는 미치지 않는다.)
   - ⚠️ 과거에는 `safety_home`이 `isGuardianConnected`(실제로는 `subscription_active`로 채워진 misnamed Rx)로 게이팅해 G+S 구독 만료 시 안전코드 페이지가 마비되는 버그가 있었음 — 게이팅을 `guardianCount`로 통일하고 해당 Rx는 제거함
+
+#### 9.8.1 구독이 끝나면 안부 보내기가 멈춘다 (2026-12-18, "나를 위한 안부" 구독 구조)
+
+**막히는 사람** = 안전 코드가 있는 보호자(G+S) 가운데 **내 구독도, 나를 지켜보는 보호자들의 구독도 유효하지 않은** 사람(서버 `services/send_gate.py`). 위의 "화면은 막지 않는다"는 그대로다 — 바뀐 것은 서버가 그 안부를 보호자에게 전하지 않는다는 것이다.
+
+- **앱의 예약(알람·워커·iPhone 오프라인 안내)은 건드리지 않는다.** 서버가 안부를 받아 기록하고 응답에 `blocked: true`를 싣는다. 앱은 이것을 **성공**으로 다룬다(재시도·실패 알림 없음). 예약을 지우면 보호자가 다시 결제해도 본인이 앱을 열어야 돌아온다.
+- `blocked`는 `SendPauseStore`(prefs `hb_send_blocked`)에 남는다 — Dart `HeartbeatRemoteDatasource.send()`, Android v2 `V2HeartbeatSender`, iOS 확장(`HeartbeatStore.sendBlocked`)이 각각 저장한다.
+- 막혀 있으면 "전달 완료" 알림 대신 같은 칸에 **"안부 보내기가 멈춰 있습니다 / 구독하면 다시 시작됩니다."**(`nse_paused_title/body`, 조용한 채널)를 띄운다. 탭하면 보호자 설정(구독). Android 태그 `anbu_receipt`·ID 0, iOS는 `anbu_paused`=오늘(영수증 정리 규칙을 같이 탄다). 수동 보고·시각 변경의 완료 스낵바도 이 문구로 바꾼다.
+- **대시보드 만료 카드**는 `isSubscriptionActive || coveredByPayingGuardian`이면 숨긴다. `coveredByPayingGuardian` = 코드가 있고, 지켜보는 대상자가 없고, 받을 수 있는 보호자가 1명 이상 — 결제한 보호자 덕분에 안부가 계속 가는 사람에게 "구독이 끝났다"를 보이지 않는다.
+- 서버 푸시: 체험 7일 전·1일 전 `trial_ending`(무료 체험만), 당일 `subscription_expired`(막히는 사람은 "안부 보내기가 멈췄습니다" 문구). 앱의 로컬 `trial_ended` 예약은 폐지.
 
 
 ---

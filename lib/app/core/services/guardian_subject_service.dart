@@ -99,6 +99,7 @@ class GuardianSubjectService extends GetxService {
       // 이전 목록 기준으로 지우지 않게 한다.
       final phoneCodesBefore = (await _phoneDs.getAll()).keys.toSet();
       final locationCodesBefore = (await _locationDs.getAll()).keys.toSet();
+      final nicknameCodesBefore = (await _nicknameDs.getAll()).keys.toSet();
       final data = await _subjectDs.getSubjects(deviceToken);
       final nicknames = await _nicknameDs.getAll();
       final phones = await _phoneDs.getAll();
@@ -158,6 +159,11 @@ class GuardianSubjectService extends GetxService {
         final current = loaded.map((s) => s.inviteCode).toSet();
         await _phoneDs.removeAll(phoneCodesBefore.difference(current));
         await _locationDs.removeAll(locationCodesBefore.difference(current));
+        // 닉네임도 같이 정리한다(2026-12-18) — 대상자가 안전 코드를 지우면 다시 만들 때 **새 번호**라 옛 닉네임은
+        // 다시 쓰이지 않는다. 내 안전 코드(G+S)는 대상자 목록에 없으므로 빼고 지운다.
+        final myCode = await _tokenDs.getInviteCode() ?? '';
+        await _nicknameDs.removeAll(
+            nicknameCodesBefore.difference(current).difference({myCode}));
       }
 
       maxSubjects.value = data['max_subjects'] as int? ?? 5;

@@ -21,6 +21,7 @@ import 'package:anbucheck/app/data/datasources/remote/user_remote_datasource.dar
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_base_controller.dart';
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_role.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
+import 'package:anbucheck/app/core/services/first_run_entry.dart';
 
 /// 대상자 모드(S) 안전 홈 컨트롤러
 ///
@@ -230,6 +231,6 @@ class SubjectHomeController extends SafetyHomeBaseController {
     await HeartbeatLocalDatasource().clearPending();
     await HeartbeatLockDatasource().clearAll();
 
-    Get.offAllNamed(AppRoutes.modeSelect);
+    await FirstRunEntry.start();
   }
 }

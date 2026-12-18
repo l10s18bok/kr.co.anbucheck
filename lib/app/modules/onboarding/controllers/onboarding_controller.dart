@@ -5,7 +5,6 @@ import 'package:get/get.dart';
 import 'package:anbucheck/app/modules/guardian_dashboard/controllers/guardian_dashboard_controller.dart';
 import 'package:anbucheck/app/core/base/base_controller.dart';
 import 'package:anbucheck/app/core/services/fcm_service.dart';
-import 'package:anbucheck/app/core/services/local_alarm_service.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/device_remote_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/user_remote_datasource.dart';
@@ -163,19 +162,6 @@ class OnboardingController extends BaseController {
     }
   }
 
-  /// 등록 응답의 무료체험 만료 시각. 파싱 실패·미래가 아닌 값이면 null을 반환해
-  /// 알림 예약을 건너뛴다 — 이미 끝난 체험에 "종료됐습니다" 알림을 거는 것은
-  /// 무의미하고, 구버전 서버(subscription 미포함)에서도 안전하게 no-op이 된다.
-  DateTime? _trialExpiresAt(Map<String, dynamic> response) {
-    final sub = response['subscription'];
-    if (sub is! Map) return null;
-    final raw = sub['expires_at'];
-    if (raw is! String) return null;
-    final parsed = DateTime.tryParse(raw)?.toLocal();
-    if (parsed == null || !parsed.isAfter(DateTime.now())) return null;
-    return parsed;
-  }
-
   Future<void> _saveAndNavigate(Map<String, dynamic> response, String role,
       {bool isFirstInstall = false}) async {
     await _tokenDs.saveDeviceToken(response['device_token'] as String);
@@ -206,28 +192,9 @@ class OnboardingController extends BaseController {
       Get.offNamed(AppRoutes.safetyHome,
           arguments: {'role': HomeRole.subject});
     } else {
-      // 최초 설치 보호자: 무료체험 종료에 1회 로컬 알림 예약.
-      // ⚠️ 만료일은 **서버 응답값**을 쓴다. 로컬에서 now+90일로 계산하면 안 된다 —
-      // 체험은 기기 단위 1회라(서버 trial_grants, PRD-BackEnd §4.2.1) 탈퇴 후
-      // 재등록하면 90일이 아니라 **최초 만료일이 복원**된다. 잔여 70일인데 알림만
-      // 90일 뒤로 잡히는 어긋남이 생기고, 모드 전환 오조작으로 탈퇴한 정상
-      // 보호자도 여기 해당한다(그 경로도 재등록을 태운다).
-      // 덤으로 서버 FREE_TRIAL_DAYS와 앱의 하드코딩 90이 어긋날 위험도 사라진다.
-      // ScheduledNotificationBootReceiver가 매니페스트에 있어 재부팅에도 복원됨.
-      // 구독하면 cancelTrialEnded로 취소. 재설치(isFirstInstall=false)는 예약 안 함.
-      // 무료체험은 보호자 전용이라 subject 분기에는 두지 않는다.
-      final trialEndsAt = _trialExpiresAt(response);
-      if (isFirstInstall && trialEndsAt != null) {
-        try {
-          await LocalAlarmService.scheduleTrialEnded(
-            trialEndsAt,
-            title: 'trial_ended_noti_title'.tr,
-            body: 'trial_ended_noti_body'.tr,
-          );
-        } catch (e) {
-          debugPrint('[onboarding] 체험 종료 알림 예약 실패(무시): $e');
-        }
-      }
+      // 무료체험 종료 로컬 알림(`trial_ended`)은 2026-12-18부터 예약하지 않는다 — 서버가 종료 당일 알림을
+      // 받는 사람에 맞춰 보낸다(안부 보내기가 멈춘 사람에게는 멈춤 안내, 서버 send_gate). 둘 다 두면 같은 날 두 번 온다.
+      // 업데이트 전에 예약된 것은 스플래시가 지운다(`LocalAlarmService.cancelTrialEnded`).
       // 탈퇴 직후 같은 실행에서 재가입하면 permanent 대시보드 컨트롤러가 살아 있어 onInit이 다시
       // 돌지 않는다 — 구독·대상자 상태가 탈퇴 때의 리셋값(만료)으로 남아 만료 카드가 뜬다.
       if (Get.isRegistered<GuardianDashboardController>()) {

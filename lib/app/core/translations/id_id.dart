@@ -281,8 +281,8 @@ abstract class IdId {
     'gs_enable_confirm': 'Buat',
     'gs_enabled_message': 'Kirim kabar Anda sudah aktif',
     'gs_enable_failed': 'Kirim kabar Anda gagal diaktifkan',
-    'gs_disabled_message': 'Kirim kabar Anda sudah nonaktif',
-    'gs_disable_failed': 'Kirim kabar Anda gagal dinonaktifkan',
+    'gs_disabled_message': 'Kode keamanan Anda telah dihapus',
+    'gs_disable_failed': 'Kode keamanan tidak dapat dihapus. Coba lagi sebentar lagi',
     'gs_activity_permission_denied_warning': 'Izin menghitung langkah nonaktif. Ketuk di sini untuk mengizinkan.',
     'gs_activity_permission_settings_title': 'Perlu izin',
     'gs_activity_permission_settings_body': 'Silakan izinkan "Aktivitas fisik" (Gerakan & Kebugaran) di pengaturan aplikasi.',
@@ -291,7 +291,7 @@ abstract class IdId {
     // ── Mode Pelindung → G+S (Drawer/Dialog) ──
     'drawer_enable_guardian': 'Pantau juga keluarga',
     's_to_gs_dialog_title': 'Tambah fitur pendamping',
-    's_to_gs_dialog_body': 'Anda juga bisa memantau kabar keluarga dan orang tersayang lainnya.\n(Catatan: fitur pendamping gratis selama 3 bulan, setelah itu berbayar.)\n\nKode keamanan Anda dan kabar yang Anda kirim sekarang tetap sama dan tetap gratis.',
+    's_to_gs_dialog_body': 'Anda juga bisa memantau kabar keluarga dan orang tersayang lainnya.\n(Catatan: fitur pendamping gratis selama 3 bulan, setelah itu berbayar.)\n\nKode keamanan Anda dan kabar yang Anda kirim sekarang tetap sama.',
     's_to_gs_dialog_confirm': 'Lanjutkan',
     's_to_gs_switch_failed': 'Fitur pendamping gagal diaktifkan',
 
@@ -619,10 +619,16 @@ abstract class IdId {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': 'Nonaktifkan perlindungan',
-    'gs_disable_dialog_body':
-        'Menonaktifkan akan menghapus kode keamanan Anda dan menghentikan pengiriman pemeriksaan kesehatan ke penjaga yang terhubung.',
-    'gs_disable_confirm': 'Nonaktifkan',
+    'gs_disable_dialog_title': 'Hapus kode keamanan Anda?',
+    'gs_disable_confirm': 'Hapus',
+    'gs_delete_button': 'Hapus kode keamanan',
+    'gs_delete_line_guardians': 'Koneksi dengan pendamping yang memantau Anda (@count) akan terputus, dan mereka akan menerima pemberitahuan.',
+    'gs_delete_line_self_care': 'Anbu untuk saya akan berhenti. Kontak dan pesan yang tersimpan akan dihapus.',
+    'gs_delete_line_self_care_solo': 'Anbu untuk saya akan berhenti.',
+    'gs_delete_line_new_code': 'Jika dibuat lagi, kodenya akan bernomor baru.',
+    'gs_delete_line_new_code_reconnect': 'Jika dibuat lagi, kodenya akan bernomor baru. Pendamping perlu terhubung lagi dengan kode baru.',
+    'nse_paused_title': 'Pengiriman kabar Anda sedang berhenti',
+    'nse_paused_body': 'Berlangganan untuk memulainya lagi.',
     'error_unknown': 'Terjadi kesalahan yang tidak diketahui.',
     'error_timeout': 'Waktu permintaan habis.',
     'error_network': 'Silakan periksa koneksi jaringan Anda.',

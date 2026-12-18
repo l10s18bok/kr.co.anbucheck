@@ -281,8 +281,8 @@ abstract class JaJp {
     'gs_enable_confirm': '作成',
     'gs_enabled_message': '自分の安否送信をオンにしました',
     'gs_enable_failed': '自分の安否送信をオンにできませんでした',
-    'gs_disabled_message': '自分の安否送信をオフにしました',
-    'gs_disable_failed': '自分の安否送信をオフにできませんでした',
+    'gs_disabled_message': '安全コードを削除しました',
+    'gs_disable_failed': '安全コードを削除できませんでした。しばらくしてからもう一度お試しください',
     'gs_activity_permission_denied_warning': '歩数の権限がオフになっています。ここをタップして許可してください。',
     'gs_activity_permission_settings_title': '権限の設定が必要です',
     'gs_activity_permission_settings_body': 'アプリの設定で「身体活動（モーションとフィットネス）」を許可してください。',
@@ -291,7 +291,7 @@ abstract class JaJp {
     // ── 見守る側モードでG+S切り替え (Drawer/ダイアログ) ──
     'drawer_enable_guardian': '家族の安否も見守る',
     's_to_gs_dialog_title': '見守る側の機能を追加',
-    's_to_gs_dialog_body': 'ご家族や大切な人の安否を見守れる、見守る側の機能を追加します。\n（ご注意：見守る側の機能は3か月の無料体験後、有料になります。）\n\n自分の安全コードと、今送っている安否はそのまま続き、引き続き無料で使えます。',
+    's_to_gs_dialog_body': 'ご家族や大切な人の安否を見守れる、見守る側の機能を追加します。\n（ご注意：見守る側の機能は3か月の無料体験後、有料になります。）\n\n自分の安全コードと、今送っている安否はそのまま続きます。',
     's_to_gs_dialog_confirm': '続ける',
     's_to_gs_switch_failed': '見守る側の機能をオンにできませんでした',
 
@@ -619,9 +619,16 @@ abstract class JaJp {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': '安否保護を無効化',
-    'gs_disable_dialog_body': '安否保護を無効化すると、安全コードが削除され、接続された見守る方への安否確認の送信が停止されます。',
-    'gs_disable_confirm': '無効化',
+    'gs_disable_dialog_title': '安全コードを削除しますか？',
+    'gs_disable_confirm': '削除',
+    'gs_delete_button': '安全コードを削除',
+    'gs_delete_line_guardians': 'あなたを見守る方（@count人）とのつながりが解除され、見守る方に解除のお知らせが届きます。',
+    'gs_delete_line_self_care': '自分のための安否確認を終了します。保存した連絡先と文章は削除されます。',
+    'gs_delete_line_self_care_solo': '自分のための安否確認を終了します。',
+    'gs_delete_line_new_code': 'もう一度作成すると、新しい番号になります。',
+    'gs_delete_line_new_code_reconnect': 'もう一度作成すると、新しい番号になります。見守る方は新しいコードで改めてつながる必要があります。',
+    'nse_paused_title': '安否確認の送信が止まっています',
+    'nse_paused_body': 'サブスクリプションに登録すると再開します。',
     'error_unknown': '不明なエラーが発生しました。',
     'error_timeout': 'リクエストがタイムアウトしました。',
     'error_network': 'ネットワーク接続を確認してください。',

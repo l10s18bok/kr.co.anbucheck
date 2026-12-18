@@ -89,6 +89,14 @@ class GuardianDashboardController extends BaseController
 
   /// 지금 알림을 받을 수 있는(무료 체험·구독 중인) 보호자 수. null = 서버가 알려 주지 않음(모름).
   final reachableGuardianCount = RxnInt();
+
+  /// 본인 구독은 끝났지만 **결제한 보호자 덕에 내 안부가 계속 가고**, 내가 지켜보는 사람도 없다 — 만료 카드를 감춘다
+  /// (2026-12-18). 이 사람에게 구독이 끝나 달라지는 것이 없어 "안부가 멈춰 있습니다"는 사실과 다르다.
+  /// 서버의 멈춤 판정(`services/send_gate.py`)과 같은 기준 — 구독 중인 보호자 수([reachableGuardianCount]).
+  bool get coveredByPayingGuardian =>
+      isAlsoSubject.value &&
+      (reachableGuardianCount.value ?? 0) > 0 &&
+      subjects.isEmpty;
   final isEnabling = false.obs;
 
   // ── G+S heartbeat 보고 상태 (SafetyCode 카드가 Obx로 구독) ──
@@ -774,10 +782,47 @@ class GuardianDashboardController extends BaseController
 
   // ── G+S 해제 ──
 
-  Future<void> disableSubjectFeature() async {
+  /// 내 안전 코드 화면의 [안전 코드 삭제] — 확인 창을 띄우고, 누르면 대상자 기능을 끈다. 끄면 true.
+  ///
+  /// 창에는 **해당하는 줄만** 보인다(2026-12-18 사용자 결정): 나를 지켜보는 보호자가 있으면 연결이 끊기고 해제 알림이
+  /// 간다는 줄(수에는 구독이 끝난 보호자도 넣는다 — 그 연결도 끊긴다), 나를 위한 안부를 등록했으면(멈춤 포함) 그만둔다는
+  /// 줄, 그리고 언제나 다시 만들면 새 번호라는 줄(보호자가 있으면 다시 연결해야 한다는 말을 붙인다).
+  Future<bool> confirmDeleteSafetyCode() async {
+    final guardians = guardianCount.value;
+    final lines = <String>[
+      if (guardians > 0)
+        'gs_delete_line_guardians'.trParams({'count': '$guardians'}),
+      if (_selfCare.isRegistered)
+        (_selfCare.entity.value?.isSolo ?? false)
+            ? 'gs_delete_line_self_care_solo'.tr
+            : 'gs_delete_line_self_care'.tr,
+      guardians > 0
+          ? 'gs_delete_line_new_code_reconnect'.tr
+          : 'gs_delete_line_new_code'.tr,
+    ];
+    final ok = await AppDialog.show<bool>(
+      GlassAlertDialog(
+        tone: GlowTone.danger,
+        title: Text('gs_disable_dialog_title'.tr),
+        content: Text(lines.map((l) => '· $l').join('\n')),
+        actions: [
+          TextButton(
+              onPressed: () => Get.back(result: false),
+              child: Text('common_cancel'.tr)),
+          TextButton(
+              onPressed: () => Get.back(result: true),
+              child: Text('gs_disable_confirm'.tr)),
+        ],
+      ),
+    );
+    if (ok != true) return false;
+    return disableSubjectFeature();
+  }
+
+  Future<bool> disableSubjectFeature() async {
     try {
       final deviceToken = await _tokenDs.getDeviceToken();
-      if (deviceToken == null) return;
+      if (deviceToken == null) return false;
       await _userDs.disableSubject(deviceToken);
 
       // **순서 중요 (race 차단)**: save를 cancel보다 먼저.
@@ -808,9 +853,11 @@ class GuardianDashboardController extends BaseController
       AppSnackbar.show('', 'gs_disabled_message'.tr,
           position: SnackPosition.TOP,
           duration: const Duration(seconds: 2));
+      return true;
     } catch (e) {
       AppSnackbar.show('common_error'.tr, 'gs_disable_failed'.tr,
           position: SnackPosition.TOP);
+      return false;
     }
   }
 
@@ -841,7 +888,7 @@ class GuardianDashboardController extends BaseController
   }
 
   /// 탈퇴 시 Dashboard Rx 상태 초기화 — Dashboard는 permanent로 등록되어
-  /// Get.offAllNamed(modeSelect) 이후에도 인스턴스가 살아있으므로, 재가입 시
+  /// 탈퇴 후 `FirstRunEntry.start()`로 처음 화면에 돌아가도 인스턴스가 살아있으므로, 재가입 시
   /// 이전 G+S 상태가 남아있지 않도록 명시적으로 리셋한다.
   /// ([cancelHeartbeatSchedules]는 WorkManager/LocalAlarm 취소만 담당)
   void resetSubjectState() {

@@ -295,8 +295,8 @@ abstract class KoKr {
     'gs_enable_confirm': '생성',
     'gs_enabled_message': '안부 보호가 활성화되었습니다',
     'gs_enable_failed': '안부 보호 활성화에 실패했습니다',
-    'gs_disabled_message': '안부 보호가 해제되었습니다',
-    'gs_disable_failed': '안부 보호 해제에 실패했습니다',
+    'gs_disabled_message': '안전 코드가 삭제되었습니다',
+    'gs_disable_failed': '안전 코드를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요',
     'gs_activity_permission_denied_warning': '걸음수 권한이 거부되어 있습니다. 여기를 눌러 허용해 주세요.',
     'gs_activity_permission_settings_title': '권한 설정 필요',
     'gs_activity_permission_settings_body': '앱 설정에서 신체 활동(피트니스) 권한을 허용해 주세요.',
@@ -306,7 +306,7 @@ abstract class KoKr {
     'drawer_enable_guardian': '가족 안부도 관리하기',
     's_to_gs_dialog_title': '보호자 기능 추가',
     's_to_gs_dialog_body':
-        '가족이나 소중한 사람의 안부를 관리할 수 있는 보호자 기능을 추가합니다.\n(주의: 보호자 기능은 3개월 무료 후 유료로 전환됩니다.)\n\n내 안전 코드와 현재 사용 중인 안부 전송은 그대로 유지되며, 계속 무료로 이용 가능합니다.',
+        '가족이나 소중한 사람의 안부를 관리할 수 있는 보호자 기능을 추가합니다.\n(주의: 보호자 기능은 3개월 무료 후 유료로 전환됩니다.)\n\n내 안전 코드와 현재 사용 중인 안부 전송은 그대로 유지됩니다.',
     's_to_gs_dialog_confirm': '계속하기',
     's_to_gs_switch_failed': '보호자 기능 활성화에 실패했습니다',
 
@@ -638,9 +638,16 @@ abstract class KoKr {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': '안부 보호 해제',
-    'gs_disable_dialog_body': '안부 보호를 해제하면 안전 코드가 삭제되고, 연결된 보호자에게 더 이상 안부 확인이 전송되지 않습니다.',
-    'gs_disable_confirm': '해제',
+    'gs_disable_dialog_title': '안전 코드를 삭제할까요?',
+    'gs_disable_confirm': '삭제',
+    'gs_delete_button': '안전 코드 삭제',
+    'gs_delete_line_guardians': '나를 지켜보는 보호자 @count명과의 연결이 끊어지고, 보호자에게 연결 해제 알림이 갑니다.',
+    'gs_delete_line_self_care': '나를 위한 안부를 그만둡니다. 저장한 연락받을 분과 글이 지워집니다.',
+    'gs_delete_line_self_care_solo': '나를 위한 안부를 그만둡니다.',
+    'gs_delete_line_new_code': '다시 만들면 새 번호로 만들어집니다.',
+    'gs_delete_line_new_code_reconnect': '다시 만들면 새 번호로 만들어집니다. 보호자는 새 코드로 다시 연결해야 합니다.',
+    'nse_paused_title': '안부 보내기가 멈춰 있습니다',
+    'nse_paused_body': '구독하면 다시 시작됩니다.',
     'error_unknown': '알수없는 에러가 발생했습니다.',
     'error_timeout': '요청 시간이 초과되었습니다.',
     'error_network': '네트워크 연결을 확인해주세요.',

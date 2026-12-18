@@ -281,8 +281,8 @@ abstract class NlNl {
     'gs_enable_confirm': 'Maken',
     'gs_enabled_message': 'Uw check-ins staan aan',
     'gs_enable_failed': 'Uw check-ins konden niet worden aangezet',
-    'gs_disabled_message': 'Uw check-ins staan uit',
-    'gs_disable_failed': 'Uw check-ins konden niet worden uitgezet',
+    'gs_disabled_message': 'Uw veiligheidscode is verwijderd',
+    'gs_disable_failed': 'De veiligheidscode kon niet worden verwijderd. Probeer het zo opnieuw',
     'gs_activity_permission_denied_warning': 'Toestemming voor stappen tellen staat uit. Tik hier om toe te staan.',
     'gs_activity_permission_settings_title': 'Toestemming nodig',
     'gs_activity_permission_settings_body': 'Sta „Fysieke activiteit” (Beweging en Fitness) toe in de app-instellingen.',
@@ -291,7 +291,7 @@ abstract class NlNl {
     // ── Beschermer → G+S omschakeling (Drawer/Dialoog) ──
     'drawer_enable_guardian': 'Ook op mijn familie letten',
     's_to_gs_dialog_title': 'Functies voor contactpersonen toevoegen',
-    's_to_gs_dialog_body': 'Zo kunt u ook op uw familie en andere dierbaren letten.\n(Let op: de functies voor contactpersonen zijn 3 maanden gratis en daarna betaald.)\n\nUw veiligheidscode en de check-ins die u nu verstuurt blijven hetzelfde en blijven gratis.',
+    's_to_gs_dialog_body': 'Zo kunt u ook op uw familie en andere dierbaren letten.\n(Let op: de functies voor contactpersonen zijn 3 maanden gratis en daarna betaald.)\n\nUw veiligheidscode en de check-ins die u nu verstuurt blijven hetzelfde.',
     's_to_gs_dialog_confirm': 'Doorgaan',
     's_to_gs_switch_failed': 'Functies voor contactpersonen konden niet worden aangezet',
 
@@ -619,10 +619,16 @@ abstract class NlNl {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': 'Welzijnsbescherming deactiveren',
-    'gs_disable_dialog_body':
-        'Bij deactivering wordt uw veiligheidscode verwijderd en worden welzijnscontroles aan verbonden beschermers gestopt.',
-    'gs_disable_confirm': 'Deactiveren',
+    'gs_disable_dialog_title': 'Veiligheidscode verwijderen?',
+    'gs_disable_confirm': 'Verwijderen',
+    'gs_delete_button': 'Veiligheidscode verwijderen',
+    'gs_delete_line_guardians': 'De verbinding met uw contactpersonen (@count) wordt verbroken en zij krijgen daarvan een melding.',
+    'gs_delete_line_self_care': 'Anbu voor mij stopt. De bewaarde contactgegevens en uw bericht worden verwijderd.',
+    'gs_delete_line_self_care_solo': 'Anbu voor mij stopt.',
+    'gs_delete_line_new_code': 'Als u er opnieuw een maakt, krijgt die een nieuw nummer.',
+    'gs_delete_line_new_code_reconnect': 'Als u er opnieuw een maakt, krijgt die een nieuw nummer. Uw contactpersonen moeten opnieuw verbinden met de nieuwe code.',
+    'nse_paused_title': 'Het versturen van uw check-in is gepauzeerd',
+    'nse_paused_body': 'Neem een abonnement om weer te beginnen.',
     'error_unknown': 'Er is een onbekende fout opgetreden.',
     'error_timeout': 'Het verzoek is verlopen.',
     'error_network': 'Controleer uw netwerkverbinding.',

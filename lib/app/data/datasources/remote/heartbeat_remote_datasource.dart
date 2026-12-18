@@ -4,6 +4,7 @@ import 'package:anbucheck/app/core/network/api_endpoints.dart';
 import 'package:anbucheck/app/data/models/heartbeat_request.dart';
 import 'package:anbucheck/app/core/utils/android_v2_state.dart';
 import 'package:anbucheck/app/core/utils/device_timezone.dart';
+import 'package:anbucheck/app/core/utils/send_pause_store.dart';
 
 /// heartbeat 전송 실패 — [statusCode]로 실패 **종류**를 구분한다.
 ///
@@ -69,6 +70,12 @@ class HeartbeatRemoteDatasource {
     } else {
       throw Exception('heartbeat 응답 파싱 실패: ${body.runtimeType}');
     }
+
+    // 구독이 끝나 안부 보내기가 멈췄는가 — 보이는 안내만 바꾼다(전송 성공은 그대로, [SendPauseStore]).
+    // 모든 전송 경로(정시·회복·보류 큐·수동)가 여기를 지나므로 이 한 곳에서 적는다. 실패해도 전송 결과와 무관.
+    try {
+      await SendPauseStore.save(json['blocked'] == true);
+    } catch (_) {}
 
     return HeartbeatResponse.fromJson(json);
   }

@@ -293,8 +293,8 @@ abstract class ArSa {
     'gs_enable_confirm': 'إنشاء',
     'gs_enabled_message': 'تم تشغيل رسائل اطمئنانك',
     'gs_enable_failed': 'تعذّر تشغيل رسائل اطمئنانك',
-    'gs_disabled_message': 'تم إيقاف رسائل اطمئنانك',
-    'gs_disable_failed': 'تعذّر إيقاف رسائل اطمئنانك',
+    'gs_disabled_message': 'تم حذف رمز الأمان',
+    'gs_disable_failed': 'تعذّر حذف رمز الأمان. حاول مرة أخرى بعد قليل',
     'gs_activity_permission_denied_warning': 'إذن عدّ الخطوات غير مفعّل. اضغط هنا للسماح.',
     'gs_activity_permission_settings_title': 'يلزم إذن',
     'gs_activity_permission_settings_body': 'يُرجى السماح بـ«النشاط البدني» (الحركة واللياقة) في إعدادات التطبيق.',
@@ -303,7 +303,7 @@ abstract class ArSa {
     // ── تبديل وضع المُرافِق إلى G+S (القائمة/الحوار) ──
     'drawer_enable_guardian': 'الاطمئنان على العائلة أيضًا',
     's_to_gs_dialog_title': 'إضافة ميزات المرافق',
-    's_to_gs_dialog_body': 'ستتمكن أيضًا من الاطمئنان على عائلتك ومن تحب.\n(ملاحظة: ميزات المرافق مجانية لمدة 3 أشهر ثم تصبح مدفوعة.)\n\nيبقى رمز الأمان الخاص بك ورسائل الاطمئنان التي ترسلها الآن كما هي ومجانية.',
+    's_to_gs_dialog_body': 'ستتمكن أيضًا من الاطمئنان على عائلتك ومن تحب.\n(ملاحظة: ميزات المرافق مجانية لمدة 3 أشهر ثم تصبح مدفوعة.)\n\nيبقى رمز الأمان الخاص بك ورسائل الاطمئنان التي ترسلها الآن كما هي.',
     's_to_gs_dialog_confirm': 'متابعة',
     's_to_gs_switch_failed': 'تعذّر تشغيل ميزات المرافق',
 
@@ -634,10 +634,16 @@ abstract class ArSa {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': 'إلغاء الحماية',
-    'gs_disable_dialog_body':
-        'سيؤدي إلغاء الحماية إلى حذف رمز الأمان الخاص بك وإيقاف إرسال فحوصات السلامة إلى الأوصياء المتصلين.',
-    'gs_disable_confirm': 'إلغاء',
+    'gs_disable_dialog_title': 'هل تريد حذف رمز الأمان؟',
+    'gs_disable_confirm': 'حذف',
+    'gs_delete_button': 'حذف رمز الأمان',
+    'gs_delete_line_guardians': 'سينقطع اتصالك بالمرافقين الذين يطمئنون عليك (@count)، وسيصلهم إشعار بذلك.',
+    'gs_delete_line_self_care': 'سيتوقف Anbu من أجلي. ستُحذف بيانات التواصل والرسالة المحفوظة.',
+    'gs_delete_line_self_care_solo': 'سيتوقف Anbu من أجلي.',
+    'gs_delete_line_new_code': 'إذا أنشأته من جديد فسيكون له رقم جديد.',
+    'gs_delete_line_new_code_reconnect': 'إذا أنشأته من جديد فسيكون له رقم جديد، وسيحتاج المرافقون إلى الاتصال من جديد بالرمز الجديد.',
+    'nse_paused_title': 'إرسال رسالة الاطمئنان متوقف',
+    'nse_paused_body': 'اشترك لاستئنافه.',
     'error_unknown': 'حدث خطأ غير معروف.',
     'error_timeout': 'انتهت مهلة الطلب.',
     'error_network': 'يرجى التحقق من اتصالك بالشبكة.',

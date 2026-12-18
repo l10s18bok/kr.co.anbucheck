@@ -281,8 +281,8 @@ abstract class FrFr {
     'gs_enable_confirm': 'Créer',
     'gs_enabled_message': 'L\'envoi de vos nouvelles est activé',
     'gs_enable_failed': 'Impossible d\'activer l\'envoi de vos nouvelles',
-    'gs_disabled_message': 'L\'envoi de vos nouvelles est désactivé',
-    'gs_disable_failed': 'Impossible de désactiver l\'envoi de vos nouvelles',
+    'gs_disabled_message': 'Votre code de sécurité a été supprimé',
+    'gs_disable_failed': 'Impossible de supprimer le code de sécurité. Réessayez dans un instant',
     'gs_activity_permission_denied_warning': 'Le comptage des pas n\'est pas autorisé. Touchez ici pour l\'autoriser.',
     'gs_activity_permission_settings_title': 'Autorisation requise',
     'gs_activity_permission_settings_body': 'Veuillez autoriser « Activité physique » (Mouvements et forme) dans les réglages de l\'application.',
@@ -291,7 +291,7 @@ abstract class FrFr {
     // ── Mode Protecteur → G+S (Drawer/Dialogue) ──
     'drawer_enable_guardian': 'Veiller aussi sur ma famille',
     's_to_gs_dialog_title': 'Ajouter les fonctions d\'aidant',
-    's_to_gs_dialog_body': 'Vous pourrez aussi veiller sur votre famille ou d\'autres proches.\n(Remarque : les fonctions d\'aidant sont gratuites pendant 3 mois, puis payantes.)\n\nVotre code de sécurité et l\'envoi de vos nouvelles restent inchangés et toujours gratuits.',
+    's_to_gs_dialog_body': 'Vous pourrez aussi veiller sur votre famille ou d\'autres proches.\n(Remarque : les fonctions d\'aidant sont gratuites pendant 3 mois, puis payantes.)\n\nVotre code de sécurité et l\'envoi de vos nouvelles restent inchangés.',
     's_to_gs_dialog_confirm': 'Continuer',
     's_to_gs_switch_failed': 'Impossible d\'activer les fonctions d\'aidant',
 
@@ -619,10 +619,16 @@ abstract class FrFr {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': 'Désactiver la protection',
-    'gs_disable_dialog_body':
-        "La désactivation supprimera votre code de sécurité et arrêtera l'envoi des vérifications à vos protecteurs connectés.",
-    'gs_disable_confirm': 'Désactiver',
+    'gs_disable_dialog_title': 'Supprimer votre code de sécurité ?',
+    'gs_disable_confirm': 'Supprimer',
+    'gs_delete_button': 'Supprimer le code de sécurité',
+    'gs_delete_line_guardians': 'Le lien avec les aidants qui veillent sur vous (@count) sera rompu, et ils en seront informés.',
+    'gs_delete_line_self_care': 'Anbu pour moi s’arrêtera. Les coordonnées et le message enregistrés seront supprimés.',
+    'gs_delete_line_self_care_solo': 'Anbu pour moi s’arrêtera.',
+    'gs_delete_line_new_code': 'Si vous en créez un autre, il aura un nouveau numéro.',
+    'gs_delete_line_new_code_reconnect': 'Si vous en créez un autre, il aura un nouveau numéro. Vos aidants devront se reconnecter avec le nouveau code.',
+    'nse_paused_title': 'L’envoi de vos nouvelles est en pause',
+    'nse_paused_body': 'Abonnez-vous pour le reprendre.',
     'error_unknown': 'Une erreur inconnue est survenue.',
     'error_timeout': 'La requête a expiré.',
     'error_network': 'Veuillez vérifier votre connexion internet.',

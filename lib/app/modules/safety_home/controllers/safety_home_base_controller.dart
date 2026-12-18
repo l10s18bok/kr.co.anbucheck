@@ -28,6 +28,7 @@ import 'package:anbucheck/app/data/datasources/remote/emergency_remote_datasourc
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_actions.dart';
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_role.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
+import 'package:anbucheck/app/core/utils/send_pause_store.dart';
 
 /// 안전 홈 페이지 공통 부모 컨트롤러 (abstract)
 ///
@@ -630,8 +631,13 @@ abstract class SafetyHomeBaseController extends BaseController
         await onHeartbeatSent();
       } catch (_) {}
       if (selfCare.isInUse) unawaited(selfCare.load());
+      // 구독이 끝나 안부 보내기가 멈췄으면 전했다고 하지 않는다(서버 응답 `blocked`, [SendPauseStore]).
       AppSnackbar.message(
-        actions.selfOnly ? 'self_care_confirm_default'.tr : 'subject_home_manual_report_sent'.tr,
+        await SendPauseStore.get()
+            ? 'nse_paused_title'.tr
+            : actions.selfOnly
+                ? 'self_care_confirm_default'.tr
+                : 'subject_home_manual_report_sent'.tr,
       );
     } finally {
       isReporting.value = false;

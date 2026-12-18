@@ -281,8 +281,8 @@ abstract class PlPl {
     'gs_enable_confirm': 'Utwórz',
     'gs_enabled_message': 'Twój znak życia jest włączony',
     'gs_enable_failed': 'Nie udało się włączyć znaku życia',
-    'gs_disabled_message': 'Twój znak życia jest wyłączony',
-    'gs_disable_failed': 'Nie udało się wyłączyć znaku życia',
+    'gs_disabled_message': 'Kod bezpieczeństwa został usunięty',
+    'gs_disable_failed': 'Nie udało się usunąć kodu bezpieczeństwa. Spróbuj ponownie za chwilę',
     'gs_activity_permission_denied_warning': 'Liczenie kroków jest wyłączone. Dotknij tutaj, aby zezwolić.',
     'gs_activity_permission_settings_title': 'Potrzebne uprawnienie',
     'gs_activity_permission_settings_body': 'Zezwól na „Aktywność fizyczną” (Ruch i sprawność) w ustawieniach aplikacji.',
@@ -291,7 +291,7 @@ abstract class PlPl {
     // ── Tryb opiekuna → G+S (Szuflada/Dialog) ──
     'drawer_enable_guardian': 'Czuwaj też nad rodziną',
     's_to_gs_dialog_title': 'Dodaj funkcje opiekuna',
-    's_to_gs_dialog_body': 'Możesz też czuwać nad rodziną i innymi bliskimi.\n(Uwaga: funkcje opiekuna są bezpłatne przez 3 miesiące, potem płatne.)\n\nTwój kod bezpieczeństwa i wysyłany obecnie znak życia pozostają bez zmian i nadal bezpłatne.',
+    's_to_gs_dialog_body': 'Możesz też czuwać nad rodziną i innymi bliskimi.\n(Uwaga: funkcje opiekuna są bezpłatne przez 3 miesiące, potem płatne.)\n\nTwój kod bezpieczeństwa i wysyłany obecnie znak życia pozostają bez zmian.',
     's_to_gs_dialog_confirm': 'Dalej',
     's_to_gs_switch_failed': 'Nie udało się włączyć funkcji opiekuna',
 
@@ -619,10 +619,16 @@ abstract class PlPl {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': 'Wyłącz ochronę',
-    'gs_disable_dialog_body':
-        'Wyłączenie ochrony usunie twój kod bezpieczeństwa i zatrzyma wysyłanie kontroli do połączonych opiekunów.',
-    'gs_disable_confirm': 'Wyłącz',
+    'gs_disable_dialog_title': 'Usunąć kod bezpieczeństwa?',
+    'gs_disable_confirm': 'Usuń',
+    'gs_delete_button': 'Usuń kod bezpieczeństwa',
+    'gs_delete_line_guardians': 'Połączenie z opiekunami, którzy czuwają nad tobą (@count), zostanie zerwane, a oni dostaną powiadomienie.',
+    'gs_delete_line_self_care': 'Anbu dla mnie zostanie wyłączone. Zapisane dane kontaktowe i wiadomość zostaną usunięte.',
+    'gs_delete_line_self_care_solo': 'Anbu dla mnie zostanie wyłączone.',
+    'gs_delete_line_new_code': 'Jeśli utworzysz go ponownie, będzie miał nowy numer.',
+    'gs_delete_line_new_code_reconnect': 'Jeśli utworzysz go ponownie, będzie miał nowy numer. Opiekunowie będą musieli połączyć się ponownie nowym kodem.',
+    'nse_paused_title': 'Wysyłanie znaku życia jest wstrzymane',
+    'nse_paused_body': 'Wykup subskrypcję, aby je wznowić.',
     'error_unknown': 'Wystąpił nieznany błąd.',
     'error_timeout': 'Upłynął czas zadania.',
     'error_network': 'Proszę sprawdzić połączenie sieciowe.',

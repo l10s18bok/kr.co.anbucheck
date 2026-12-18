@@ -281,8 +281,8 @@ abstract class ViVn {
     'gs_enable_confirm': 'Tạo',
     'gs_enabled_message': 'Đã bật báo bình an của bạn',
     'gs_enable_failed': 'Không bật được báo bình an của bạn',
-    'gs_disabled_message': 'Đã tắt báo bình an của bạn',
-    'gs_disable_failed': 'Không tắt được báo bình an của bạn',
+    'gs_disabled_message': 'Đã xóa mã an toàn',
+    'gs_disable_failed': 'Không xóa được mã an toàn. Vui lòng thử lại sau giây lát',
     'gs_activity_permission_denied_warning': 'Quyền đếm bước đang bị tắt. Chạm vào đây để cho phép.',
     'gs_activity_permission_settings_title': 'Cần cấp quyền',
     'gs_activity_permission_settings_body': 'Vui lòng cho phép "Hoạt động thể chất" (Chuyển động và Thể hình) trong cài đặt ứng dụng.',
@@ -291,7 +291,7 @@ abstract class ViVn {
     // ── Chế độ Người bảo vệ → G+S (Drawer/Hộp thoại) ──
     'drawer_enable_guardian': 'Theo dõi cả gia đình',
     's_to_gs_dialog_title': 'Thêm tính năng người chăm sóc',
-    's_to_gs_dialog_body': 'Bạn sẽ theo dõi được bình an của gia đình và những người thân yêu khác.\n(Lưu ý: tính năng người chăm sóc miễn phí 3 tháng, sau đó tính phí.)\n\nMã an toàn và tin bình an bạn đang gửi vẫn giữ nguyên và vẫn miễn phí.',
+    's_to_gs_dialog_body': 'Bạn sẽ theo dõi được bình an của gia đình và những người thân yêu khác.\n(Lưu ý: tính năng người chăm sóc miễn phí 3 tháng, sau đó tính phí.)\n\nMã an toàn và tin bình an bạn đang gửi vẫn giữ nguyên.',
     's_to_gs_dialog_confirm': 'Tiếp tục',
     's_to_gs_switch_failed': 'Không bật được tính năng người chăm sóc',
 
@@ -619,10 +619,16 @@ abstract class ViVn {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': 'Tắt bảo vệ',
-    'gs_disable_dialog_body':
-        'Tắt bảo vệ sẽ xóa mã an toàn của bạn và ngừng gửi kiểm tra bình an cho người bảo vệ đã kết nối.',
-    'gs_disable_confirm': 'Tắt',
+    'gs_disable_dialog_title': 'Xóa mã an toàn?',
+    'gs_disable_confirm': 'Xóa',
+    'gs_delete_button': 'Xóa mã an toàn',
+    'gs_delete_line_guardians': 'Kết nối với những người chăm sóc đang theo dõi bạn (@count) sẽ bị ngắt và họ sẽ nhận được thông báo.',
+    'gs_delete_line_self_care': 'Anbu cho tôi sẽ dừng. Thông tin liên hệ và lời nhắn đã lưu sẽ bị xóa.',
+    'gs_delete_line_self_care_solo': 'Anbu cho tôi sẽ dừng.',
+    'gs_delete_line_new_code': 'Nếu tạo lại, mã sẽ có số mới.',
+    'gs_delete_line_new_code_reconnect': 'Nếu tạo lại, mã sẽ có số mới. Người chăm sóc cần kết nối lại bằng mã mới.',
+    'nse_paused_title': 'Việc gửi tin bình an đang tạm dừng',
+    'nse_paused_body': 'Đăng ký để bắt đầu lại.',
     'error_unknown': 'Đã xảy ra lỗi không xác định.',
     'error_timeout': 'Yêu cầu đã hết thời gian.',
     'error_network': 'Vui lòng kiểm tra kết nối mạng.',

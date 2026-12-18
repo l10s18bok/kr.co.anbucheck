@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:get/get.dart';
@@ -13,6 +14,7 @@ import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart
 import 'package:anbucheck/app/data/datasources/remote/user_remote_datasource.dart';
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_role.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
+import 'package:anbucheck/app/core/services/first_run_entry.dart';
 
 /// GetConnect 기반 ApiClient 구현체 (컴포지션 방식)
 class GetConnectClient extends ApiClient {
@@ -194,7 +196,7 @@ Future<void> _handleUnauthorized() async {
     await tokenDs.clear();
     await HeartbeatWorkerService.cancel();
     await LocalAlarmService.cancel();
-    Get.offAllNamed(AppRoutes.modeSelect);
+    unawaited(FirstRunEntry.start());
     // ⚠️ 하드코딩 금지 — 과거 한국어 리터럴이라 20개 언어 전부에서 한글이
     // 그대로 노출됐다. 사용자에게 보이는 문자열은 예외 없이 `.tr`을 쓴다.
     AppSnackbar.show('', 'common_session_expired'.tr,

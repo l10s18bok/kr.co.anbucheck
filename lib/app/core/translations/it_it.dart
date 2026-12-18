@@ -283,8 +283,8 @@ abstract class ItIt {
     'gs_enable_confirm': 'Crea',
     'gs_enabled_message': 'I Suoi check-in sono attivi',
     'gs_enable_failed': 'Impossibile attivare i Suoi check-in',
-    'gs_disabled_message': 'I Suoi check-in sono disattivati',
-    'gs_disable_failed': 'Impossibile disattivare i Suoi check-in',
+    'gs_disabled_message': 'Il codice di sicurezza è stato eliminato',
+    'gs_disable_failed': 'Impossibile eliminare il codice di sicurezza. Riprovi tra poco',
     'gs_activity_permission_denied_warning': 'Il permesso per contare i passi è disattivato. Tocchi qui per consentirlo.',
     'gs_activity_permission_settings_title': 'Serve un permesso',
     'gs_activity_permission_settings_body': 'Consenta «Attività fisica» (Movimento e Fitness) nelle impostazioni dell\'app.',
@@ -293,7 +293,7 @@ abstract class ItIt {
     // ── Modalità Guardiano → G+S (Drawer/Dialog) ──
     'drawer_enable_guardian': 'Segui anche la famiglia',
     's_to_gs_dialog_title': 'Aggiungi le funzioni da caregiver',
-    's_to_gs_dialog_body': 'Potrà seguire anche la Sua famiglia e altre persone care.\n(Nota: le funzioni da caregiver sono gratuite per 3 mesi, poi a pagamento.)\n\nIl Suo codice di sicurezza e i check-in che invia ora restano invariati e sempre gratuiti.',
+    's_to_gs_dialog_body': 'Potrà seguire anche la Sua famiglia e altre persone care.\n(Nota: le funzioni da caregiver sono gratuite per 3 mesi, poi a pagamento.)\n\nIl Suo codice di sicurezza e i check-in che invia ora restano invariati.',
     's_to_gs_dialog_confirm': 'Continua',
     's_to_gs_switch_failed': 'Impossibile attivare le funzioni da caregiver',
 
@@ -621,10 +621,16 @@ abstract class ItIt {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': 'Disattiva protezione',
-    'gs_disable_dialog_body':
-        'Disattivando verrà eliminato il Suo codice di sicurezza e verranno interrotte le verifiche ai guardiani collegati.',
-    'gs_disable_confirm': 'Disattiva',
+    'gs_disable_dialog_title': 'Eliminare il codice di sicurezza?',
+    'gs_disable_confirm': 'Elimina',
+    'gs_delete_button': 'Elimina codice di sicurezza',
+    'gs_delete_line_guardians': 'Il collegamento con i caregiver che La seguono (@count) verrà interrotto e riceveranno un avviso.',
+    'gs_delete_line_self_care': 'Anbu per me si interromperà. I recapiti e il messaggio salvati verranno eliminati.',
+    'gs_delete_line_self_care_solo': 'Anbu per me si interromperà.',
+    'gs_delete_line_new_code': 'Se lo crea di nuovo, avrà un numero nuovo.',
+    'gs_delete_line_new_code_reconnect': 'Se lo crea di nuovo, avrà un numero nuovo. I Suoi caregiver dovranno ricollegarsi con il nuovo codice.',
+    'nse_paused_title': 'L’invio del Suo check-in è in pausa',
+    'nse_paused_body': 'Si abboni per riprenderlo.',
     'error_unknown': 'Si è verificato un errore sconosciuto.',
     'error_timeout': 'La richiesta è scaduta.',
     'error_network': 'Verifichi la connessione di rete.',

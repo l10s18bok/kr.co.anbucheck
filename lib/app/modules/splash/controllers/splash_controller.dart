@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:anbucheck/app/core/utils/app_nav.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -31,6 +32,7 @@ import 'package:anbucheck/firebase_options.dart';
 import 'package:anbucheck/app/core/utils/device_timezone.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 import 'package:anbucheck/app/core/widgets/update_dialog.dart';
+import 'package:anbucheck/app/core/services/first_run_entry.dart';
 
 /// Splash 컨트롤러
 /// 흐름: 네이티브 스플래시 제거 → 서비스 초기화 → 버전 체크 → 홈 or 모드 선택
@@ -62,6 +64,10 @@ class SplashController extends BaseController {
       if (!Platform.isIOS && !Get.isRegistered<AdService>())
         Get.putAsync(() => AdService().init(), permanent: true),
     ]);
+
+    // 업데이트 전 온보딩이 예약한 무료체험 종료 로컬 알림을 지운다 — 이제 서버가 종료 당일 알림을 보낸다
+    // (2026-12-18). 예약분만 ID로 지우는 것이라 다른 예약(iOS 오프라인 폴백 등)은 건드리지 않는다.
+    unawaited(LocalAlarmService.cancelTrialEnded().catchError((_) {}));
 
     // 1. 버전 체크 (실패해도 계속 진행) — 런치 경로에 따라 분기:
     //    · heartbeat 전송 유도 알림(subject_safety_net/gs_deadman/safety_net/
@@ -157,12 +163,9 @@ class SplashController extends BaseController {
       }
 
     } else {
-      // iOS는 보호자 전용 — 모드 선택 스킵, 바로 권한 화면으로 이동
-      if (Platform.isIOS) {
-        Get.offNamed(AppRoutes.permission, arguments: {'mode': 'guardian'});
-      } else {
-        Get.offNamed(AppRoutes.modeSelect);
-      }
+      // 모드 선택 화면 없음(2026-12-18) — 두 플랫폼 모두 보호자로 시작한다. 옛 대상자 재설치·G+S 재설치 확인은
+      // [FirstRunEntry]가 한다.
+      await FirstRunEntry.start(replaceAll: false);
     }
   }
 

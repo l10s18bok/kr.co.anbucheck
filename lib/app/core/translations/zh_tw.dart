@@ -281,8 +281,8 @@ abstract class ZhTw {
     'gs_enable_confirm': '產生',
     'gs_enabled_message': '已開啟報平安',
     'gs_enable_failed': '開啟報平安失敗',
-    'gs_disabled_message': '已關閉報平安',
-    'gs_disable_failed': '關閉報平安失敗',
+    'gs_disabled_message': '安全碼已刪除',
+    'gs_disable_failed': '無法刪除安全碼，請稍後再試',
     'gs_activity_permission_denied_warning': '步數權限已被拒絕。點一下此處以允許。',
     'gs_activity_permission_settings_title': '需要設定權限',
     'gs_activity_permission_settings_body': '請在App設定中允許「體能活動（動態與健身）」權限。',
@@ -291,7 +291,7 @@ abstract class ZhTw {
     // ── 守護者模式下啟用G+S (Drawer/對話框) ──
     'drawer_enable_guardian': '也關照家人的平安',
     's_to_gs_dialog_title': '新增守護者功能',
-    's_to_gs_dialog_body': '新增守護者功能後，您可以關照家人或重要的人的平安。\n（注意：守護者功能免費試用3個月後需付費。）\n\n您的安全碼和正在進行的報平安保持不變，並且繼續免費。',
+    's_to_gs_dialog_body': '新增守護者功能後，您可以關照家人或重要的人的平安。\n（注意：守護者功能免費試用3個月後需付費。）\n\n您的安全碼和正在進行的報平安保持不變。',
     's_to_gs_dialog_confirm': '繼續',
     's_to_gs_switch_failed': '開啟守護者功能失敗',
 
@@ -619,9 +619,16 @@ abstract class ZhTw {
     // ── 미사용 키(아직 화면이 없는 기능용) — 2026-10-05 재검수 대상에서 제외 ──
     // gs_disable_*: G+S 해제 확인 창 / error_*: api_error.dart 배선용.
     // 화면을 만들 때 .claude/translation_glossary.md 용어로 다시 번역할 것.
-    'gs_disable_dialog_title': '停用平安守護',
-    'gs_disable_dialog_body': '停用平安守護將刪除您的安全碼，並停止向已連接的守護者發送平安確認。',
-    'gs_disable_confirm': '停用',
+    'gs_disable_dialog_title': '要刪除安全碼嗎？',
+    'gs_disable_confirm': '刪除',
+    'gs_delete_button': '刪除安全碼',
+    'gs_delete_line_guardians': '與守護您的守護者（@count位）的連結將解除，守護者會收到解除通知。',
+    'gs_delete_line_self_care': '為自己報平安將停止。儲存的聯絡方式和留言會被刪除。',
+    'gs_delete_line_self_care_solo': '為自己報平安將停止。',
+    'gs_delete_line_new_code': '重新產生時會是新的號碼。',
+    'gs_delete_line_new_code_reconnect': '重新產生時會是新的號碼。守護者需要用新安全碼重新連結。',
+    'nse_paused_title': '平安訊息已暫停傳送',
+    'nse_paused_body': '訂閱後即可重新開始。',
     'error_unknown': '發生了未知錯誤。',
     'error_timeout': '請求逾時。',
     'error_network': '請檢查網路連線。',
