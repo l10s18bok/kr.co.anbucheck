@@ -2750,7 +2750,9 @@ iOS는 BGTaskScheduler의 불안정성 때문에 백그라운드 예약 실행�
 - 상태 저장: `SendPauseStore`(prefs `hb_send_blocked`) — Dart 안부 응답, `/devices/me`의 `send_blocked`(앱 열 때), Kotlin v2 응답이 적는다. iOS는 `setSendBlocked` 채널로 App Group(`HeartbeatStore.sendBlocked`)에도 적고, 확장은 자기 응답·`send_paused`로 적는다.
 - **다시 풀릴 때(앱을 열 필요 없음)**: 서버가 다음 예약시각부터 정시·v2 푸시를 다시 보낸다 → 확장·v2가 안부를 보내고 `blocked: false`를 받는다 → iOS는 폴백을 다시 심고, Android는 알람을 다시 건다(다음 발화가 Dart 워커와 periodic을 되살린다). 앱을 열면 `/devices/me`로, 내가 결제하면 대시보드 `ever(isActive)`가 바로 되살린다. v2 대상이 아닌 Android 기기는 +60분 미전송 알림이 돌아와 그걸 누르면 되살아난다.
 - **대시보드 만료 카드**는 `isSubscriptionActive || coveredByPayingGuardian`이면 숨긴다. `coveredByPayingGuardian` = 코드가 있고, 지켜보는 대상자가 없고, 받을 수 있는 보호자가 1명 이상이고, **나를 위한 안부를 쓰지 않음**(나를 위한 안부는 내 구독만 보고 멈추므로 그 이용자에게는 카드를 보인다).
-- iOS 확장의 멈춤 문구(`nse_paused_*`)는 결제가 끝나는 그 순간 정시 푸시와 겹친 경우에만 쓰인다(확장은 알림을 숨길 수 없다).
+- **멈춘 첫날 iPhone에는 조용한 안내 하나가 뜬다**(`nse_paused_*`). 서버는 멈춤 응답을 아직 못 받은 기기에 정시 푸시를 한 번 더 보내(`devices.send_blocked_ack`) 앱이 멈춤을 알고 미전송 예약을 지우게 한다 — 결제하던 보호자의 구독이 끝나 멈춘 사람·만료 당일 폰이 꺼져 있던 사람은 만료 알림을 못 받기 때문이다. 확장은 알림을 숨길 수 없어 그 한 번은 멈춤 문구로 뜬다. Android는 그날 알람·워커가 보내고 응답으로 멈춘다(알림 없음).
+- Android 멈춤 처리에서 **실행 중인 워커 자신은 지우지 않는다**(`cancel(except: runningUniqueName)`) — 남은 그 work는 다음에 깨어날 때 콜백 시작 검사에서 스스로 끝난다.
+- 에뮬레이터 확인(2026-12-18): 멈춤 응답 → 알람 취소·periodic/one-off CANCELLED, 강제 종료·재시작·부팅 브로드캐스트에도 다시 안 걸림, 해제 후 앱 열기 → 18:00 알람·워커 복구. **v2로 되살아나는 경로와 워커 시작 검사는 실기기에서 확인 필요.**
 - 앱의 로컬 `trial_ended` 예약은 폐지(서버 푸시로 이관).
 
 ---

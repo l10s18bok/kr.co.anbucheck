@@ -359,7 +359,10 @@ class HeartbeatWorkerService {
     // 구독이 끝나 안부 보내기가 멈췄으면 예약하지 않고 지운다 — 예약을 거는 모든 경로(전송 성공·앱 열기·시각 변경)가
     // 여기를 지나므로 한 곳에서 막는다(2026-12-18). ⚠️ 멈춘 사람에게만 적용되는 예외다.
     if (await SendPauseStore.get()) {
-      await cancel();
+      // ⚠️ 지금 실행 중인 work는 지우지 않는다 — 전송 성공 경로(`_onHeartbeatSent`)가 실행 중인 워커 안에서 여기를
+      // 부르므로, 자기 자신을 지우면 엔진이 멈춰 뒤따르는 정리(보류 큐·미전송 알림)가 끊길 수 있다(self-cancel 조사).
+      // 남은 그 work는 다음에 깨어날 때 콜백 시작의 멈춤 검사에서 스스로 지우고 끝난다.
+      await cancel(except: runningUniqueName);
       return;
     }
     // [실험] Doze 관통 알람 프로브를 **heartbeat와 같은 시각**으로 무장한다.
@@ -515,7 +518,7 @@ class HeartbeatWorkerService {
   ///
   /// one-off은 dated 이름이라 존재할 수 있는 것이 "오늘분"과 "내일분" 둘뿐이다
   /// (재무장은 항상 다음 발화 1건만 등록한다). 레거시 고정 이름도 함께 정리한다.
-  static Future<void> cancel() async {
+  static Future<void> cancel({String? except}) async {
     // [실험] Doze 관통 알람도 함께 해제한다. 이게 없으면 heartbeat 책임이 사라진 뒤에도
     // (401로 계정 삭제·G+S 비활성화·탈퇴·모드 전환) 알람이 매일 발화해 앱을 깨우고
     // 엔진을 띄운 뒤 Dart가 role 체크로 빠져나오는 낭비가 반복된다.
@@ -525,10 +528,14 @@ class HeartbeatWorkerService {
     // 취소가 스킵되지만 그때도 Dart의 role 가드가 매 발화를 무해하게 만든다.
     unawaited(HeartbeatAlarm.cancel());
     final now = DateTime.now();
-    for (final d in [now, now.add(const Duration(days: 1))]) {
-      await Workmanager().cancelByUniqueName(_oneOffNameFor(d));
+    final names = [
+      for (final d in [now, now.add(const Duration(days: 1))]) _oneOffNameFor(d),
+      _legacyOneOffName,
+      _periodicName,
+    ];
+    for (final name in names) {
+      if (name == except) continue;
+      await Workmanager().cancelByUniqueName(name);
     }
-    await Workmanager().cancelByUniqueName(_legacyOneOffName);
-    await Workmanager().cancelByUniqueName(_periodicName);
   }
 }
