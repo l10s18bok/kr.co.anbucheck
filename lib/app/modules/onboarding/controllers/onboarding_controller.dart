@@ -192,8 +192,8 @@ class OnboardingController extends BaseController {
       Get.offNamed(AppRoutes.safetyHome,
           arguments: {'role': HomeRole.subject});
     } else {
-      // 무료체험 종료 로컬 알림(`trial_ended`)은 2026-12-18부터 예약하지 않는다 — 서버가 종료 당일 알림을
-      // 받는 사람에 맞춰 보낸다(안부 보내기가 멈춘 사람에게는 멈춤 안내, 서버 send_gate). 둘 다 두면 같은 날 두 번 온다.
+      // 무료체험 종료 로컬 알림(`trial_ended`)은 2026-12-18부터 예약하지 않는다 — 서버가 끝나기 7일·1일 전에
+      // 알리고(`trial_ending`, 지켜보는 대상자나 나를 위한 안부가 있는 사람만), 체험이 끝난 날에는 알리지 않는다.
       // 업데이트 전에 예약된 것은 스플래시가 지운다(`LocalAlarmService.cancelTrialEnded`).
       // 탈퇴 직후 같은 실행에서 재가입하면 permanent 대시보드 컨트롤러가 살아 있어 onInit이 다시
       // 돌지 않는다 — 구독·대상자 상태가 탈퇴 때의 리셋값(만료)으로 남아 만료 카드가 뜬다.
