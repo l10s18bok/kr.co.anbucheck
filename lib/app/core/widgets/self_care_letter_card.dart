@@ -108,7 +108,7 @@ class SelfCareLetterRow extends StatelessWidget {
           painter: _PostcardPainter(stripe: stripe, radius: 10.r, dark: dark),
           child: Stack(
             children: [
-              // 우표는 바탕 그림 — 글자 자리를 차지하지 않는다. 글이 긴 언어에서는 글자가 위로 지나가므로 연하게 둔다.
+              // 우표는 바탕 그림 — 글자 자리를 차지하지 않는다. 이름이 긴 언어에서는 글자가 위로 지나가므로 연하게 둔다.
               PositionedDirectional(
                 top: 0,
                 bottom: 0,
@@ -123,9 +123,7 @@ class SelfCareLetterRow extends StatelessWidget {
                   constraints: BoxConstraints(minHeight: 46.h),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: Text('self_care_title'.tr, style: AppTextTheme.bodyLarge(fw: FontWeight.w700)),
-                      ),
+                      const Expanded(child: _LetterRowTitle()),
                       SizedBox(width: 8.w),
                       ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: 130.w),
@@ -145,6 +143,27 @@ class SelfCareLetterRow extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// 엽서 버튼의 이름 — 우표 앞에서 끝나면 본문 크기(16), 우표에 닿을 만큼 길면 14로 줄이고 우표 위로 지나가게 둔다
+/// (2026-12-19 사용자 결정). 상태 글자에 막혀 두 줄이 될 때 한 낱말만 떨어지지 않게 번역 값에 \u00a0를 넣어 둔 언어가 있다.
+class _LetterRowTitle extends StatelessWidget {
+  const _LetterRowTitle();
+
+  @override
+  Widget build(BuildContext context) {
+    final text = 'self_care_title'.tr;
+    final style = AppTextTheme.bodyLarge(fw: FontWeight.w700);
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final reachesStamp = painter.width > 160.w; // 버튼 안쪽 여백부터 우표 그림까지
+    painter.dispose();
+    return Text(text, style: reachesStamp ? style.copyWith(fontSize: 14.sp, height: 1.35) : style);
   }
 }
 

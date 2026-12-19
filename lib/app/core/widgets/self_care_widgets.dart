@@ -448,7 +448,11 @@ class _SelfCareScaffoldState extends State<SelfCareScaffold> {
                   icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.onSurface, size: 20.w),
                   onPressed: widget.onBack,
                 ),
-          title: Text(widget.title, style: AppTextTheme.headlineSmall()),
+          // 이름이 긴 언어에서 잘리지 않게 자리에 맞춰 줄인다
+          title: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(widget.title, style: AppTextTheme.headlineSmall()),
+          ),
           // 하나만 둔다 — 둘 이상이면 아이폰에서 제목이 가운데가 아니라 왼쪽에 붙는다.
           actions: [
             if (widget.onLeave != null)

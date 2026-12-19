@@ -50,7 +50,10 @@ class _Loading extends StatelessWidget {
             icon: Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.onSurface, size: 20.w),
             onPressed: controller.back,
           ),
-          title: Text('self_care_edit_title'.tr, style: AppTextTheme.headlineSmall()),
+          title: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('self_care_edit_title'.tr, style: AppTextTheme.headlineSmall()),
+          ),
         ),
         body: Center(
           child: Obx(() => controller.loadFailed.value

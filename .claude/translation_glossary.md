@@ -173,27 +173,30 @@ manual_report·auto_report·battery_low·emergency), `push_alert_cleared_body` �
 | 로케일 | 나를 위한 안부 | 연락받을 분 | 괜찮아요 버튼(이모지 포함) |
 |---|---|---|---|
 | ko | 나를 위한 안부 | 연락받을 분 | 👌 괜찮아요 |
-| en | Anbu for Me | People to contact | 👌 I’m okay |
+| en | Wellness Check for Me | People to contact | 👌 I’m okay |
 | ja | 自分のための安否確認 | 連絡を受ける方 | 👌 大丈夫です |
 | zh_CN | 为自己报平安 | 联系人 | 👌 我没事 |
 | zh_TW | 為自己報平安 | 聯絡人 | 👌 我沒事 |
-| de | Anbu für mich | Zu kontaktierende Personen | 👍 Mir geht es gut |
-| fr | Anbu pour moi | Personnes à prévenir | 👍 Je vais bien |
-| es | Anbu para mí | Personas a las que avisar | 👍 Estoy bien |
-| it | Anbu per me | Persone da avvisare | 👍 Sto bene |
-| pt_BR | Anbu para mim | Pessoas a serem avisadas | 👍 Estou bem |
-| nl | Anbu voor mij | Te benaderen personen | 👌 Het gaat goed |
-| ru | Anbu для себя | Кому сообщить | 👍 Всё хорошо |
-| pl | Anbu dla mnie | Osoby do powiadomienia | 👌 Wszystko dobrze |
-| sv | Anbu för mig | Personer att kontakta | 👌 Allt är bra |
-| tr | Benim için Anbu | Haber verilecek kişiler | 👍 İyiyim |
-| ar | Anbu من أجلي | جهات التواصل | 😊 أنا بخير |
-| hi | मेरे लिए Anbu | जिन्हें बताना है | 👌 मैं ठीक हूँ |
-| vi | Anbu cho tôi | Người sẽ được liên hệ | 👌 Tôi ổn |
-| th | Anbu สำหรับฉัน | คนที่จะให้ติดต่อ | 👌 ฉันสบายดี |
-| id | Anbu untuk saya | Orang yang dihubungi | 👌 Saya baik-baik saja |
+| de | Mein Lebenszeichen | Zu kontaktierende Personen | 👍 Mir geht es gut |
+| fr | Prendre de mes nouvelles | Personnes à prévenir | 👍 Je vais bien |
+| es | Comprobar que estoy bien | Personas a las que avisar | 👍 Estoy bien |
+| it | Check-in per me | Persone da avvisare | 👍 Sto bene |
+| pt_BR | Check-in para mim | Pessoas a serem avisadas | 👍 Estou bem |
+| nl | Check-in voor mij | Te benaderen personen | 👌 Het gaat goed |
+| ru | Отметка «Я в порядке» | Кому сообщить | 👍 Всё хорошо |
+| pl | Sprawdzanie, co u mnie | Osoby do powiadomienia | 👌 Wszystko dobrze |
+| sv | Trygghetskoll för mig | Personer att kontakta | 👌 Allt är bra |
+| tr | İyiyim haberi | Haber verilecek kişiler | 👍 İyiyim |
+| ar | الاطمئنان عليّ | جهات التواصل | 😊 أنا بخير |
+| hi | मेरी खैरियत | जिन्हें बताना है | 👌 मैं ठीक हूँ |
+| vi | Tự báo bình an | Người sẽ được liên hệ | 👌 Tôi ổn |
+| th | เช็กว่าฉันสบายดี | คนที่จะให้ติดต่อ | 👌 ฉันสบายดี |
+| id | Cek kabar saya | Orang yang dihubungi | 👌 Saya baik-baik saja |
 
 규칙
+- **이름에 안부의 뜻을 넣는다**(2026-12-19 사용자 결정) — "Anbu for Me"처럼 앱 이름만 넣으면 무슨 기능인지 알 수 없어 16개 언어를 바꿨다. "나를 위한"을 직역하면 "나에게 온 소식"·"나를 위한 메모"로 읽히는 언어(fr·es·ru·pl·tr·vi·th·id)는 뜻으로 옮겼다. 영어는 "My …"로 줄이지 않는다(보호자에게 매일 보내는 your wellness check와 섞인다). sv Trygghetskoll은 쓰인 예를 검색에서 찾지 못했고, 전체가 원어민 검수 전이다.
+- 문장 안에서는 따옴표로 감싼다(영어·러시아어 제외 — 러시아어는 `отметка «Я в порядке»`로 격변화한다).
+- `self_care_title`의 `\u00a0`는 설정 버튼에서 두 줄로 나뉠 때 자를 자리를 정한 것이다 — 지우지 말 것.
 - **버튼 라벨은 글자까지 같게** — 알림 버튼과 안내 문장 속 `[…]`은 이 표의 값 그대로다. 애니메이션 그림 속 버튼과 **본인 메일·확인 페이지의 버튼**(2026-12-17 확정)은 이모지만 뺀다.
 - **서버 메일**(`mail_self_care_*`·`page_self_care_*`): 연락 메일 제목은 앱 `self_care_subject_preview`와 글자까지 같게(등록할 때 본 제목이다). 받는 분께 시키는 말투와 긴급 번호 안내는 넣지 않는다.
 - **이모지는 언어마다 다르다** — 👌는 브라질에서 욕이고 독일·지중해·튀르키예·러시아 쪽에서도 무례하게 읽힌다는 자료가 있어 👍로, 아랍어는 👌·👍가 모두 일부 지역에서 무례해 😊로 바꿨다(웹 자료 근거, 원어민 확인은 받지 않음). 👌로 통일하지 말 것.
