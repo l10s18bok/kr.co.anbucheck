@@ -666,8 +666,13 @@ class GuardianDashboardController extends BaseController
     await _selfCare.load();
   }
 
+  /// 대상자 목록을 아직 받지 못해 "없음"인지 알 수 없는가 — 이때 제목은 자리만 비워 둔다.
+  bool get isSubjectListPending => subjects.isEmpty && !_svc.hasLoaded.value;
+
   /// 한 명도 등록하지 않은 사람에게 홈에서 "나를 위한 안부"를 권할지 — 한 명이라도 있으면(나 포함) 보이지 않는다.
-  bool get showSelfCareIntro => _selfCare.isSupported && !_selfCare.isRegistered && subjects.isEmpty;
+  /// 목록을 받기 전에는 보이지 않는다 — 앱을 켤 때 빈 목록 탓에 대상자가 있는 사람에게도 잠깐 떴다(2026-12-19).
+  bool get showSelfCareIntro =>
+      _selfCare.isSupported && !_selfCare.isRegistered && _svc.hasLoaded.value && subjects.isEmpty;
 
   Future<void> goToSelfCareSetup() async {
     await AppNav.toNamed<void>(AppRoutes.selfCareSetup);

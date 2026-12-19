@@ -32,6 +32,9 @@ class GuardianSubjectService extends GetxService {
   final canAddMore = true.obs;
   final isLoading = false.obs;
 
+  /// 목록을 서버에서 한 번이라도 받았는가 — 빈 [subjects]가 "아직 모름"인지 "정말 없음"인지 가른다.
+  final hasLoaded = false.obs;
+
   DateTime? _lastFetched;
   static const _cacheDuration = Duration(minutes: 2);
 
@@ -152,6 +155,8 @@ class GuardianSubjectService extends GetxService {
       _savedOrder = savedOrder;
       subjects.value = loaded;
       _rebuildOrderIndex();
+      // 목록을 넣은 뒤에 켠다 — 먼저 켜면 그 사이 빈 목록이 "없음"으로 읽힌다.
+      if (data['subjects'] is List) hasLoaded.value = true;
 
       // 서버 목록에서 사라진 대상자(다른 기기·서버에서 해제 등)의 연락처·저장 위치 정리.
       // 응답에 목록이 실제로 있을 때만 — 형식이 어긋난 응답으로 전부 지우지 않게.
@@ -324,6 +329,7 @@ class GuardianSubjectService extends GetxService {
   /// 탈퇴 시 인메모리 캐시 전체 초기화 — permanent 등록이라 컨트롤러 해제
   /// 이후에도 이전 계정 대상자 목록이 남아 새 계정에 보일 수 있는 문제 방지
   void clearCache() {
+    hasLoaded.value = false;
     subjects.clear();
     maxSubjects.value = 5;
     canAddMore.value = true;

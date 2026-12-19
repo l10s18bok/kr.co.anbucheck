@@ -276,9 +276,13 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                 // 일본어·중국어·태국어는 단어 사이 공백이 없으므로 공백 없이 잇는다.
                 final lang = Get.locale?.languageCode;
                 final joiner = (lang == 'ja' || lang == 'zh' || lang == 'th') ? '' : ' ';
-                return Text(
-                  wide ? text.replaceAll('\n', joiner) : text,
-                  style: AppTextTheme.headlineMedium(fw: FontWeight.w800),
+                // 앱을 켤 때 목록을 받기 전에는 자리만 잡아 둔다 — 대상자가 있는 사람에게 "없습니다"가 잠깐 보였다(2026-12-19).
+                return Visibility.maintain(
+                  visible: !controller.isSubjectListPending,
+                  child: Text(
+                    wide ? text.replaceAll('\n', joiner) : text,
+                    style: AppTextTheme.headlineMedium(fw: FontWeight.w800),
+                  ),
                 );
               }),
 
