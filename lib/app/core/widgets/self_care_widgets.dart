@@ -465,8 +465,11 @@ class _SelfCareScaffoldState extends State<SelfCareScaffold> {
               ),
           ],
         ),
+        // 오른쪽은 풀어 둔다 — iPhone Duo는 오른쪽 시스템 영역(시간·Wi‑Fi)이 넓어 본문이 좁게 꺾인다.
+        // 대시보드·연결·알림과 같은 규칙. 제목 줄의 X는 AppBar가 알아서 안쪽에 둔다.
         body: SafeArea(
           top: false,
+          right: false,
           child: Column(
             children: [
               Expanded(
