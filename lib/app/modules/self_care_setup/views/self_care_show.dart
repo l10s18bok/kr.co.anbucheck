@@ -2,14 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+import 'package:video_player/video_player.dart';
 import 'package:anbucheck/app/core/theme/app_colors.dart';
 import 'package:anbucheck/app/core/theme/app_spacing.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 import 'package:anbucheck/app/core/widgets/marked_text.dart';
 import 'package:anbucheck/app/core/widgets/self_care_widgets.dart';
+import 'package:anbucheck/app/modules/self_care_setup/views/self_care_show_film.dart';
 import 'package:anbucheck/app/modules/self_care_setup/views/self_care_show_painter.dart';
 
-/// 움직이는 소개 — "나를 위한 안부"가 어떻게 동작하는지 짧은 그림으로 보여 준다.
+/// 움직이는 소개 — "나를 위한 안부"가 어떻게 동작하는지 짧은 3D 영상으로 보여 준다.
+///
+/// 글자는 영상에 없고 앱이 그 위에 쓴다([SelfCareShowFilm]). 영상을 열지 못하는 기기에서는 앱이 직접 그리는
+/// 그림([SelfCareShowPainter])이 같은 시간표로 대신 나온다.
 ///
 /// 저절로 재생되고, 그림을 누르면 멈추거나 이어진다. 위쪽 막대를 누르면 그 장면으로 간다.
 /// [다음]은 다 보지 않아도 누를 수 있다. 다른 앱으로 나가면 멈춘다.
@@ -36,6 +41,21 @@ class _SelfCareShowState extends State<SelfCareShow> with TickerProviderStateMix
   Duration _last = Duration.zero;
   bool _started = false;
 
+  SelfCareShowFilm? _film;
+
+  /// 영상을 여는 중 — 그동안은 바탕만 보이고 시간도 가지 않는다.
+  bool _opening = true;
+
+  /// 영상의 현재 위치를 다시 묻는 때
+  Duration _nextSync = Duration.zero;
+
+  /// 자리를 옮긴 횟수와, 지금 옮기는 중인지
+  int _seeks = 0;
+  bool _seeking = false;
+
+  /// 재생을 시켰지만 영상이 아직 움직이지 않았다 — 그동안 시계를 붙잡아 글자가 먼저 가지 않게 한다.
+  bool _starting = false;
+
   bool get _ended => _time.value >= _total;
 
   @override
@@ -49,10 +69,21 @@ class _SelfCareShowState extends State<SelfCareShow> with TickerProviderStateMix
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
+    _open();
+  }
+
+  Future<void> _open() async {
+    final film = await SelfCareShowFilm.open();
+    if (!mounted) return film?.dispose();
+    setState(() {
+      _film = film;
+      _opening = false;
+    });
     // 동작 줄이기를 켠 사람에게는 저절로 움직이지 않는다 — 장면마다 다 그려진 그림을 막대로 넘겨 본다.
     if (MediaQuery.disableAnimationsOf(context)) {
-      _time.value = _stillAt(0);
-    } else {
+      _seek(_stillAt(0));
+    } else if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.hidden &&
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) {
       _play();
     }
   }
@@ -63,6 +94,7 @@ class _SelfCareShowState extends State<SelfCareShow> with TickerProviderStateMix
     _flash.dispose();
     _ticker.dispose();
     _time.dispose();
+    _film?.dispose();
     super.dispose();
   }
 
@@ -73,14 +105,55 @@ class _SelfCareShowState extends State<SelfCareShow> with TickerProviderStateMix
     // 화면이 잠깐 멈춰도 그림이 건너뛰지 않게 한 번에 0.1초까지만 나아간다.
     final step = ((now - _last).inMicroseconds / 1e6).clamp(0.0, .1);
     _last = now;
-    _time.value = (_time.value + step).clamp(0.0, _total);
-    if (_ended) _pause();
+    if (!_starting) _time.value = (_time.value + step).clamp(0.0, _total);
+    if (_ended) return _pause();
+    if (_film != null && now >= _nextSync) {
+      _nextSync = now + Duration(milliseconds: _starting ? 30 : 120);
+      _follow();
+    }
+  }
+
+  /// 시계를 영상에 맞춘다 — 영상이 늦게 시작하거나 잠깐 멈춰도 글자가 앞서 나가지 않게. 조금 어긋난 것은 나눠서 고친다.
+  Future<void> _follow({bool exact = false}) async {
+    final film = _film, seeks = _seeks;
+    if (film == null || _seeking) return;
+    final asked = _time.value;
+    final position = await film.video.position;
+    if (!mounted || position == null || seeks != _seeks) return;
+    final at = position.inMicroseconds / 1e6;
+    if (exact) {
+      if (!_playing) _time.value = at.clamp(0.0, _total);
+      return;
+    }
+    if (!_playing) return;
+    if (_starting) {
+      if (at <= asked + .005 && asked - at < .2) return;
+      _starting = false;
+    }
+    // 묻고 답을 받는 사이에도 시계는 갔다 — 물었을 때와 비교한다.
+    final gap = at - asked;
+    _time.value = (_time.value + (gap.abs() > .12 ? gap : gap * .4)).clamp(0.0, _total);
+  }
+
+  Future<void> _seek(double at) async {
+    _time.value = at;
+    final film = _film;
+    if (film == null) return;
+    final mine = ++_seeks;
+    _seeking = _starting = true;
+    await film.video.seekTo(Duration(microseconds: (at * 1e6).round()));
+    // 옮기는 동안의 옛 위치가 시계를 되돌리지 않게, 다 옮긴 뒤부터 다시 맞춘다.
+    if (mine != _seeks) return;
+    _seeking = false;
+    _nextSync = Duration.zero;
   }
 
   void _play() {
-    if (_ticker.isActive) return;
-    _last = Duration.zero;
+    if (_ticker.isActive || _opening) return;
+    _last = _nextSync = Duration.zero;
     _ticker.start();
+    _starting = _film != null;
+    _film?.video.play();
     setState(() => _playing = true);
   }
 
@@ -88,10 +161,13 @@ class _SelfCareShowState extends State<SelfCareShow> with TickerProviderStateMix
     if (!_ticker.isActive) return;
     _ticker.stop();
     setState(() => _playing = false);
+    final film = _film;
+    // 멈춘 화면과 글자가 꼭 맞게 한다. 다 본 뒤에는 끝난 시각을 그대로 둔다.
+    if (film != null) film.video.pause().then((_) => _ended ? null : _follow(exact: true));
   }
 
   void _replay() {
-    _time.value = 0;
+    _seek(0);
     _play();
   }
 
@@ -104,9 +180,10 @@ class _SelfCareShowState extends State<SelfCareShow> with TickerProviderStateMix
   void _goTo(int scene) {
     if (MediaQuery.disableAnimationsOf(context)) {
       _pause();
-      setState(() => _time.value = _stillAt(scene));
+      setState(() {});
+      _seek(_stillAt(scene));
     } else {
-      _time.value = SelfCareShowPainter.starts[scene] + .01;
+      _seek(SelfCareShowPainter.starts[scene] + .01);
       _play();
     }
   }
@@ -185,13 +262,8 @@ class _SelfCareShowState extends State<SelfCareShow> with TickerProviderStateMix
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ExcludeSemantics(child: RepaintBoundary(child: CustomPaint(
-                      painter: SelfCareShowPainter(
-                        _time,
-                        fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
-                      ),
-                    ))),
-                Positioned(
+                ExcludeSemantics(child: _picture(context)),
+                if (!_opening) Positioned(
                   left: 14 * scale,
                   right: 14 * scale,
                   top: 26 * scale,
@@ -206,6 +278,32 @@ class _SelfCareShowState extends State<SelfCareShow> with TickerProviderStateMix
           ),
         );
       });
+
+  Widget _picture(BuildContext context) {
+    final font = Theme.of(context).textTheme.bodyMedium?.fontFamily;
+    final film = _film;
+    // 영상 첫 장면의 하늘과 풀밭 색
+    if (_opening) {
+      return const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF9CD4EB), Color(0xFFE9E6CB), Color(0xFF94D18D)],
+            stops: [0, .62, .8],
+          ),
+        ),
+      );
+    }
+    if (film == null) return RepaintBoundary(child: CustomPaint(painter: SelfCareShowPainter(_time, fontFamily: font)));
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        VideoPlayer(film.video),
+        RepaintBoundary(child: CustomPaint(painter: SelfCareShowTextPainter(_time, film.tracks, fontFamily: font))),
+      ],
+    );
+  }
 
   /// 그림 위쪽의 글. 첫 부분을 먼저 읽게 하고 둘째 부분(뜻)은 잠시 뒤에 나온다.
   Widget _caption(double t, double scale) {

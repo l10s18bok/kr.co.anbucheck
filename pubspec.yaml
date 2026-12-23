@@ -48,6 +48,8 @@ dependencies:
   fl_chart: ^1.2.0
   in_app_purchase: ^3.3.0
   bifold: ^1.0.2
+  # 나를 위한 안부 소개 영상(assets/video, 소리·글자 없음)
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:
@@ -89,3 +91,4 @@ flutter:
     - assets/icon/
     - assets/lottie/
     - assets/illustrations/
+    - assets/video/
