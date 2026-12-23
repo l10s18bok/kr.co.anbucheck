@@ -17,6 +17,7 @@ import 'package:anbucheck/app/core/services/theme_service.dart';
 import 'package:anbucheck/app/modules/guardian_dashboard/controllers/guardian_dashboard_controller.dart';
 import 'package:anbucheck/app/modules/guardian_settings/controllers/guardian_settings_controller.dart';
 import 'package:anbucheck/app/modules/safety_home/widgets/solid_action_button.dart';
+import 'package:anbucheck/app/core/widgets/groove_widgets.dart';
 import 'package:anbucheck/app/core/widgets/guardian_bottom_nav.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 
@@ -56,16 +57,9 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
               // 다크모드 토글 (AppBar 오른쪽)
               Obx(() {
                 final themeSvc = Get.find<ThemeService>();
-                final isDark = themeSvc.isDarkMode.value;
-                return IconButton(
-                  icon: Icon(
-                    isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                    size: 24.w,
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                  onPressed: themeSvc.toggle,
-                );
+                return Center(child: ThemeSwitch(isDark: themeSvc.isDarkMode.value, onTap: themeSvc.toggle));
               }),
+              SizedBox(width: AppSpacing.horizontalMargin),
             ],
           ),
           body: SingleChildScrollView(

@@ -54,10 +54,13 @@ class AppPages {
       page: () => const SafetyHomePage(),
       binding: SafetyHomeBinding(),
     ),
+    // 하단 탭 네 화면은 전환 효과 없이 바꾼다 — 메뉴가 제자리에 있어야 알약이 튕겨 가는 것이 보인다.
     GetPage(
       name: AppRoutes.guardianDashboard,
       page: () => const GuardianDashboardPage(),
       binding: GuardianDashboardBinding(),
+      transition: Transition.noTransition,
+      transitionDuration: Duration.zero,
     ),
     GetPage(
       name: AppRoutes.guardianAddSubject,
@@ -68,6 +71,8 @@ class AppPages {
       name: AppRoutes.guardianNotifications,
       page: () => const GuardianNotificationsPage(),
       binding: GuardianNotificationsBinding(),
+      transition: Transition.noTransition,
+      transitionDuration: Duration.zero,
     ),
     GetPage(
       name: AppRoutes.guardianNotificationSettings,
@@ -78,11 +83,15 @@ class AppPages {
       name: AppRoutes.guardianSettings,
       page: () => const GuardianSettingsPage(),
       binding: GuardianSettingsBinding(),
+      transition: Transition.noTransition,
+      transitionDuration: Duration.zero,
     ),
     GetPage(
       name: AppRoutes.guardianConnectionManagement,
       page: () => const GuardianConnectionManagementPage(),
       binding: GuardianConnectionManagementBinding(),
+      transition: Transition.noTransition,
+      transitionDuration: Duration.zero,
     ),
     GetPage(
       name: AppRoutes.guardianEmergencyMap,

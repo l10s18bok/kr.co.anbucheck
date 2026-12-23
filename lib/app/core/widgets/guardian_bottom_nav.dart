@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:anbucheck/app/core/utils/app_nav.dart';
@@ -5,10 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:anbucheck/app/core/theme/app_colors.dart';
+import 'package:anbucheck/app/core/widgets/groove_widgets.dart';
 import 'package:anbucheck/app/core/widgets/split_shell.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
 
-/// 보호자 모드 공통 하단 네비게이션 바
+/// 보호자 모드 공통 하단 네비게이션 바 — 고른 칸의 알약이 튕기며 옮겨 간다([GrooveTabs]).
 class GuardianBottomNav extends StatelessWidget {
   const GuardianBottomNav({super.key, required this.currentIndex});
 
@@ -23,70 +25,61 @@ class GuardianBottomNav extends StatelessWidget {
     // 분할 화면의 왼쪽(대시보드)에서는 오른쪽 pane의 탭을 강조한다.
     // pane이 비어 있으면(전폭 대시보드) 홈을 강조한다. 홈 탭을 누르면 pane을 닫아 전폭으로 복귀.
     if (SplitLeftScope.of(context)) {
-      return Obx(() => _buildBar(SplitPaneState.tab, inSplit: true));
+      return Obx(() => _buildBar(context, SplitPaneState.tab, inSplit: true));
     }
-    return _buildBar(currentIndex);
+    return _buildBar(context, currentIndex);
   }
 
-  Widget _buildBar(int? activeIndex, {bool inSplit = false}) {
+  /// 위아래 여백 — 탭 줄([tabHeight])과 더해 기본 하단 탭과 같은 56이다.
+  static const _gap = (kBottomNavigationBarHeight - tabHeight) / 2;
+
+  /// 메뉴 아래 여백. 안드로이드는 시스템 버튼 자리를 그대로 비우고, iOS는 홈 막대 위의 빈 자리를 조금 쓴다.
+  static double _bottomGap(BuildContext context) {
+    final inset = MediaQuery.viewPaddingOf(context).bottom;
+    return Platform.isIOS && inset > 0 ? math.max(inset - 8, _gap) : inset + _gap;
+  }
+
+  Widget _buildBar(BuildContext context, int? activeIndex, {bool inSplit = false}) {
     final currentIndex = activeIndex ?? 0;
-    final radius = BorderRadius.only(
-      topLeft: Radius.circular(_radius.r),
-      topRight: Radius.circular(_radius.r),
-    );
-    return Container(
-      decoration: BoxDecoration(
-        color: GuardianPalette.navBar,
-        borderRadius: radius,
-        // 종이 디자인: 그림자 없음(2026-12-12) — 윗선 테두리가 바탕과의 경계 역할을 한다.
-      ),
-      child: Stack(
-        children: [
-          ClipRRect(
-            borderRadius: radius,
-            child: BottomNavigationBar(
-              currentIndex: currentIndex,
-              type: BottomNavigationBarType.fixed,
-              backgroundColor: GuardianPalette.navBar,
-              selectedItemColor: GuardianPalette.navSelected,
-              unselectedItemColor: GuardianPalette.navUnselected,
-              elevation: 0,
-              selectedFontSize: 12.sp,
-              unselectedFontSize: 12.sp,
-              items: [
-                BottomNavigationBarItem(
-                    icon: const Icon(Icons.home_rounded), label: 'nav_home'.tr),
-                BottomNavigationBarItem(
-                    icon: const Icon(Icons.link_rounded), label: 'nav_connection'.tr),
-                BottomNavigationBarItem(
-                    icon: const Icon(Icons.notifications_rounded), label: 'nav_notification'.tr),
-                BottomNavigationBarItem(
-                    icon: const Icon(Icons.settings_rounded), label: 'nav_settings'.tr),
-              ],
-              onTap: (index) {
-                if (inSplit && index == 0) {
-                  // 홈 = 분할 해제: pane 스택을 비우면 대시보드가 전폭으로 돌아온다.
-                  Get.nestedKey(1)?.currentState?.popUntil((r) => r.isFirst);
-                  return;
-                }
-                if (index == currentIndex) return;
-                switch (index) {
-                  case 0:
-                    AppNav.offNamed(AppRoutes.guardianDashboard);
-                  case 1:
-                    AppNav.offNamed(AppRoutes.guardianConnectionManagement);
-                  case 2:
-                    AppNav.offNamed(AppRoutes.guardianNotifications);
-                  case 3:
-                    AppNav.offNamed(AppRoutes.guardianSettings);
-                }
-              },
-            ),
+    // 양 끝이 둥근 윗선만 두고 파인 바탕은 두지 않는다(2026-12-23 사용자 결정).
+    // 선은 고정이다 — 움직이는 빛은 저사양 안드로이드 부하 때문에 뺐다(2026-12-18, 갤럭시 A32 실측 52~70% → 31%).
+    return CustomPaint(
+      foregroundPainter: _TopEdgeLinePainter(radius: _radius.r),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: GuardianPalette.navBar,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(_radius.r)),
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(12, _gap, 12, _bottomGap(context)),
+          child: GrooveTabs(
+            index: currentIndex,
+            tabs: [
+              GrooveTab(Icons.home_rounded, 'nav_home'.tr),
+              GrooveTab(Icons.link_rounded, 'nav_connection'.tr),
+              GrooveTab(Icons.notifications_rounded, 'nav_notification'.tr),
+              GrooveTab(Icons.settings_rounded, 'nav_settings'.tr),
+            ],
+            onTap: (index) {
+              if (inSplit && index == 0) {
+                // 홈 = 분할 해제: pane 스택을 비우면 대시보드가 전폭으로 돌아온다.
+                Get.nestedKey(1)?.currentState?.popUntil((r) => r.isFirst);
+                return;
+              }
+              if (index == currentIndex) return;
+              switch (index) {
+                case 0:
+                  AppNav.offNamed(AppRoutes.guardianDashboard);
+                case 1:
+                  AppNav.offNamed(AppRoutes.guardianConnectionManagement);
+                case 2:
+                  AppNav.offNamed(AppRoutes.guardianNotifications);
+                case 3:
+                  AppNav.offNamed(AppRoutes.guardianSettings);
+              }
+            },
           ),
-          // 윗선 테두리 — 움직이는 빛은 뺐다(2026-12-18 사용자 결정). 빛이 늘 움직여 저사양 안드로이드에서
-          // 그리기 부하가 20~40%p 더 들었다(갤럭시 A32 실측, 대시보드 52~70% → 31%).
-          Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _TopEdgeLinePainter(radius: _radius.r)))),
-        ],
+        ),
       ),
     );
   }

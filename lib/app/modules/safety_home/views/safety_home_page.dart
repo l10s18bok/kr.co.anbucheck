@@ -11,6 +11,7 @@ import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/core/utils/back_press_handler.dart';
 import 'package:anbucheck/app/core/utils/constants.dart';
+import 'package:anbucheck/app/core/widgets/groove_widgets.dart';
 import 'package:anbucheck/app/core/widgets/banner_ad_widget.dart';
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_actions.dart';
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_base_controller.dart';
@@ -423,31 +424,7 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           // 다크모드 전환
-                          Obx(() {
-                            final themeSvc = Get.find<ThemeService>();
-                            final isDark = themeSvc.isDarkMode.value;
-                            return ListTile(
-                              leading: Icon(
-                                isDark
-                                    ? Icons.light_mode_rounded
-                                    : Icons.dark_mode_rounded,
-                                size: 22.w,
-                                color: AppColors.onSurfaceVariant,
-                              ),
-                              title: Text(
-                                isDark
-                                    ? 'drawer_light_mode'.tr
-                                    : 'drawer_dark_mode'.tr,
-                                style: AppTextTheme.bodyLarge(),
-                              ),
-                              onTap: () {
-                                scaffoldKey.currentState?.closeDrawer();
-                                Future.delayed(
-                                    const Duration(milliseconds: 300),
-                                    themeSvc.toggle);
-                              },
-                            );
-                          }),
+                          ThemeModeTile(onClose: () => scaffoldKey.currentState?.closeDrawer()),
 
                           Divider(
                               color: AppColors.surfaceContainerHigh, height: 1),

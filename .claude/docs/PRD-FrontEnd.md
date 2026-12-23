@@ -2362,7 +2362,7 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 │  └───────────────────────┘  │
 │                             │
 │  [Drawer 메뉴]              │
-│  ├─ 🌙 다크모드 토글        │
+│  ├─ 다크모드 스위치(해/달)  │
 │  ├─ 👨‍👩‍👧 보호자로 전환        │
 │  ├─ 📄 이용약관             │
 │  ├─ 🔒 개인정보처리방침     │
@@ -2406,6 +2406,8 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 
 > 테마 컬러: **Indigo `#4355B9`** 계열 적용
 > BottomNavigationBar: 홈 / 연결 / 알림 / 설정 (4탭)
+>
+> **하단 메뉴 모양(2026-12-23, `GuardianBottomNav` → `GrooveTabs`)**: 고른 칸에 유리 상자(모퉁이 18)가 놓이고, 탭을 옮기면 이전 칸에서 출발해 용수철처럼 튕기며 옮겨 간다. 상자 속에는 물이 반쯤 차 있어 옮길 때 두세 번 크게 출렁이고 1초 남짓에 멈춘다(늘 움직이는 장식은 저사양 안드로이드 부담 때문에 두지 않는다). 수면의 흰 물결선은 라이트에만 긋는다. 파인 바탕은 없고 양 끝이 둥근 윗선만 둔다. 높이는 기본 하단 탭과 같은 56(+시스템 자리)을 넘기지 않는다. 탭 네 화면은 전환 효과가 없다(`Transition.noTransition`). 동작 줄이기에서는 바로 옮겨 간다.
 
 ```
 [대상자 연결 후 - 정상 상태]
@@ -2618,13 +2620,14 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 - [구독 복원] → `IapService.restore()` → `restorePurchases()` → `purchaseStream`에서 `PurchaseStatus.restored` 수신 시 서버 `POST /api/v1/subscription/restore` → 5초 내 emit이 없으면 "복원할 구독이 없습니다" 정보 안내. **Apple Review Guideline 3.1.1** 요구사항이라 free_trial 사용자에게도 항상 노출 (폰 교체·재설치 사용자 복구용)
 - **버튼 노출 조건**: `IapService.isAvailable == true` AND `IapService.productDetails != null`. Play Console 상품 미등록 또는 일시적 `queryProductDetails` 실패 시 두 버튼 모두 숨기고 "스토어에 연결할 수 없습니다" fallback 텍스트만 표시 — 클릭만 실패하는 UX 회피. **조회는 Splash 1회로 끝나지 않는다** — 설정 화면 진입(`onInit`)·앱 복귀(`onResumed`) 때 `productDetails == null`이면 `IapService.ensureReady()`로 재조회해 앱 재시작 없이 버튼이 복구된다(과거에는 Splash 조회 1회가 실패하면 앱을 다시 켤 때까지 fallback 문구로 고정됐다). `ensureReady`는 동시 호출 시 진행 중 Future를 공유하고, `queryProductDetails`에 10초 타임아웃이 걸려 있다(Splash가 이 조회를 await하므로 무응답이면 Splash가 멈춘다). `purchaseStream` 구독은 스토어 가용성과 무관하게 `init()` 첫머리에서 **먼저** 연결한다 — 가용성 확인 뒤에 연결하면 Splash 시점 스토어 무응답인 세션은 pending 트랜잭션 재전달을 받을 통로가 없다
 - **로딩 UI**: 버튼 탭 → Stack 기반으로 텍스트가 자리를 유지한 채 위에 작은 서클 스피너 표시 (버튼 높이 흔들림 방지)
+- **다이얼로그·스낵바·업데이트 창의 배지와 주 버튼(2026-12-23)**: 바탕을 채우지 않고 톤 색 테두리만 두른다(`GlowPalette.clear`). 등장·고리·훑는 빛 애니메이션은 유지. 채운 그라데이션과 번지는 그림자는 쓰지 않는다 — 예외는 색을 직접 준 대시보드 카드의 전화 버튼
 - **사용자 피드백 스낵바** (`SnackType.info`/`error`, 다크모드 토글에 영향받지 않는 고정 톤):
   - 정보(파랑 #1565C0): 구독 시작 성공 / 복원 성공 / 복원할 구독 없음
   - 에러(빨강 #B71C1C): 결제 실패 / 영수증 검증 실패 / 복원 실패
 - **결제 플로우 규칙**: 서버 `/verify` 200 응답 전까지 entitlement 노출 금지(클라 단독 판단 경로 없음), `PurchaseStatus.error`는 `completePurchase` 호출 금지(재시도 가능), 동일 `purchaseID` 중복 verify는 `_inFlight` Set으로 차단, `_pendingRestore` 플래그로 5초 안전망의 "복원할 구독 없음" 안내 정확성 보장. **`_pendingBuy` 게이트 불변**: `PurchaseStatus.purchased` 수신 시 `_pendingBuy == false`이면 `/verify` 호출 금지 — `_pendingBuy`는 사용자가 명시적으로 "구독하기"를 탭한 경우에만 true로 설정되며(App Store 2.1(b): 구매 없이 자동 구독 활성화 금지), 에러/취소 시에도 `false`로 초기화. `subscription_active` SharedPreferences 기본값은 반드시 `false`(`?? false`) — `true`로 변경하면 신규/재설치 앱이 서버 응답 없이 구독 활성으로 보임
 - [알림 설정] → 알림 설정 페이지로 이동 (등급별 ON/OFF, DND 설정)
 - **[광고 동의 설정]** — `AdService.isPrivacyOptionsRequired()`가 `true`일 때만 표시(`FutureBuilder` 조건부). EEA/UK/스위스 사용자가 동의를 철회·변경할 수 있도록 `AdService.showPrivacyOptionsForm()` 호출. `Get.isRegistered<AdService>() == false`이면 항상 숨김(비EEA 지역에서 `canRequestAds()` 결과와 무관하게 AdService 등록 자체가 없을 때 대비). 번역 키: `settings_ad_consent`(20개 언어)
-- 다크모드 토글: ThemeService를 통한 즉시 전환
+- 다크모드 스위치(`ThemeSwitch`, 왼쪽 해·오른쪽 달): ThemeService를 통한 즉시 전환
 
 **G+S (Guardian+Subject) 모드 — 보호자가 대상자 역할 겸임:**
 
