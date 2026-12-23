@@ -13,6 +13,7 @@ import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/core/utils/time_utils.dart';
 import 'package:anbucheck/app/core/utils/no_receiver_store.dart';
 import 'package:anbucheck/app/core/mixins/heartbeat_schedule_mixin.dart';
+import 'package:anbucheck/app/core/services/app_open_service.dart';
 import 'package:anbucheck/app/core/services/fcm_service.dart';
 import 'package:anbucheck/app/core/services/guardian_subject_service.dart';
 import 'package:anbucheck/app/core/services/heartbeat_service.dart';
@@ -221,6 +222,8 @@ class GuardianDashboardController extends BaseController
   Future<void> _sendAndConsumeSafetyNetDialog() async {
     await _reloadHeartbeatState();
     await _checkAndSendHeartbeat();
+    // 안부를 보냈든 이미 보낸 날이든, 남아 있는 보호자 경고는 앱을 연 것만으로 풀린다(서버가 판단).
+    unawaited(AppOpenService.report());
     // 잔존 subject_safety_net 알림 정리 (Android 전용, iOS no-op) — WorkManager
     // 백그라운드 실행에서 이 정리가 실패했을 가능성에 대비한 포그라운드 안전망.
     // `_checkAndSendHeartbeat` 성공 여부와 무관하게 독립적으로 시도한다: 예약시각
@@ -248,6 +251,7 @@ class GuardianDashboardController extends BaseController
       await HeartbeatService().execute(manual: true, isInteractiveAtTrigger: true);
       await _reloadHeartbeatState();
     }
+    unawaited(AppOpenService.report());
     FcmService.consumeSafetyNetHighlightIfPending(
         ok: isReportedToday || isScheduleInFuture);
     // 안부 알림 탭으로 들어왔으면 위치 공유(전달 완료 → 바로 / 미전송 → 물어본 뒤). 안부 재확인 뒤에 둔다.

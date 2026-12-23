@@ -172,6 +172,10 @@ class ApiEndpoints {
   /// - ⚠️ 안부 보고가 아니다 — last_seen·경고·보호자 Push를 건드리지 않는다
   static const String devicesMeStepsBackfill = '/api/v1/devices/me/steps-backfill';
 
+  /// POST /api/v1/devices/me/app-opened — 대상자가 앱을 열었다. 보호자 경고가 떠 있으면 서버가 풀고
+  /// "정상 복귀" Push를 1회 보낸다(긴급 도움 요청은 제외). ⚠️ 안부 보고가 아니다 — last_seen 불변
+  static const String devicesMeAppOpened = '/api/v1/devices/me/app-opened';
+
   /// PUT /api/v1/devices/{deviceId}/heartbeat-schedule  { heartbeat_hour, heartbeat_minute }
   /// - 대상자 전용: heartbeat 예약 시각 변경
   /// - 기본값 09:30, 변경 시 WorkManager/BGTaskScheduler 재예약

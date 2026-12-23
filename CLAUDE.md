@@ -42,6 +42,7 @@
 - 예약시각 변경 시 비우는 것은 `lastScheduledKey`뿐 — `lastHeartbeatDate`를 비우면 "첫 설치"로 오인돼 예약시각 전에 전송된다
 - 기기 시간대는 **전송 직전에만** 싣는다(`HeartbeatRemoteDatasource.send()`). `HeartbeatRequest.toJson()`에 넣지 말 것, `tzlib.local.name` 쓰지 말 것(PRD §2.2.3)
 - [내 걸음수](`POST /devices/me/steps`)와 지난 걸음수 채우기(`steps-backfill`, PRD §2.2.4)는 **안부 보고가 아니다** — `last_seen`·경고·Push를 건드리지 않고, 채우기를 Android 안부 전송 경로(워커·v2)에 넣지 말 것(iOS 확장만 예외 — 정시 전송 성공·`markSent` **뒤에**, 예산 안에서만). `steps_` 키는 안부 판정에서 제외돼야 한다
+- 앱을 열 때마다 부르는 `AppOpenService`(`POST /devices/me/app-opened`)도 **안부 보고가 아니다** — 보호자 경고만 푼다. "오늘 보냄"·하루 1회로 거르지 말고, 긴급 도움 요청이 떠 있을 때 푸는 쪽으로 바꾸지 말 것(PRD §2.2.5)
 
 **iOS 확장 (ios_nse_field_notes.md / PRD §2.2.1)**
 - 확장은 **허용목록** type에만 개입한다(부정목록 금지). 긴급·경고·구독 계열은 넣지 않는다 — 단 `alert_caution/warning/urgent`는 `sent_at` 대비 30분 이상 늦게 온 것만 피기백. `alert_emergency`는 늦게 와도 제외(의도된 구멍)
