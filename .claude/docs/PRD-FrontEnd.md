@@ -1711,7 +1711,7 @@ Authorization: Bearer <device_token> → 항상 유효
 앱 쪽 계약 2가지:
 
 - **체험 종료 알림은 서버 `expires_at`을 쓴다** (`onboarding_controller._trialExpiresAt`). ⚠️ `DateTime.now() + 90일`로 되돌리지 말 것 — 재등록자는 90일이 아니라 최초 만료일을 받으므로 잔여 70일인데 알림만 90일 뒤로 잡힌다. `checkDevice`는 register **전에** 호출되고 탈퇴 후엔 `devices` 행이 없어 `exists:false`가 되므로, 이 어긋남은 farming 시도자만이 아니라 **모드 전환 오조작으로 탈퇴한 정상 보호자에게도** 발생한다. 파싱 실패·과거 시각이면 예약을 건너뛴다(구버전 서버에서도 안전한 no-op).
-- **탈퇴 다이얼로그의 체험 안내는 보호자 경로에만 붙인다** (`drawer_withdraw_message_trial`, `guardian_settings_page._showDeleteConfirm`). `safety_home`의 탈퇴 다이얼로그는 Drawer가 `isSubject`일 때만 생성되어 **순수 대상자만** 보게 되고, 체험이 없는 사용자에게는 무관한 문장이 된다. 모드 전환 경고(`onboarding_already_registered_message`)에도 넣지 않는다 — 되돌아오면 잔여 기간이 복원되어 손해가 없는데 경고처럼 읽히면 오히려 오해를 만든다. 이 문구의 목적은 손해 경고가 아니라 "탈퇴하면 초기화되니 체험도 다시 받겠지"라는 **기대 오해 방지**다.
+- **탈퇴 다이얼로그의 체험 안내는 보호자 경로에만 붙인다** (`drawer_withdraw_message_trial`, `guardian_settings_page._showDeleteConfirm`). `safety_home`의 탈퇴 다이얼로그는 Drawer가 `isSubject`일 때만 생성되어 **순수 대상자만** 보게 되고, 체험이 없는 사용자에게는 무관한 문장이 된다. 이 문구의 목적은 손해 경고가 아니라 "탈퇴하면 초기화되니 체험도 다시 받겠지"라는 **기대 오해 방지**다.
 
 
 ### 3.5 앱 재설치 시 동작
@@ -1909,7 +1909,7 @@ lib/
         ├── splash/                     # 앱 시작 + 버전 체크 + 기존 토큰 확인
         ├── mode_select/                # 대상자/보호자 모드 선택 (Android만)
         ├── permission/                 # 권한 안내 + OS 권한 요청
-        ├── onboarding/                 # 서비스 소개 → 서버 등록
+        ├── onboarding/                 # 움직이는 서비스 소개(§9.2) → 서버 등록
         ├── safety_home/                # S/G+S 통합 안전 홈 (role 분기, 부모 SafetyHomeBaseController + 자식 2개 + 6개 공통 위젯)
         ├── guardian_dashboard/         # 보호자 대시보드 (대상자 상태 카드)
         ├── guardian_add_subject/       # 대상자 추가 (고유 코드 입력)
@@ -2034,7 +2034,7 @@ ios/Runner/
 | `battery_plus` | 배터리 상태 | 배터리 잔량·충전 여부 조회, 권한 불필요 |
 | `freezed_annotation` + `json_annotation` | 직렬화 | Freezed DTO + json_serializable |
 | `flutter_screenutil` | 반응형 UI | 375×812 기준 dp/sp 변환 |
-| `lottie` | Lottie 애니메이션 재생 | Splash·모드 선택, 빈 상태, 로딩 등 UI 공백 연출 (온보딩은 §9.2 참조 — 실제 화면 위젯 목업 방식으로 Lottie/SVG 미사용) |
+| `lottie` | Lottie 애니메이션 재생 | Splash·모드 선택, 빈 상태, 로딩 등 UI 공백 연출 (온보딩은 §9.2 참조 — 실제 앱 위젯을 앱이 직접 그려 움직인다. Lottie/SVG 미사용) |
 | `flutter_svg` | SVG 렌더링 | 아이콘·일러스트 SVG 표시 |
 | `share_plus` | SNS 공유 | 고유 코드 공유 (카톡/문자 등) |
 | `url_launcher` | URL 열기 | 스토어 이동, 구독 관리 딥링크, 약관/개인정보처리방침 |
@@ -2259,48 +2259,62 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 5. 권한 화면으로 이동: `Get.toNamed(AppRoutes.permission, arguments: {'mode': mode, 'isAlsoSubject': needsSubjectPermission})`
 
 
-### 9.2 온보딩 (모드별 분리 — 대상자 3단계 / 보호자 5단계)
+### 9.2 온보딩 (실제 앱 화면으로 설명하는 움직이는 소개 — 보호자 6단계 / 기존 대상자 3단계)
 
-> 권한 요청은 모드 선택 후 이미 완료된 상태 (9.0 참조)
-> **대상자 모드와 보호자 모드는 서로 다른 스텝 구성을 쓴다** — 이전의 "4스텝 감정 흐름(공감→해결→연결→신뢰) 공통 온보딩·unDraw SVG 일러스트" 방식은 폐기됐다. 각 스텝은 **실제 대상 화면의 위젯을 그대로 재사용하거나 동일한 스타일로 복제한 정지 목업**을 보여준다 — 이미지 에셋이 전혀 필요 없다(SVG 4개 파일 삭제됨).
+> 권한 요청은 온보딩 전에 이미 끝난 상태다 (9.0 참조)
+> **2026-12-23 교체** — 정지 목업(보호자 5단계·대상자 3단계, `OnboardingIllustration`)을 없애고, **두께 있는 폰 두 대와 실제 앱 위젯을 앱이 직접 그려 움직이는 장면**으로 바꿨다. 영상·이미지·Lottie 파일은 쓰지 않는다.
+> 목표는 하나다 — **앱을 처음 여는 사람이 "무엇을 하는 앱이고, 내가 지금 무엇을 해야 하는가"를 안다.** 순서도 실제로 겪는 순서다: 무엇을 하는 앱인가 → 가족 폰 → 내 폰 → 안 올 때 → 급할 때 → 내 안부.
 
-**구조 (`OnboardingController`, `lib/app/modules/onboarding/`):**
-- `OnboardingVisual` enum(`safetyCode`/`emergencyButton`/`gsSwitch`/`addSubject`/`notifications`/`gsEnable`) + `OnboardingStepData(titleKey, descKey, visual)`로 스텝을 정의
-- `totalPages`/`steps`는 더 이상 고정값이 아니라 `mode`(subject/guardian)에 따라 `onInit`에서 동적으로 결정(`steps = mode == 'guardian' ? _guardianSteps : _subjectSteps`)
-- 보호자 스텝 중 안전코드·긴급버튼(4·5번째)은 대상자 스텝(1·2번째)과 **완전히 동일한 콘텐츠를 재사용** — G+S 활성화 시 대상자와 동일한 화면을 쓰게 되므로 미리 보여주는 것
-- `OnboardingIllustration`이 `visual`별로 목업 위젯 + 디자인(배경 패널/헤일로/액센트 도형)+진입 애니메이션을 매핑
+**보호자 (새 사용자, `guardianSteps`):**
 
-**대상자 모드 (3단계):**
+| # | `OnboardingVisual` | 제목 | 장면 |
+| --- | --- | --- | --- |
+| 1 | `daily` | 가족이 잘 지내는지 매일 알려드려요 | 가족 폰의 안부 시계가 예약시각이 되면 하트가 내 폰으로 날아가고 → "오늘 안부 확인 완료" 알림 → 대상자 카드가 정상. **손가락이 나오지 않는다**(누를 것이 없다는 뜻) |
+| 2 | `install` | 먼저 가족 폰에 안부 앱을 설치해요 | 가족 폰에 앱 설치 → [설정] 탭 → [내 안전 코드 생성] → 코드를 공유해 내 폰으로 건넴 |
+| 3 | `connect` | 받은 코드를 내 폰에 입력해요 | [새로운 보호 대상자 추가] → 코드·이름 입력 → [연결하기] → 새 대상자 카드 |
+| 4 | `missed` | 안부가 오지 않으면 알려드려요 | 하트가 떠나지 못하고 사라짐 → 주의 알림 → 카드가 주의 → 경고 → 긴급으로 오름 |
+| 5 | `sos` | 가족이 급할 때 누르는 버튼이 있어요 | [도움이 필요해요] → 확인 창 → 내 폰에 긴급 알림과 지도 위치 |
+| 6 | `mine` | 내 안부도 가족에게 보낼 수 있어요 | 내 폰에서 [내 안전 코드 생성] → 코드를 가족에게 → 두 폰이 하트를 주고받음 |
 
-| # | 화면 근거 | 목업 위젯 | 제목 | 디자인 · 애니메이션 |
-| --- | --- | --- | --- | --- |
-| 1 | safety_home 안전코드 카드 (`InviteCodeShareCard` 그대로 재사용) | `SafetyCodeMockup` | 안전코드가 자동으로 생성돼요 | 도형 액센트(teal, 모서리 점·마름모 4개) + 스케일/페이드 진입(1400ms) |
-| 2 | safety_home "도움이 필요해요" 버튼 (`EmergencyButton` 그대로 재사용) | `EmergencyButtonMockup` | 나의 현재 상태(긴급)와 위치를 알리고 싶을 때 | 컬러 헤일로(red 방사형 그라데이션) + 스케일/페이드 진입 |
-| 3 | Drawer "가족 안부도 관리하기" 메뉴 항목 (S→G+S 전환) | `GsSwitchMockup` — 실제 safety_home 헤더(☰ 햄버거+"안부" 앱명)를 프레임으로 함께 표시 | 가족의 안부도 함께 챙겨보세요 | 톤 배경 패널(indigo 10%) + 슬라이드업 페이드(900ms) |
+**기존 대상자 (Android 재설치, `subjectSteps`):** 보내는 사람이 "나"다. 문구는 기존 그대로 쓴다.
 
-**보호자 모드 (5단계):**
+| # | `OnboardingVisual` | 제목 | 장면 |
+| --- | --- | --- | --- |
+| 1 | `shareCode` | 안전코드가 자동으로 생성돼요 | 내 폰의 안전 코드를 상대 폰으로 건넴 |
+| 2 | `sosMine` | 나의 현재 상태(긴급)와 위치를 알리고 싶을 때 | 보호자 5단계와 같은 장면, 폰 이름표와 지도 핀만 "내 폰" |
+| 3 | `familyToo` | 가족의 안부도 함께 챙겨보세요 | 메뉴의 [가족 안부도 관리하기] → 두 폰이 하트를 주고받음 |
 
-| # | 화면 근거 | 목업 위젯 | 제목 | 디자인 · 애니메이션 |
-| --- | --- | --- | --- | --- |
-| 1 | 대상자 추가 화면 — 고유코드 입력+별칭 입력+연결하기 버튼 (`guardian_add_subject_page`와 동일 스타일) | `AddSubjectMockup` | 소중한 사람과 연결하세요 | 톤 배경 패널(indigo) + 슬라이드(오른쪽→왼쪽) 페이드 |
-| 2 (신규) | 알림 목록 화면(주의 카드+걸음수 카드) + OS 푸시 알림 배너 | `NotificationsPreviewMockup` + `PushNotificationMockup` | 안부 알림은 이렇게 표시돼요 | 톤 배경 패널(indigo) + 헤더(🔔"알림") + **주의 카드가 먼저, 걸음수 카드가 시간차를 두고 순차적으로 위→아래 슬라이드**(위젯 자체가 `AnimationController`로 소유, Interval 0~0.6 / 0.35~1.0). 실제 OS 푸시 알림 디자인(앱 아이콘+앱명+"지금", 굵은 제목, 본문, 그림자)을 재현한 배너가 패널 위에 살짝 겹쳐 떠 있는 형태로 별도 배치 |
-| 3 | 보호자 설정 "내 안전 코드 생성" 버튼 | `GsEnableMockup` — 실제 설정 화면 헤더(⚙"설정")를 프레임으로 함께 표시 | 내 안전 코드 활성화 | 톤 배경 패널(indigo) + 슬라이드업 페이드 |
-| 4 | = 대상자 1번과 동일 콘텐츠 재사용 | `SafetyCodeMockup` | 안전코드가 자동으로 생성돼요 | 도형 액센트 + 스케일/페이드 |
-| 5 | = 대상자 2번과 동일 콘텐츠 재사용 | `EmergencyButtonMockup` | 나의 현재 상태(긴급)와 위치를 알리고 싶을 때 | 컬러 헤일로 + 스케일/페이드 |
+**장면 규칙 (`onboarding_scenes.dart`):**
+- 왼쪽 청록 폰이 안부를 **보내는** 사람, 오른쪽 남색 폰이 **받는** 사람이다. 언어와 무관하게 자리를 바꾸지 않는다
+- 손가락은 **사람이 눌러야 할 때만** 나온다. 한 번에 위젯 하나만 크게 띄운다
+- **마지막 그림만 봐도 뜻이 통해야 한다** — 다 본 뒤와 '동작 줄이기'에서 그 그림이 남는다
+- 화면 속 위젯은 실제 앱 위젯(`DayOrbitCard`·`InviteCodeShareCard`·`SosActionButton`·`SubjectCard`·`GuardianBottomNav` 등)을 그대로 쓰고, 그럴 수 없는 것만 `onboarding_mockups.dart`에서 같은 모양으로 그린다. 설명 속 [버튼] 이름은 그 언어의 실제 버튼 글과 같아야 한다(시험이 검사)
 
-**목업 위젯 원칙 (`onboarding_mockups.dart`):**
-- 실제 프로덕션 위젯을 그대로 재사용할 수 있는 경우(`InviteCodeShareCard`, `EmergencyButton`) 그대로 재사용해 색상/다크모드까지 100% 동일하게 유지
-- 재사용 불가한 경우(설정/알림/드로어의 헤더+행 UI)는 실제 화면과 동일한 색상·아이콘·타이포 스타일로 복제
-- 실제 `TextField`/`ElevatedButton`을 쓰되(가짜 `Container` 아님) `IgnorePointer` + `readOnly: true`로 감싸 탭·포커스·커서가 절대 발생하지 않도록 이중 차단 — 화면처럼 보이되 조작은 불가능한 "정지 화면"
-- 입력 필드는 실제 힌트 텍스트(`add_subject_alias_hint`, `123-4567`)를 그대로 사용 — 하드코딩된 예시값(예: "삼촌") 대신 실제 화면의 힌트를 노출해 로케일 무관하게 정확히 표시
-- 문자열은 하드코딩 없이 전부 `.tr` 사용(`app_name`, `settings_title`, `notifications_title`, `onboarding_push_now` 등 기존 키 재사용 포함)
+**파일 (`lib/app/modules/onboarding/views/`):**
 
-**저해상도/가로모드 대응:**
-- 각 스텝의 일러스트 영역(`Expanded(flex:6)`)과 텍스트 영역(`Expanded(flex:4)`)을 `LayoutBuilder`+`SingleChildScrollView`+`ConstrainedBox(minHeight)`로 감싸, 콘텐츠가 영역보다 작으면 기존처럼 중앙 정렬되고 크면(저해상도 기기·접근성 큰글씨) 잘리거나 겹치지 않고 스크롤되도록 처리
-- `OnboardingIllustration`은 내부적으로 `UnconstrainedBox(constrainedAxis: Axis.horizontal)`로 세로 제약을 풀어 목업이 실제 화면(스크롤 가능한 무제한 세로 공간)과 동일하게 콘텐츠 높이만큼만 차지하도록 함(그렇지 않으면 `Column`의 기본 `mainAxisSize.max`가 유한한 `flex:6` 영역을 억지로 꽉 채움)
-- 앱 전체가 **세로 화면 전용으로 고정**되어(Android `screenOrientation="portrait"`, iOS `UISupportedInterfaceOrientations`에서 Landscape 제거, Flutter `SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp])`) 가로 회전으로 인한 목업 레이아웃 오버플로우 자체가 발생하지 않음 (§6 참조)
+| 파일 | 역할 |
+| --- | --- |
+| `onboarding_stage.dart` | 무대 부품 — 두께 있는 폰, 그림자, 떠오르는 위젯, 손가락, 하트, 이름표 |
+| `onboarding_screens.dart` | 폰 속 화면과 앱 위젯 조각 |
+| `onboarding_scenes.dart` | 단계별 장면. `at(t)`가 **시각 t의 그림 한 장**을 돌려준다(상태를 쌓지 않아 어느 시각이든 바로 그릴 수 있다) |
+| `onboarding_show.dart` | 재생기(`OnboardingShow`) |
+| `onboarding_text.dart` | 제목·설명 맞춤(`OnboardingText`) |
 
-- PageView 기반 스와이프 + [다음]/마지막 [시작하기] 버튼으로 이동. 버튼은 `Expanded(PageView)` 바깥의 별도 고정 하단 블록(인디케이터+버튼)에 있어 일러스트 콘텐츠 크기와 무관하게 항상 노출됨
+**재생:**
+- 단계가 보이면 처음부터 **한 번** 재생하고(약 6~11초) 마지막 그림에서 멈춘다. 반복하지 않는다
+- 그림 오른쪽 위의 **다시 보기 아이콘**이나 그림을 누르면 처음부터 다시 재생한다
+- 기기의 '동작 줄이기'가 켜져 있으면 마지막 그림만 보여 주고 아이콘도 두지 않는다
+
+**화면 크기 대응:**
+- 그림은 정해진 크기(340×372)로 그려 자리에 맞춰 **통째로** 줄고 는다. 일반 폰·접은 폴더블에서 구도가 같고 넘치지 않는다. 글자 크기 설정은 무대 안에 적용하지 않는다(설명 글에는 적용된다)
+- 세로 화면은 그림 6 : 글 4, 폭 600dp 이상 가로 화면은 왼쪽 그림·오른쪽 글
+- 아랍어는 폰의 좌우는 그대로 두고 위젯 **안쪽만** 오른쪽에서 왼쪽으로 그린다
+- `OnboardingText`: 번역에서 나눠 둔 줄이 조금 넘치면 글자를 그만큼만 줄이고, 많이 넘치면 낱말 단위로 고르게 다시 나눈다. 높이가 모자라면 제목·설명을 함께 줄인다(최소 84%). 큰 글자 설정이면 줄이지 않고 밀어서 본다
+
+**확인 방법:** `test/widget/onboarding_show_test.dart`가 20개 언어 × 화면 크기 7가지 × 9단계의 넘침, 다시 보기, 동작 줄이기, 버튼·등급 이름 일치를 검사한다. 번역이나 장면을 고치면 이 시험을 돌린다.
+
+**이동과 등록:**
+- PageView 기반 스와이프 + [다음]/마지막 [시작하기] 버튼으로 이동. 버튼은 `Expanded(PageView)` 바깥의 별도 고정 하단 블록(인디케이터+버튼)에 있어 그림·글 크기와 무관하게 항상 노출됨
 - 마지막 스텝에서 [시작하기] 탭 시 서버에 자동 등록 (`POST /api/v1/users`)
 - **기존 기기 감지는 스플래시의 `FirstRunEntry`에서 처리** — 온보딩 진입 전에 이미 완료
 - `OnboardingController.completeOnboarding()`: 서버 등록 → `_saveAndNavigate()` → 홈 이동

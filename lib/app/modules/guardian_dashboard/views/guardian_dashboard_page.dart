@@ -480,7 +480,7 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                   final steps = subject.weeklySteps;
                   final isActiveCard =
                       forceActive || controller.currentCardIndex.value == i;
-                  return _SubjectCard(
+                  return SubjectCard(
                     key: ValueKey(subject.inviteCode),
                     inviteCode: subject.inviteCode,
                     name: subject.alias,
@@ -709,7 +709,8 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
 
 /// 대상자 상태 카드 — PNG _5 디자인 기준
 /// 왼쪽 컬러 보더 + 이름/상태 뱃지 + 활동 차트 + 상태 메시지
-class _SubjectCard extends StatefulWidget {
+/// 대상자 카드 — 온보딩 소개(`onboarding_scenes.dart`)도 이 카드를 그대로 쓴다.
+class SubjectCard extends StatefulWidget {
   final String name;
   final String status;
   final Color statusColor;
@@ -759,7 +760,7 @@ class _SubjectCard extends StatefulWidget {
   /// 활동량 애니메이션을 정지 그림으로 그린다(구독 만료로 가린 카드).
   final bool activityStill;
 
-  const _SubjectCard({
+  const SubjectCard({
     super.key,
     required this.inviteCode,
     required this.name,
@@ -789,10 +790,10 @@ class _SubjectCard extends StatefulWidget {
   });
 
   @override
-  State<_SubjectCard> createState() => _SubjectCardState();
+  State<SubjectCard> createState() => _SubjectCardState();
 }
 
-class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixin {
+class _SubjectCardState extends State<SubjectCard> with TickerProviderStateMixin {
   late final AnimationController _animCtrl;
 
   @override
@@ -803,7 +804,7 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
   }
 
   @override
-  void didUpdateWidget(_SubjectCard old) {
+  void didUpdateWidget(SubjectCard old) {
     super.didUpdateWidget(old);
     if (widget.isHighlighted && !old.isHighlighted) {
       _animCtrl.repeat(reverse: true);
