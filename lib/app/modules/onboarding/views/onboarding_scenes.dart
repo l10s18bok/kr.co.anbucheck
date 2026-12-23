@@ -256,7 +256,7 @@ class OnboardingScene {
         spot: Spot.tabs,
         to: const Offset(0, 40),
         tilt: _float(t),
-        child: _piece('tabs', () => GuardianBottomNav(currentIndex: settings ? 3 : 0)),
+        child: _piece('tabs${settings ? 3 : 0}', () => GuardianBottomNav(currentIndex: settings ? 3 : 0)),
       ),
       _finger(t, from: 1.9, tap: 2.6, at: _inside(100, 40), until: 2.8, key: 'fingerTab'),
       ..._flip(
