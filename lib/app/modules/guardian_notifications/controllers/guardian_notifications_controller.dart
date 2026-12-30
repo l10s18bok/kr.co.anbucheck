@@ -29,7 +29,7 @@ class GuardianNotificationsController extends BaseController {
   /// 공개 여부는 대시보드와 같은 `/subjects` 캐시(GuardianSubjectService)에서 읽는다. 그 캐시가 아직
   /// 없거나 대상자를 모르면 공개로 본다 — 서버 기본값(공개)과 같은 쪽으로 둔다.
   /// Obx 안에서 읽으면 알림 목록과 대상자 목록 양쪽 변화에 다시 그려진다.
-  Set<String> get privateStepsCodes {
+  static Set<String> get privateStepsCodes {
     if (!Get.isRegistered<GuardianSubjectService>()) return const {};
     return Get.find<GuardianSubjectService>()
         .subjects
@@ -40,14 +40,44 @@ class GuardianNotificationsController extends BaseController {
 
   /// 화면에 그릴 목록 — 비공개 대상자의 걸음수 카드 중 **활동량 등급을 낼 수 없는 것**(걸음수를 못 읽음)만 뺀다.
   /// 걸음수를 그대로 보일 수는 없으므로.
-  List<NotificationEntity> get visibleNotifications {
+  List<NotificationEntity> get visibleNotifications => visibleOf(notifications);
+
+  /// [visibleNotifications]와 같은 규칙 — 알림 탭 판단([FcmService.shouldOpenNotificationList])도 이걸로
+  /// "화면에 보일 카드가 있는가"를 본다.
+  static List<NotificationEntity> visibleOf(List<NotificationEntity> list) {
     final hidden = privateStepsCodes;
-    if (hidden.isEmpty) return notifications;
-    return notifications
+    if (hidden.isEmpty) return list;
+    return list
         .where((n) => !(n.messageKey == 'steps' &&
             hidden.contains(n.inviteCode) &&
             todayActivityLabel(NumberText.parse(n.messageParams?['steps'])) == null))
         .toList();
+  }
+
+  /// 알림 탭 판단이 방금 받은 목록 — 알림 화면이 열리며 같은 목록을 다시 조회하지 않게 [load]가 한 번 쓴다.
+  static List<NotificationEntity>? _handedOff;
+  static DateTime? _handedOffAt;
+
+  /// 받은 지 30초 안의 목록만 쓴다 — 그보다 오래되면 [load]가 평소처럼 새로 조회한다.
+  static void handOff(List<NotificationEntity> list) {
+    _handedOff = list;
+    _handedOffAt = DateTime.now();
+  }
+
+  /// 넘긴 목록을 쓰지 않게 됐을 때(알림 화면으로 가지 않음·오늘 온 알림 탭) 버린다.
+  static void dropHandOff() {
+    _handedOff = null;
+    _handedOffAt = null;
+  }
+
+  static List<NotificationEntity>? _takeHandOff() {
+    final list = _handedOff;
+    final at = _handedOffAt;
+    _handedOff = null;
+    _handedOffAt = null;
+    if (list == null || at == null) return null;
+    if (DateTime.now().difference(at) > const Duration(seconds: 30)) return null;
+    return list;
   }
 
   final _sub = Get.find<SubscriptionService>();
@@ -89,6 +119,12 @@ class GuardianNotificationsController extends BaseController {
     // 구독 만료 — 알림 목록 통신 차단 + 비움. 재구독 시 ever가 재조회.
     if (!_sub.isActive.value) {
       notifications.clear();
+      return;
+    }
+    final handed = _takeHandOff();
+    if (handed != null) {
+      notifications.value = List.of(handed)
+        ..sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
       return;
     }
     if (isLoading) return;

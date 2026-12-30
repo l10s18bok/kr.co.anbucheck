@@ -7,8 +7,8 @@ import 'package:anbucheck/app/core/theme/app_colors.dart';
 ///
 /// · [GlowTone] 의미 톤 — 배지·주 버튼·남은 시간 막대의 색을 정한다
 /// · [GlowPalette] 라이트/다크 카드 면
-/// · [ToneBadge] 톤 배지(튀어나오며 등장 + 퍼지는 고리)
-/// · [GlowPillButton] 그라데이션 알약 버튼(빛이 한 번씩 훑고 지나간다)
+/// · [ToneBadge] 투명한 톤 배지(튀어나오며 등장 + 퍼지는 고리)
+/// · [GlowPillButton] 투명한 알약 버튼(빛이 한 번씩 훑고 지나간다)
 /// · [CountdownBar] 남은 시간 막대
 enum GlowTone {
   /// 일반 안내·확인
@@ -56,9 +56,13 @@ class GlowPalette {
   /// 톤 대표색(빛·막대 바탕).
   static Color accentOf(GlowTone tone, {required bool dark}) => gradientOf(tone, dark: dark).first;
 
-  /// 그라데이션 위 글자색 — 다크의 밝은 민트 버튼만 어두운 글자.
-  static Color onGradient(GlowTone tone, {required bool dark}) =>
-      dark && tone != GlowTone.danger ? const Color(0xFF1A1C1C) : Colors.white;
+  /// 배지·버튼의 투명한 면 — 바탕을 채우지 않고 톤 색 테두리만 두른다. 글자와 아이콘도 톤 색이다.
+  /// 채운 그라데이션과 번지는 그림자는 쓰지 않는다(2026-12-23 사용자 결정 — AI가 만든 듯한 느낌을 뺀다).
+  static BoxDecoration clear(Color color, {BoxShape shape = BoxShape.rectangle, BorderRadius? radius}) => BoxDecoration(
+        shape: shape,
+        borderRadius: radius,
+        border: Border.all(color: color.withValues(alpha: 0.7), width: 1.2),
+      );
 }
 
 /// 톤 배지 — 등장할 때 튀어나오고, 둘레로 고리가 천천히 퍼진다. [shake]면 등장 뒤 한 번 흔들린다(실패).
@@ -96,7 +100,7 @@ class _ToneBadgeState extends State<ToneBadge> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final dark = AppColors.isDark;
-    final colors = GlowPalette.gradientOf(widget.tone, dark: dark);
+    final color = GlowPalette.accentOf(widget.tone, dark: dark);
     final s = widget.size;
     final box = s * 1.7; // 고리가 퍼질 자리
     return SizedBox(
@@ -114,7 +118,7 @@ class _ToneBadgeState extends State<ToneBadge> with TickerProviderStateMixin {
             dx = math.sin(k * math.pi * 6) * (1 - k) * s * 0.10;
           }
           return CustomPaint(
-            painter: _BadgeRingPainter(_loop.value, colors.first, dark: dark),
+            painter: _BadgeRingPainter(_loop.value, color, dark: dark),
             child: Center(
               child: Transform.translate(
                 offset: Offset(dx, 0),
@@ -123,25 +127,11 @@ class _ToneBadgeState extends State<ToneBadge> with TickerProviderStateMixin {
                   child: Container(
                     width: s,
                     height: s,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: colors,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: colors.first.withValues(alpha: dark ? 0.45 : 0.38),
-                          blurRadius: s * 0.45,
-                          offset: Offset(0, s * 0.12),
-                        ),
-                      ],
-                    ),
+                    decoration: GlowPalette.clear(color, shape: BoxShape.circle),
                     child: Icon(
                       widget.icon,
                       size: s * 0.52,
-                      color: GlowPalette.onGradient(widget.tone, dark: dark),
+                      color: color,
                     ),
                   ),
                 ),
@@ -184,7 +174,8 @@ class _BadgeRingPainter extends CustomPainter {
   bool shouldRepaint(covariant _BadgeRingPainter old) => old.t != t || old.color != color;
 }
 
-/// 그라데이션 알약 버튼 — 빛줄기가 주기적으로 훑고 지나간다. 눌림 영역은 버튼 전체.
+/// 알약 버튼 — 빛줄기가 주기적으로 훑고 지나간다. 눌림 영역은 버튼 전체.
+/// 기본은 투명([GlowPalette.clear])이고, [colors]를 직접 준 버튼(대시보드 카드)만 그 색으로 채운다.
 class GlowPillButton extends StatefulWidget {
   const GlowPillButton({
     super.key,
@@ -202,10 +193,10 @@ class GlowPillButton extends StatefulWidget {
 
   final String label;
 
-  /// 톤 대신 쓸 그라데이션 색(예: 대시보드 카드의 주의·경고·긴급 색). 없으면 [tone]을 따른다.
+  /// 채울 그라데이션 색(예: 대시보드 카드의 주의·경고·긴급 색). 없으면 [tone] 색 테두리만.
   final List<Color>? colors;
 
-  /// [colors]를 줄 때의 글자·아이콘 색. 없으면 [tone] 기준.
+  /// [colors]를 줄 때의 글자·아이콘 색. 없으면 흰색.
   final Color? foreground;
 
   /// 글자 앞 아이콘(선택).
@@ -237,8 +228,11 @@ class _GlowPillButtonState extends State<GlowPillButton> with SingleTickerProvid
   @override
   Widget build(BuildContext context) {
     final dark = AppColors.isDark;
-    final colors = widget.colors ?? GlowPalette.gradientOf(widget.tone, dark: dark);
-    final fg = widget.foreground ?? GlowPalette.onGradient(widget.tone, dark: dark);
+    final filled = widget.colors;
+    final accent = GlowPalette.accentOf(widget.tone, dark: dark);
+    final fg = filled == null ? accent : widget.foreground ?? Colors.white;
+    // 투명한 면 위에서는 흰빛이 보이지 않아 톤 색의 옅은 빛이 지나간다.
+    final shine = filled == null ? accent.withValues(alpha: 0.24) : Colors.white.withValues(alpha: 0.38);
     final radius = BorderRadius.circular(widget.height / 2);
     final text = Text(
       widget.label,
@@ -257,19 +251,24 @@ class _GlowPillButtonState extends State<GlowPillButton> with SingleTickerProvid
               Flexible(child: text),
             ],
           );
-    return Container(
+    final enabled = widget.onPressed != null;
+    final button = Container(
       constraints: BoxConstraints(minHeight: widget.height, minWidth: widget.expand ? double.infinity : 0),
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        gradient: LinearGradient(colors: colors),
-        boxShadow: [
-          BoxShadow(
-            color: colors.first.withValues(alpha: dark ? 0.40 : 0.32),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+      // 테두리는 앞에 그린다 — 뒤에 두면 그 두께만큼 글자 자리가 줄어든다.
+      foregroundDecoration: filled == null ? GlowPalette.clear(accent, radius: radius) : null,
+      decoration: filled == null
+          ? null
+          : BoxDecoration(
+              borderRadius: radius,
+              gradient: LinearGradient(colors: filled),
+              boxShadow: [
+                BoxShadow(
+                  color: filled.first.withValues(alpha: dark ? 0.40 : 0.32),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
       child: ClipRRect(
         borderRadius: radius,
         child: Material(
@@ -286,18 +285,14 @@ class _GlowPillButtonState extends State<GlowPillButton> with SingleTickerProvid
                       animation: _loop,
                       builder: (_, _) {
                         final p = _loop.value / 0.4;
-                        if (p > 1) return const SizedBox.shrink();
+                        if (p > 1 || !enabled) return const SizedBox.shrink();
                         return FractionallySizedBox(
                           alignment: Alignment(-1.6 + 3.2 * p, 0),
                           widthFactor: 0.35,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
-                                colors: [
-                                  Colors.white.withValues(alpha: 0),
-                                  Colors.white.withValues(alpha: 0.38),
-                                  Colors.white.withValues(alpha: 0),
-                                ],
+                                colors: [shine.withValues(alpha: 0), shine, shine.withValues(alpha: 0)],
                               ),
                             ),
                           ),
@@ -321,6 +316,8 @@ class _GlowPillButtonState extends State<GlowPillButton> with SingleTickerProvid
         ),
       ),
     );
+    // 누를 수 없을 때는 흐리게 보인다.
+    return enabled ? button : Opacity(opacity: 0.4, child: button);
   }
 }
 

@@ -5,10 +5,11 @@ import 'package:anbucheck/app/core/theme/app_colors.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 import 'package:anbucheck/app/core/theme/app_spacing.dart';
 import 'package:anbucheck/app/modules/onboarding/controllers/onboarding_controller.dart';
-import 'package:anbucheck/app/modules/onboarding/views/onboarding_illustration.dart';
+import 'package:anbucheck/app/modules/onboarding/views/onboarding_show.dart';
+import 'package:anbucheck/app/modules/onboarding/views/onboarding_text.dart';
 
 /// 온보딩 페이지
-/// 4스텝 감정 흐름: 공감 → 해결 → 신뢰 → 연결
+/// 단계마다 실제 앱 위젯으로 만든 움직이는 소개(그림 자리) + 제목·설명
 class OnboardingPage extends GetWidget<OnboardingController> {
   const OnboardingPage({super.key});
 
@@ -27,11 +28,12 @@ class OnboardingPage extends GetWidget<OnboardingController> {
                 itemCount: controller.totalPages,
                 itemBuilder: (context, index) {
                   final step = controller.steps[index];
-                  return _OnboardingStep(
-                    visual: step.visual,
-                    title: step.titleKey.tr,
-                    description: step.descKey.tr,
-                  );
+                  return Obx(() => _OnboardingStep(
+                        visual: step.visual,
+                        title: step.titleKey.tr,
+                        description: step.descKey.tr,
+                        active: controller.currentPage == index,
+                      ));
                 },
               ),
             ),
@@ -98,10 +100,14 @@ class _OnboardingStep extends StatelessWidget {
   final String title;
   final String description;
 
+  /// 지금 보고 있는 단계인가 — 그때만 재생한다.
+  final bool active;
+
   const _OnboardingStep({
     required this.visual,
     required this.title,
     required this.description,
+    required this.active,
   });
 
   @override
@@ -115,43 +121,21 @@ class _OnboardingStep extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              // 목업을 폰 세로와 같은 폭(420)으로 그린 뒤 **통째로 축소**해 이 칸에 맞춘다. 칸이 좁거나 낮아도
-              // 내부 줄바꿈·비율이 폰과 같게 유지되고(좁은 칸에 그대로 그리면 글이 어색하게 꺾인다),
-              // 잘리거나 스크롤할 일이 없다. 위쪽 푸시 배너처럼 목업 밖으로 살짝 나오는 요소를 위해 위 여백을 둔다.
+              // 무대는 정해진 비율로 그려 칸에 맞춰 통째로 줄고 는다 — 칸이 좁거나 낮아도 구도가 같다.
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 28, 0, 12),
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: SizedBox(
-                      width: 420,
-                      child: OnboardingIllustration(visual: visual),
-                    ),
-                  ),
-                ),
+                padding: const EdgeInsets.fromLTRB(0, 16, 0, 12),
+                child: OnboardingShow(visual: visual, active: active),
               ),
             ),
             const SizedBox(width: 32),
             Expanded(
               child: Center(
-                child: SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        title,
-                        style: AppTextTheme.headlineLarge(),
-                        textAlign: TextAlign.center,
-                      ),
-                      SizedBox(height: AppSpacing.vlg),
-                      Text(
-                        description,
-                        style: AppTextTheme.bodyLarge(color: AppColors.textSecondary),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
+                child: OnboardingText(
+                  title: title,
+                  description: description,
+                  titleStyle: AppTextTheme.headlineLarge(),
+                  descriptionStyle: AppTextTheme.bodyLarge(color: AppColors.textSecondary),
+                  gap: AppSpacing.vlg,
                 ),
               ),
             ),
@@ -163,81 +147,27 @@ class _OnboardingStep extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: AppSpacing.horizontalMargin),
       child: Column(
         children: [
-          // 상단 일러스트 영역 (60%)
-          // 저해상도(짧은 세로 높이) 기기에서 목업(특히 알림 미리보기·대상자 추가처럼
-          // 콘텐츠가 큰 스텝)이 이 영역보다 커질 수 있다. OnboardingIllustration 내부의
-          // UnconstrainedBox는 세로 제약을 없애 Column이 찌그러지는 문제는 막아주지만
-          // 그 대신 영역보다 커진 콘텐츠가 잘리지 않고 그대로 렌더링되어 아래 텍스트 영역과
-          // 겹칠 수 있다. SingleChildScrollView로 감싸 넘치면 스크롤되게 해 겹침/잘림을 방지.
-          // 다음/시작하기 버튼은 이 Expanded 밖의 별도 고정 영역에 있어 항상 정상 노출된다.
+          // 상단 그림 영역 (60%) — 무대는 정해진 비율로 그려 이 자리에 맞춰 통째로 줄고 는다.
+          // 낮은 화면·접힌 폴더블에서도 넘치거나 스크롤되지 않는다.
           Expanded(
             flex: 6,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                // 폭 <600dp인데 폰답지 않게 뭉툭한 창(Duo 접힘 세로 466×678 등, 세로 < 폭×1.7)은 폰 세로 레이아웃을
-                // 그대로 쓰면 일러스트 칸이 낮아 목업이 잘리고 글이 어색하게 꺾인다 → 폰 세로 폭(420)으로 그려 칸에
-                // 맞게 축소한다. 일반 폰은 이 조건에 해당하지 않아 기존 스크롤 방식 그대로다.
-                final mq = MediaQuery.sizeOf(context);
-                if (mq.width < 600 && mq.height < mq.width * 1.7) {
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(0, 28, 0, 12),
-                    child: Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: SizedBox(
-                          width: 420,
-                          child: OnboardingIllustration(visual: visual),
-                        ),
-                      ),
-                    ),
-                  );
-                }
-                return SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  // minHeight를 영역 전체 높이로 강제해, 콘텐츠가 영역보다 작을 땐
-                  // 기존과 동일하게 Center가 정중앙 배치를 유지하고, 콘텐츠가 영역보다
-                  // 클 때만 스크롤이 발생하도록 한다.
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                    child: Center(
-                      // 넓은 창에서 목업이 옆으로 끝없이 늘어나지 않게 폭을 제한한다(폰은 이보다 좁아 무관).
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 460),
-                        child: OnboardingIllustration(visual: visual),
-                      ),
-                    ),
-                  ),
-                );
-              },
+            child: Padding(
+              padding: EdgeInsets.only(top: AppSpacing.vlg),
+              child: OnboardingShow(visual: visual, active: active),
             ),
           ),
 
           // 하단 텍스트 영역 (40%)
-          // 저해상도 기기나 접근성 큰글씨 설정에서 번역 문구가 길어지면 이 영역도
-          // 넘칠 수 있어 스크롤 가능하게 감싼다(원래도 top-aligned라 Center 보정 불필요).
+          // 좁은 화면·긴 번역은 글자를 조금 줄여 맞추고, 큰글씨 설정에서 넘치면 밀어서 본다.
           Expanded(
             flex: 4,
-            child: SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  SizedBox(height: AppSpacing.vlg),
-                  Text(
-                    title,
-                    style: AppTextTheme.headlineLarge(),
-                    textAlign: TextAlign.center,
-                  ),
-                  SizedBox(height: AppSpacing.vlg),
-                  Text(
-                    description,
-                    style: AppTextTheme.bodyLarge(
-                      color: AppColors.textSecondary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
+            child: OnboardingText(
+              title: title,
+              description: description,
+              titleStyle: AppTextTheme.headlineLarge(),
+              descriptionStyle: AppTextTheme.bodyLarge(color: AppColors.textSecondary),
+              gap: AppSpacing.vlg,
+              top: AppSpacing.vlg,
             ),
           ),
         ],

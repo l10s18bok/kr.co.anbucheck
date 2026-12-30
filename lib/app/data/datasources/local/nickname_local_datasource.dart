@@ -39,6 +39,19 @@ class NicknameLocalDatasource {
     await prefs.setString(_key, jsonEncode(all));
   }
 
+  /// 여러 코드를 한 번에 지운다 — 서버 목록에서 사라진 대상자(대상자가 안전 코드를 삭제·탈퇴 등) 정리용.
+  /// 지운 뒤 맵이 동기화 스냅샷과 달라지므로, 다음 [syncAliasesIfChanged]가 서버 사본도 맞춘다.
+  Future<void> removeAll(Iterable<String> inviteCodes) async {
+    final codes = inviteCodes.toSet();
+    if (codes.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    final all = await getAll();
+    final before = all.length;
+    all.removeWhere((k, _) => codes.contains(k));
+    if (all.length == before) return;
+    await prefs.setString(_key, jsonEncode(all));
+  }
+
   Future<void> clearAll() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_key);

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:anbucheck/app/core/utils/app_nav.dart';
@@ -5,10 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:anbucheck/app/core/theme/app_colors.dart';
+import 'package:anbucheck/app/core/widgets/groove_widgets.dart';
 import 'package:anbucheck/app/core/widgets/split_shell.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
 
-/// 보호자 모드 공통 하단 네비게이션 바
+/// 보호자 모드 공통 하단 네비게이션 바 — 고른 칸의 알약이 튕기며 옮겨 간다([GrooveTabs]).
 class GuardianBottomNav extends StatelessWidget {
   const GuardianBottomNav({super.key, required this.currentIndex});
 
@@ -23,106 +25,59 @@ class GuardianBottomNav extends StatelessWidget {
     // 분할 화면의 왼쪽(대시보드)에서는 오른쪽 pane의 탭을 강조한다.
     // pane이 비어 있으면(전폭 대시보드) 홈을 강조한다. 홈 탭을 누르면 pane을 닫아 전폭으로 복귀.
     if (SplitLeftScope.of(context)) {
-      return Obx(() => _buildBar(SplitPaneState.tab, inSplit: true));
+      return Obx(() => _buildBar(context, SplitPaneState.tab, inSplit: true));
     }
-    return _buildBar(currentIndex);
+    return _buildBar(context, currentIndex);
   }
 
-  Widget _buildBar(int? activeIndex, {bool inSplit = false}) {
+  /// 위아래 여백 — 탭 줄([tabHeight])과 더해 기본 하단 탭과 같은 56이다.
+  static const _gap = (kBottomNavigationBarHeight - tabHeight) / 2;
+
+  /// 메뉴 아래 여백. 안드로이드는 시스템 버튼 자리를 그대로 비우고, iOS는 홈 막대 위의 빈 자리를 조금 쓴다.
+  static double _bottomGap(BuildContext context) {
+    final inset = MediaQuery.viewPaddingOf(context).bottom;
+    return Platform.isIOS && inset > 0 ? math.max(inset - 8, _gap) : inset + _gap;
+  }
+
+  Widget _buildBar(BuildContext context, int? activeIndex, {bool inSplit = false}) {
     final currentIndex = activeIndex ?? 0;
-    final radius = BorderRadius.only(
-      topLeft: Radius.circular(_radius.r),
-      topRight: Radius.circular(_radius.r),
-    );
-    return Container(
-      decoration: BoxDecoration(
-        color: GuardianPalette.navBar,
-        borderRadius: radius,
-        // 종이 디자인: 그림자 없음(2026-12-12) — 윗선 빛이 바탕과의 경계 역할을 한다.
-      ),
-      child: Stack(
-        clipBehavior: Clip.none, // 윗선 빛의 번짐이 위로 살짝 퍼지게
-        children: [
-          ClipRRect(
-            borderRadius: radius,
-            child: BottomNavigationBar(
-              currentIndex: currentIndex,
-              type: BottomNavigationBarType.fixed,
-              backgroundColor: GuardianPalette.navBar,
-              selectedItemColor: GuardianPalette.navSelected,
-              unselectedItemColor: GuardianPalette.navUnselected,
-              elevation: 0,
-              selectedFontSize: 12.sp,
-              unselectedFontSize: 12.sp,
-              items: [
-                BottomNavigationBarItem(
-                    icon: const Icon(Icons.home_rounded), label: 'nav_home'.tr),
-                BottomNavigationBarItem(
-                    icon: const Icon(Icons.link_rounded), label: 'nav_connection'.tr),
-                BottomNavigationBarItem(
-                    icon: const Icon(Icons.notifications_rounded), label: 'nav_notification'.tr),
-                BottomNavigationBarItem(
-                    icon: const Icon(Icons.settings_rounded), label: 'nav_settings'.tr),
-              ],
-              onTap: (index) {
-                if (inSplit && index == 0) {
-                  // 홈 = 분할 해제: pane 스택을 비우면 대시보드가 전폭으로 돌아온다.
-                  Get.nestedKey(1)?.currentState?.popUntil((r) => r.isFirst);
-                  return;
-                }
-                if (index == currentIndex) return;
-                switch (index) {
-                  case 0:
-                    AppNav.offNamed(AppRoutes.guardianDashboard);
-                  case 1:
-                    AppNav.offNamed(AppRoutes.guardianConnectionManagement);
-                  case 2:
-                    AppNav.offNamed(AppRoutes.guardianNotifications);
-                  case 3:
-                    AppNav.offNamed(AppRoutes.guardianSettings);
-                }
-              },
-            ),
-          ),
-          // 윗선을 따라 빛이 천천히 좌우로 오간다(2026-12-11 사용자 요청 — 탭바 윗선 하나만 예외로 둔다).
-          Positioned.fill(child: _TopEdgeGlow(radius: _radius.r)),
-        ],
-      ),
-    );
-  }
-}
-
-/// 탭바 윗선의 움직이는 빛. 탭바는 다시 그리지 않고 이 층만 다시 그린다(repaint).
-class _TopEdgeGlow extends StatefulWidget {
-  const _TopEdgeGlow({required this.radius});
-
-  final double radius;
-
-  @override
-  State<_TopEdgeGlow> createState() => _TopEdgeGlowState();
-}
-
-class _TopEdgeGlowState extends State<_TopEdgeGlow> with SingleTickerProviderStateMixin {
-  // 한 번 오가는 데(왼쪽→오른쪽→왼쪽) 9초.
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 9))..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: RepaintBoundary(
-        child: CustomPaint(
-          painter: _TopEdgeGlowPainter(
-            _c,
-            radius: widget.radius,
-            colors: GuardianPalette.glow,
-            dark: AppColors.isDark,
+    // 양 끝이 둥근 윗선만 두고 파인 바탕은 두지 않는다(2026-12-23 사용자 결정).
+    // 선은 고정이다 — 움직이는 빛은 저사양 안드로이드 부하 때문에 뺐다(2026-12-18, 갤럭시 A32 실측 52~70% → 31%).
+    return CustomPaint(
+      foregroundPainter: _TopEdgeLinePainter(radius: _radius.r),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: GuardianPalette.navBar,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(_radius.r)),
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(12, _gap, 12, _bottomGap(context)),
+          child: GrooveTabs(
+            index: currentIndex,
+            tabs: [
+              GrooveTab(Icons.home_rounded, 'nav_home'.tr),
+              GrooveTab(Icons.link_rounded, 'nav_connection'.tr),
+              GrooveTab(Icons.notifications_rounded, 'nav_notification'.tr),
+              GrooveTab(Icons.settings_rounded, 'nav_settings'.tr),
+            ],
+            onTap: (index) {
+              if (inSplit && index == 0) {
+                // 홈 = 분할 해제: pane 스택을 비우면 대시보드가 전폭으로 돌아온다.
+                Get.nestedKey(1)?.currentState?.popUntil((r) => r.isFirst);
+                return;
+              }
+              if (index == currentIndex) return;
+              switch (index) {
+                case 0:
+                  AppNav.offNamed(AppRoutes.guardianDashboard);
+                case 1:
+                  AppNav.offNamed(AppRoutes.guardianConnectionManagement);
+                case 2:
+                  AppNav.offNamed(AppRoutes.guardianNotifications);
+                case 3:
+                  AppNav.offNamed(AppRoutes.guardianSettings);
+              }
+            },
           ),
         ),
       ),
@@ -130,70 +85,32 @@ class _TopEdgeGlowState extends State<_TopEdgeGlow> with SingleTickerProviderSta
   }
 }
 
-class _TopEdgeGlowPainter extends CustomPainter {
-  _TopEdgeGlowPainter(this.t, {required this.radius, required this.colors, required this.dark})
-      : super(repaint: t);
+/// 탭바 윗선 테두리 — 왼쪽 모서리 곡선 → 위쪽 직선 → 오른쪽 모서리 곡선. 종이 디자인의 기본 테두리.
+class _TopEdgeLinePainter extends CustomPainter {
+  _TopEdgeLinePainter({required this.radius}) : dark = AppColors.isDark;
 
-  final Animation<double> t;
   final double radius;
-  final List<Color> colors;
   final bool dark;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    // 윗선 경로: 왼쪽 모서리 곡선 → 위쪽 직선 → 오른쪽 모서리 곡선.
     final r = math.min(radius, size.height / 2);
     final edge = Path()
       ..moveTo(0, r)
       ..arcToPoint(Offset(r, 0), radius: Radius.circular(r))
       ..lineTo(size.width - r, 0)
       ..arcToPoint(Offset(size.width, r), radius: Radius.circular(r));
-
-    // 빛 중심 x: 사인으로 부드럽게 좌우 왕복(양 끝에서 천천히).
-    final phase = (1 - math.cos(t.value * 2 * math.pi)) / 2; // 0→1→0
-    final cx = size.width * (0.08 + 0.84 * phase);
-    final spread = size.width * 0.22;
-
-    // 은은한 바탕 선 — 빛이 없는 곳도 윗선이 살짝 보이게.
     canvas.drawPath(
       edge,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = colors.first.withValues(alpha: dark ? 0.18 : 0.12),
-    );
-
-    final shader = LinearGradient(
-      colors: [
-        colors.first.withValues(alpha: 0),
-        colors.first,
-        colors.last,
-        colors.last.withValues(alpha: 0),
-      ],
-      stops: const [0, 0.45, 0.55, 1],
-    ).createShader(Rect.fromLTWH(cx - spread, 0, spread * 2, r));
-
-    // 번짐(바깥 빛, 옅게 넓게) + 가늘고 밝은 심 — 색은 엷고 빛은 밝게.
-    canvas.drawPath(
-      edge,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 8
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8)
-        ..shader = shader,
-    );
-    canvas.drawPath(
-      edge,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..strokeCap = StrokeCap.round
-        ..shader = shader,
+        ..strokeWidth = PaperStyle.line
+        // 다크는 남색 탭바 위에서 잘 보이게 밝은 회청색(2026-12-18 사용자 요청) — 라이트는 카드와 같은 테두리
+        ..color = dark ? const Color(0xFF9AA2C8) : PaperStyle.neutralLine,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _TopEdgeGlowPainter old) =>
-      old.dark != dark || old.radius != radius || old.colors != colors;
+  bool shouldRepaint(covariant _TopEdgeLinePainter old) => old.dark != dark || old.radius != radius;
 }

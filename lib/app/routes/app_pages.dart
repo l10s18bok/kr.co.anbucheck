@@ -3,8 +3,6 @@ import 'package:anbucheck/app/modules/splash/bindings/splash_binding.dart';
 import 'package:anbucheck/app/modules/splash/views/splash_page.dart';
 import 'package:anbucheck/app/modules/permission/bindings/permission_binding.dart';
 import 'package:anbucheck/app/modules/permission/views/permission_page.dart';
-import 'package:anbucheck/app/modules/mode_select/bindings/mode_select_binding.dart';
-import 'package:anbucheck/app/modules/mode_select/views/mode_select_page.dart';
 import 'package:anbucheck/app/modules/onboarding/bindings/onboarding_binding.dart';
 import 'package:anbucheck/app/modules/onboarding/views/onboarding_page.dart';
 import 'package:anbucheck/app/modules/safety_home/bindings/safety_home_binding.dart';
@@ -23,6 +21,10 @@ import 'package:anbucheck/app/modules/guardian_connection_management/bindings/gu
 import 'package:anbucheck/app/modules/guardian_connection_management/views/guardian_connection_management_page.dart';
 import 'package:anbucheck/app/modules/guardian_emergency_map/bindings/guardian_emergency_map_binding.dart';
 import 'package:anbucheck/app/modules/guardian_emergency_map/views/guardian_emergency_map_page.dart';
+import 'package:anbucheck/app/modules/self_care_setup/bindings/self_care_setup_binding.dart';
+import 'package:anbucheck/app/modules/self_care_setup/views/self_care_setup_page.dart';
+import 'package:anbucheck/app/modules/self_care_edit/bindings/self_care_edit_binding.dart';
+import 'package:anbucheck/app/modules/self_care_edit/views/self_care_edit_page.dart';
 
 part 'app_routes.dart';
 
@@ -43,11 +45,6 @@ class AppPages {
       binding: PermissionBinding(),
     ),
     GetPage(
-      name: AppRoutes.modeSelect,
-      page: () => const ModeSelectPage(),
-      binding: ModeSelectBinding(),
-    ),
-    GetPage(
       name: AppRoutes.onboarding,
       page: () => const OnboardingPage(),
       binding: OnboardingBinding(),
@@ -57,10 +54,13 @@ class AppPages {
       page: () => const SafetyHomePage(),
       binding: SafetyHomeBinding(),
     ),
+    // 하단 탭 네 화면은 전환 효과 없이 바꾼다 — 메뉴가 제자리에 있어야 알약이 튕겨 가는 것이 보인다.
     GetPage(
       name: AppRoutes.guardianDashboard,
       page: () => const GuardianDashboardPage(),
       binding: GuardianDashboardBinding(),
+      transition: Transition.noTransition,
+      transitionDuration: Duration.zero,
     ),
     GetPage(
       name: AppRoutes.guardianAddSubject,
@@ -71,6 +71,8 @@ class AppPages {
       name: AppRoutes.guardianNotifications,
       page: () => const GuardianNotificationsPage(),
       binding: GuardianNotificationsBinding(),
+      transition: Transition.noTransition,
+      transitionDuration: Duration.zero,
     ),
     GetPage(
       name: AppRoutes.guardianNotificationSettings,
@@ -81,16 +83,30 @@ class AppPages {
       name: AppRoutes.guardianSettings,
       page: () => const GuardianSettingsPage(),
       binding: GuardianSettingsBinding(),
+      transition: Transition.noTransition,
+      transitionDuration: Duration.zero,
     ),
     GetPage(
       name: AppRoutes.guardianConnectionManagement,
       page: () => const GuardianConnectionManagementPage(),
       binding: GuardianConnectionManagementBinding(),
+      transition: Transition.noTransition,
+      transitionDuration: Duration.zero,
     ),
     GetPage(
       name: AppRoutes.guardianEmergencyMap,
       page: () => const GuardianEmergencyMapPage(),
       binding: GuardianEmergencyMapBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.selfCareSetup,
+      page: () => const SelfCareSetupPage(),
+      binding: SelfCareSetupBinding(),
+    ),
+    GetPage(
+      name: AppRoutes.selfCareEdit,
+      page: () => const SelfCareEditPage(),
+      binding: SelfCareEditBinding(),
     ),
   ];
 }

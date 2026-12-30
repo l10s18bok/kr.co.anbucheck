@@ -24,6 +24,11 @@ enum SharedStore {
     // ⚠️ 옛 `nse_delivered_location_hint`는 내보내지 않는다 — App Group에 남은 옛 값을 확장이 읽지 않게.
     "nse_delivered_action", "nse_delivered_action_hint_ios",
     "offline_alarm_title", "offline_alarm_body",
+    // 지금 내 안부를 받을 사람이 없을 때 "전달 완료" 자리에 띄우는 안내(확장·AppDelegate, 2026-12-18).
+    "nse_no_receiver_title", "nse_no_receiver_body",
+    // 나를 위한 안부 — 매일 묻는 알림의 [괜찮아요] 버튼과 결과 알림. `locale`은 서버에 같은 언어의 문구를 달라고 할 때 쓴다.
+    "self_care_ok_action", "self_care_ok_hint_ios", "self_care_ok_done_title", "self_care_ok_done_body",
+    "self_care_ok_failed_title", "self_care_ok_failed_body", "locale",
   ]
 
   private static var group: UserDefaults? { HeartbeatStore.group }
@@ -75,7 +80,7 @@ enum SharedStore {
         g.set(v, forKey: HeartbeatStore.K.textPrefix + key)
       }
     }
-    registerReceiptCategory()
+    registerCategories()
   }
 
   /// 전달 완료 영수증 카테고리 id — 확장(`NotificationService`)이 영수증에 이 카테고리를 단다.
@@ -83,23 +88,41 @@ enum SharedStore {
   /// [📍 위치 전달하기] 버튼 id — Dart `LocalAlarmService.shareLocationActionId`와 같아야 한다.
   static let shareLocationActionId = "anbu_share_location"
 
-  /// 영수증 버튼 카테고리를 등록한다(2026-12-11). 알림을 길게 누르면 [📍 위치 전달하기]가 나온다.
+  /// 매일 묻는 알림의 [괜찮아요] 버튼 id — 처리는 `SelfCareOkButton`.
+  static let selfCareOkActionId = "anbu_self_care_ok"
+
+  /// 알림 버튼 묶음을 모두 등록한다.
+  /// ⚠️ `setNotificationCategories`는 **전체를 바꾼다**. 새 묶음이 생기면 반드시 여기에 함께 넣을 것
+  /// (flutter_local_notifications는 Dart에서 카테고리를 넘길 때만 등록한다 — 지금은 넘기지 않는다).
+  private static func registerCategories() {
+    let categories = [receiptCategory(), selfCareCategory()].compactMap { $0 }
+    guard !categories.isEmpty else { return }
+    UNUserNotificationCenter.current().setNotificationCategories(Set(categories))
+  }
+
+  /// 나를 위한 안부의 [괜찮아요]. `.foreground`를 넣지 않는다 — **앱을 열지 않고** 서버에 전하는 것이 목적이다.
+  private static func selfCareCategory() -> UNNotificationCategory? {
+    let title = HeartbeatStore.text("self_care_ok_action", fallback: "")
+    guard !title.isEmpty else { return nil }
+    let action = UNNotificationAction(identifier: selfCareOkActionId, title: title, options: [])
+    return UNNotificationCategory(
+      identifier: HeartbeatStore.selfCareCategoryId, actions: [action], intentIdentifiers: [], options: [])
+  }
+
+  /// 영수증 버튼 카테고리(2026-12-11). 알림을 길게 누르면 [📍 위치 전달하기]가 나온다.
   ///
   /// export 때마다 다시 등록한다 — 버튼 글자는 등록 시점의 번역 캐시라, 언어를 바꾼 뒤에도 따라가게.
   /// `.foreground`: 앱을 화면에 띄운 뒤 위치를 얻는다(백그라운드 위치를 쓰지 않는다 — CLAUDE.md).
   /// 글자가 아직 캐시되지 않았으면 등록하지 않는다 — 확장도 그때는 카테고리를 달지 않는다.
-  /// ⚠️ `setNotificationCategories`는 **전체를 바꾼다**. 앱에 다른 카테고리가 생기면 여기서 함께 등록할 것
-  /// (flutter_local_notifications는 Dart에서 카테고리를 넘길 때만 등록한다 — 지금은 넘기지 않는다).
-  private static func registerReceiptCategory() {
+  private static func receiptCategory() -> UNNotificationCategory? {
     let title = HeartbeatStore.text("nse_delivered_action", fallback: "")
-    guard !title.isEmpty else { return }
+    guard !title.isEmpty else { return nil }
     let action = UNNotificationAction(
       identifier: shareLocationActionId, title: title, options: [.foreground])
     // ⚠️ options에 `.customDismissAction`을 넣지 말 것 — 넣으면 밀어서 지운 것도 앱에 와서
     // `AppDelegate.repostReceiptIfNeeded`가 되살린다(사용자가 못 지우는 알림이 된다).
-    let category = UNNotificationCategory(
+    return UNNotificationCategory(
       identifier: receiptCategoryId, actions: [action], intentIdentifiers: [], options: [])
-    UNUserNotificationCenter.current().setNotificationCategories([category])
   }
 
   // MARK: - 확장 → 앱

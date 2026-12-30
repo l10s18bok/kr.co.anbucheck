@@ -406,7 +406,7 @@ class _OutlineButton extends StatelessWidget {
   const _OutlineButton({
     required this.icon,
     required this.label,
-    required this.description,
+    this.description,
     required this.colors,
     required this.accent,
     required this.enabled,
@@ -419,7 +419,9 @@ class _OutlineButton extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final String description;
+
+  /// null이면 이름 한 줄만
+  final String? description;
 
   /// 테두리 그라데이션 색
   final List<Color> colors;
@@ -483,14 +485,16 @@ class _OutlineButton extends StatelessWidget {
                             fw: FontWeight.w800,
                           ),
                         ),
-                        SizedBox(height: 1.h),
-                        OneLineText(
-                          description,
-                          style: AppTextTheme.labelSmall(
-                            color: off ? AppColors.textTertiary : AppColors.onSurfaceVariant,
-                            fw: FontWeight.w600,
+                        if (description != null) ...[
+                          SizedBox(height: 1.h),
+                          OneLineText(
+                            description!,
+                            style: AppTextTheme.labelSmall(
+                              color: off ? AppColors.textTertiary : AppColors.onSurfaceVariant,
+                              fw: FontWeight.w600,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -579,11 +583,20 @@ class _SchedulePill extends StatelessWidget {
 // ── 안전 보고 ─────────────────────────────────────────────────────────────
 
 class PulseActionButton extends StatefulWidget {
-  const PulseActionButton({super.key, required this.isReporting, required this.enabled, required this.onPressed});
+  const PulseActionButton({
+    super.key,
+    required this.isReporting,
+    required this.enabled,
+    required this.onPressed,
+    this.description,
+  });
 
   final bool isReporting;
   final bool enabled;
   final VoidCallback onPressed;
+
+  /// 설명 한 줄 — 주지 않으면 보호자에게 전한다는 문구
+  final String? description;
 
   @override
   State<PulseActionButton> createState() => _PulseActionButtonState();
@@ -596,7 +609,7 @@ class _PulseActionButtonState extends State<PulseActionButton> {
     return _OutlineButton(
         icon: Icons.verified_user_rounded,
         label: widget.isReporting ? 'subject_home_report_loading'.tr : 'subject_home_report_button'.tr,
-        description: 'subject_home_report_desc'.tr,
+        description: widget.description ?? 'subject_home_report_desc'.tr,
         colors: dark ? const [Color(0xFF5ED6C4), Color(0xFF1FB39A)] : const [Color(0xFF00695C), Color(0xFF26B59C)],
         accent: _OrbitColors.teal,
         enabled: widget.enabled,
@@ -636,6 +649,30 @@ class SosActionButton extends StatelessWidget {
   }
 }
 
+// ── 저장된 메시지 보내기(나를 위한 안부만 쓸 때 긴급 버튼 자리) ─────────────────
+
+class MessageActionButton extends StatelessWidget {
+  const MessageActionButton({super.key, required this.enabled, required this.onPressed});
+
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppColors.isDark;
+    return _OutlineButton(
+      icon: Icons.mail_outline_rounded,
+      label: 'self_care_send_button'.tr,
+      colors: dark ? const [Color(0xFF9FB0FF), Color(0xFF6C7FE0)] : const [Color(0xFF33439F), Color(0xFF5F73D8)],
+      accent: GuardianPalette.accent,
+      enabled: enabled,
+      onPressed: onPressed,
+      radius: 18.r,
+      minHeight: 56.h,
+      borderWidth: PaperStyle.lineStrong,
+    );
+  }
+}
 
 /// 한 줄 글자 — 칸보다 길면 줄바꿈·말줄임 대신 **글자 크기만 줄여** 한 줄에 맞춘다(2026-12-12).
 /// 모든 언어가 한국어와 같은 디자인(줄 수·상자 높이)을 갖게 하려는 것이다.

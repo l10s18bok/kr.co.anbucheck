@@ -11,19 +11,23 @@ import 'package:anbucheck/app/core/base/base_controller.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/core/utils/time_utils.dart';
+import 'package:anbucheck/app/core/utils/no_receiver_store.dart';
 import 'package:anbucheck/app/core/mixins/heartbeat_schedule_mixin.dart';
+import 'package:anbucheck/app/core/services/app_open_service.dart';
 import 'package:anbucheck/app/core/services/fcm_service.dart';
 import 'package:anbucheck/app/core/services/guardian_subject_service.dart';
 import 'package:anbucheck/app/core/services/heartbeat_service.dart';
 import 'package:anbucheck/app/core/services/heartbeat_worker_service.dart';
 import 'package:anbucheck/app/core/services/local_alarm_service.dart';
 import 'package:anbucheck/app/core/services/location_share_service.dart';
+import 'package:anbucheck/app/core/services/self_care_service.dart';
 import 'package:anbucheck/app/core/services/subscription_service.dart';
 import 'package:anbucheck/app/data/datasources/local/heartbeat_lock_datasource.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/device_remote_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/subject_remote_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/user_remote_datasource.dart';
+import 'package:anbucheck/app/domain/entities/self_care_entity.dart';
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_role.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
 import 'package:anbucheck/app/core/utils/number_text.dart';
@@ -84,6 +88,19 @@ class GuardianDashboardController extends BaseController
   final isAlsoSubject = false.obs;
   final inviteCode = ''.obs;
   final guardianCount = 0.obs;
+
+  /// 지금 알림을 받을 수 있는(무료 체험·구독 중인) 보호자 수. null = 서버가 알려 주지 않음(모름).
+  final reachableGuardianCount = RxnInt();
+
+  /// 본인 구독은 끝났지만 **결제한 보호자 덕에 내 안부가 계속 전해지고**, 내가 지켜보는 사람도 없으며, 나를 위한 안부도
+  /// 쓰지 않는다 — 만료 카드를 감춘다(2026-12-18). 이 사람에게는 구독이 끝나 달라지는 것이 없다.
+  /// 나를 위한 안부를 쓰면 내 구독이 끝날 때 멈추므로 카드를 보인다. 서버의 만료 당일 알림을 건너뛰는 조건
+  /// (`services/no_receiver.py` `notify_subscription_ended`)과 같은 기준이다.
+  bool get coveredByPayingGuardian =>
+      isAlsoSubject.value &&
+      (reachableGuardianCount.value ?? 0) > 0 &&
+      subjects.isEmpty &&
+      !_selfCare.isRegistered;
   final isEnabling = false.obs;
 
   // ── G+S heartbeat 보고 상태 (SafetyCode 카드가 Obx로 구독) ──
@@ -108,6 +125,7 @@ class GuardianDashboardController extends BaseController
 
   final _svc = Get.find<GuardianSubjectService>();
   final _sub = Get.find<SubscriptionService>();
+  final _selfCare = Get.find<SelfCareService>();
   final _tokenDs = TokenLocalDatasource();
   final _userDs = UserRemoteDatasource();
 
@@ -122,8 +140,15 @@ class GuardianDashboardController extends BaseController
     // /subjects는 정상 호출(연결관리와 공유)해 실제값이 캐시에 있으므로, 재구독 시
     // 재매핑만으로 즉시 해제(네트워크 불필요). 30일 차트 캐시는 잠금/해제 경계에서
     // 비워 다음 오픈 시 올바른 값(0 또는 실제)을 받게 한다. **표시 전용 — heartbeat 무관**.
+    // 내 카드(나를 위한 안부)는 서비스 목록에 없고 여기서만 합친다.
+    ever(_selfCare.entity, (_) => _mapSubjects());
+    ever(inviteCode, (_) {
+      if (_selfCare.isRegistered) _mapSubjects();
+    });
+    if (_selfCare.isRegistered) _mapSubjects();
     ever(_sub.isActive, (active) {
       monthlyStepsCache.clear();
+      unawaited(_selfCare.load()); // 만료되면 서버가 나를 위한 안부도 멈추고, 구독하면 다시 시작한다
       if (active) {
         _loadSubjects(force: true); // 최신 실제값 확보 + 재매핑
       } else {
@@ -133,6 +158,9 @@ class GuardianDashboardController extends BaseController
     _loadSubjectsAndSubscription();
     _loadSubjectState();
     _initGuardianSubjectMode();
+    unawaited(_selfCare.confirmIfNeeded());
+    // 앱이 새로 켜졌다 — 인증번호를 받으러 간 사이 정리됐으면 번호 칸으로 데려간다
+    unawaited(_selfCare.resumeEmailCodeIfPending());
   }
 
   /// 탈퇴 후 같은 실행에서 재가입해 대시보드에 다시 들어올 때 — permanent라 [onInit]이 다시 돌지
@@ -141,6 +169,7 @@ class GuardianDashboardController extends BaseController
     _loadSubjectsAndSubscription(force: true);
     _loadSubjectState();
     _initGuardianSubjectMode();
+    unawaited(_selfCare.confirmIfNeeded());
   }
 
   /// 앱이 포그라운드로 복귀 — 대상자 목록 갱신 + G+S heartbeat 재확인
@@ -149,6 +178,7 @@ class GuardianDashboardController extends BaseController
     super.onResumed();
     _loadSubjectsAndSubscription(force: true);
     _resumeGuardianSubjectMode();
+    unawaited(_selfCare.confirmIfNeeded());
   }
 
   /// onInit 진입 시: G+S 스케줄 동기화 후 heartbeat 미전송 체크
@@ -178,6 +208,7 @@ class GuardianDashboardController extends BaseController
 
   /// FCM이 gs_deadman 로컬 알림 탭 시 호출 (이미 스택에 있을 때)
   Future<void> refreshAndSend() async {
+    unawaited(_selfCare.confirmIfNeeded());
     final isAls = await _tokenDs.getIsAlsoSubject();
     if (!isAls) return;
     await loadScheduleFromLocal();
@@ -191,6 +222,8 @@ class GuardianDashboardController extends BaseController
   Future<void> _sendAndConsumeSafetyNetDialog() async {
     await _reloadHeartbeatState();
     await _checkAndSendHeartbeat();
+    // 안부를 보냈든 이미 보낸 날이든, 남아 있는 보호자 경고는 앱을 연 것만으로 풀린다(서버가 판단).
+    unawaited(AppOpenService.report());
     // 잔존 subject_safety_net 알림 정리 (Android 전용, iOS no-op) — WorkManager
     // 백그라운드 실행에서 이 정리가 실패했을 가능성에 대비한 포그라운드 안전망.
     // `_checkAndSendHeartbeat` 성공 여부와 무관하게 독립적으로 시도한다: 예약시각
@@ -209,6 +242,7 @@ class GuardianDashboardController extends BaseController
   /// [FcmService.pendingReportedTime]을 캡처해 두었으므로, 전송 스킵 시에도 다이얼로그는
   /// "이미 @priorTime에 전달됨"으로 정확히 안내된다.
   Future<void> refreshAndForceSend() async {
+    unawaited(_selfCare.confirmIfNeeded());
     final isAls = await _tokenDs.getIsAlsoSubject();
     if (!isAls) return;
     await loadScheduleFromLocal();
@@ -217,6 +251,7 @@ class GuardianDashboardController extends BaseController
       await HeartbeatService().execute(manual: true, isInteractiveAtTrigger: true);
       await _reloadHeartbeatState();
     }
+    unawaited(AppOpenService.report());
     FcmService.consumeSafetyNetHighlightIfPending(
         ok: isReportedToday || isScheduleInFuture);
     // 안부 알림 탭으로 들어왔으면 위치 공유(전달 완료 → 바로 / 미전송 → 물어본 뒤). 안부 재확인 뒤에 둔다.
@@ -321,6 +356,7 @@ class GuardianDashboardController extends BaseController
       await _tokenDs.saveHeartbeatSchedule(hour, minute);
       await _sub.set(subscriptionActive);
       guardianCount.value = count;
+      reachableGuardianCount.value = data['reachable_guardian_count'] as int?;
       applySchedule(hour, minute);
       // G+S 본인의 걸음수 공개 여부(시각 설정 창의 스위치) — 표시용 캐시. 예약과 무관하다.
       await applyShareStepsFromDevice(data);
@@ -392,7 +428,10 @@ class GuardianDashboardController extends BaseController
     final locked = !_sub.isActive.value;
     const alertOrder = ['urgent', 'warning', 'caution', 'info', 'normal'];
     final userOrder = _svc.orderIndex;
-    subjects.value = _svc.subjects.map((s) => SubjectStatus(
+    final me = _myStatus();
+    subjects.value = [
+      if (me != null) me,
+      ..._svc.subjects.map((s) => SubjectStatus(
           guardianId: s.guardianId,
           userId: s.userId,
           inviteCode: s.inviteCode,
@@ -409,21 +448,56 @@ class GuardianDashboardController extends BaseController
           isDifferentTimezone: s.isDifferentTimezone,
           shareSteps: s.shareSteps,
           masked: locked,
-        )).toList()
+        )),
+    ]
       ..sort((a, b) {
         final ai = alertOrder.indexOf(a.alertLevel);
         final bi = alertOrder.indexOf(b.alertLevel);
         final levelCmp = (ai < 0 ? alertOrder.length : ai)
             .compareTo(bi < 0 ? alertOrder.length : bi);
         if (levelCmp != 0) return levelCmp;
-        final auo = userOrder[a.inviteCode] ?? 1 << 30;
-        final buo = userOrder[b.inviteCode] ?? 1 << 30;
+        // 내 카드는 순서를 정한 적이 없으면 맨 앞
+        final auo = userOrder[a.inviteCode] ?? (a.isSelf ? -1 : 1 << 30);
+        final buo = userOrder[b.inviteCode] ?? (b.isSelf ? -1 : 1 << 30);
         return auo.compareTo(buo);
       });
     // 대상자가 줄어 인덱스가 범위를 벗어나면 마지막 카드로 맞춘다 — 벗어난 채면 어느 카드도
     // "현재 카드"가 아니어서 애니메이션이 모두 멈춘다.
     final maxIndex = subjects.isEmpty ? 0 : subjects.length - 1;
     if (currentCardIndex.value > maxIndex) onCardPageChanged(maxIndex);
+  }
+
+  /// 내 카드(나를 위한 안부). 등록하지 않았으면 null.
+  SubjectStatus? _myStatus() {
+    final me = _selfCare.entity.value;
+    if (me == null || !me.isRegistered) return null;
+    // 구독이 끝난 순간과 서버의 "멈춤" 응답 사이에 틈이 있다 — 그 사이에도 챙기는 중으로 보이지 않게 한다.
+    final stopped = me.status == SelfCareStatus.stopped || !_sub.isActive.value;
+    final paused = me.status == SelfCareStatus.paused;
+    final halted = stopped || paused;
+    return SubjectStatus(
+      guardianId: -1,
+      userId: -1,
+      inviteCode: inviteCode.value.isEmpty ? myStepsCacheKey : inviteCode.value,
+      alias: _selfCare.displayName,
+      alertLevel: (halted || me.level == 'info') ? 'normal' : me.level,
+      lastCheck: halted ? '' : _formatLastSeen(me.lastSeen?.toIso8601String()),
+      batteryLevel: halted ? null : me.batteryLevel,
+      weeklySteps: halted ? const [] : me.weeklySteps,
+      // 걸음수 공개 설정은 다른 사람에게 보여 줄지만 정한다 — 내 화면에는 언제나 내 그래프를 보여 준다.
+      shareSteps: !halted,
+      isSelf: true,
+      canSendMessage: !me.isSolo,
+      haltedText: !halted
+          ? null
+          : stopped
+              ? switch (me.stopReason) {
+                  SelfCareStopReason.trial => 'self_care_stopped_trial'.tr,
+                  SelfCareStopReason.subscription => 'self_care_stopped_subscription'.tr,
+                  null => '',
+                }
+              : 'self_care_menu_paused'.tr,
+    );
   }
 
   /// 차트 다이얼로그 오픈 전 30일 데이터 확보.
@@ -527,6 +601,8 @@ class GuardianDashboardController extends BaseController
   }
 
   Future<bool> loadMonthlyStepsIfNeeded(SubjectStatus s) async {
+    // 내 카드는 [내 걸음수]와 같은 데이터다(지금까지의 걸음수를 올린 뒤 30일을 받는다).
+    if (s.isSelf) return syncMyStepsAndLoad();
     // 구독 만료 시: 30일 상세 차트도 걸음수 전부 0으로(서버 호출 없이). 7일 그래프
     // 마스킹과 일관. 재구독 시 ever(isActive)가 캐시를 비워 다음 오픈에 실제값 재조회.
     if (!_sub.isActive.value) {
@@ -570,6 +646,11 @@ class GuardianDashboardController extends BaseController
   /// 안전확인 완료 처리 — 서버 경고 클리어 후 로컬 상태 갱신
   Future<void> confirmSafety(String inviteCode, String nickname) async {
     clearHighlight();
+    // 내 카드의 [안전확인 완료] = 내가 괜찮다고 확인
+    if (_selfCare.isActive && (inviteCode == this.inviteCode.value || inviteCode == myStepsCacheKey)) {
+      await _selfCare.confirm(fromTap: true);
+      return;
+    }
     try {
       await _svc.clearAlerts(inviteCode);
       AppSnackbar.show(
@@ -586,7 +667,23 @@ class GuardianDashboardController extends BaseController
   Future<void> refresh() async {
     await _svc.refresh();
     await _loadSubjects();
+    await _selfCare.load();
   }
+
+  /// 대상자 목록을 아직 받지 못해 "없음"인지 알 수 없는가 — 이때 제목은 자리만 비워 둔다.
+  bool get isSubjectListPending => subjects.isEmpty && !_svc.hasLoaded.value;
+
+  /// 한 명도 등록하지 않은 사람에게 홈에서 "나를 위한 안부"를 권할지 — 한 명이라도 있으면(나 포함) 보이지 않는다.
+  /// 목록을 받기 전에는 보이지 않는다 — 앱을 켤 때 빈 목록 탓에 대상자가 있는 사람에게도 잠깐 떴다(2026-12-19).
+  bool get showSelfCareIntro =>
+      _selfCare.isSupported && !_selfCare.isRegistered && _svc.hasLoaded.value && subjects.isEmpty;
+
+  Future<void> goToSelfCareSetup() async {
+    await AppNav.toNamed<void>(AppRoutes.selfCareSetup);
+  }
+
+  /// 내 카드의 [저장된 메시지 보내기]
+  Future<void> sendSelfCareMessage() => _selfCare.askAndSendMessage();
 
   /// 대상자 추가 페이지로 이동 — 연결 완료 시 목록 즉시 갱신
   Future<void> goToAddSubject() async {
@@ -600,9 +697,31 @@ class GuardianDashboardController extends BaseController
   // ── G+S 활성화 ──
 
   Future<void> enableSubjectFeature() async {
+    if (isEnabling.value) return;
+    if (!await _activateSubject()) {
+      AppSnackbar.show('common_error'.tr, 'gs_enable_failed'.tr,
+          position: SnackPosition.TOP);
+      return;
+    }
+    AppSnackbar.show('', 'gs_enabled_message'.tr,
+        position: SnackPosition.TOP,
+        duration: const Duration(seconds: 2));
+
+    goToSafetyCode();
+  }
+
+  /// 내 안부 보내기(G+S)가 켜져 있게 한다 — "나를 위한 안부"를 시작할 때 쓴다. 화면 이동·안내는 하지 않는다.
+  Future<bool> ensureSubjectFeature() async {
+    if (await _tokenDs.getIsAlsoSubject()) return true;
+    return _activateSubject(waitFirstSend: false);
+  }
+
+  /// [waitFirstSend]가 false면 첫 안부 전송을 뒤에서 하게 두고 바로 돌아온다 — 통신이 나쁘면 재시도까지
+  /// 수십 초가 걸리는데, 나를 위한 안부 등록은 그 결과와 상관이 없다(실패하면 원래대로 다시 보낸다).
+  Future<bool> _activateSubject({bool waitFirstSend = true}) async {
     // 재진입 가드: G+S 토글 더블탭 시 enable-subject가 두 번 발사되어
     // 서버가 invite_code를 재발급하면서 첫 응답이 stale해지는 이슈 방지
-    if (isEnabling.value) return;
+    if (isEnabling.value) return false;
     isEnabling.value = true;
     try {
       // Lazy Permission — 걸음수·위치 권한은 G+S 활성화 시점에 요청한다.
@@ -630,7 +749,7 @@ class GuardianDashboardController extends BaseController
       }
 
       final deviceToken = await _tokenDs.getDeviceToken();
-      if (deviceToken == null) return;
+      if (deviceToken == null) return false;
       final result = await _userDs.enableSubject(deviceToken);
       final code = result['invite_code'] as String;
       final hour = result['heartbeat_hour'] as int? ?? 18;
@@ -657,31 +776,67 @@ class GuardianDashboardController extends BaseController
 
       // 첫 heartbeat 즉시 전송 — HeartbeatService 내부 dedup으로 중복 전송 방지
       // G+S 활성화는 사용자가 직접 버튼을 탭한 결과이므로 interactive=true 확정.
-      try {
-        await HeartbeatService().execute(isInteractiveAtTrigger: true);
-      } catch (_) {}
-      // 전송 결과를 로컬 Rx에 반영 (SafetyCode 카드가 즉시 보고 상태로 전환)
-      await _reloadHeartbeatState();
-
-      AppSnackbar.show('', 'gs_enabled_message'.tr,
-          position: SnackPosition.TOP,
-          duration: const Duration(seconds: 2));
-
-      goToSafetyCode();
-    } catch (e) {
-      AppSnackbar.show('common_error'.tr, 'gs_enable_failed'.tr,
-          position: SnackPosition.TOP);
+      final firstSend = _sendFirstHeartbeat();
+      if (waitFirstSend) await firstSend;
+      return true;
+    } catch (_) {
+      return false;
     } finally {
       isEnabling.value = false;
     }
   }
 
+  Future<void> _sendFirstHeartbeat() async {
+    try {
+      await HeartbeatService().execute(isInteractiveAtTrigger: true);
+      // 전송 결과를 로컬 Rx에 반영 (SafetyCode 카드가 즉시 보고 상태로 전환)
+      await _reloadHeartbeatState();
+    } catch (_) {}
+  }
+
   // ── G+S 해제 ──
 
-  Future<void> disableSubjectFeature() async {
+  /// 내 안전 코드 화면의 [안전 코드 삭제] — 확인 창을 띄우고, 누르면 대상자 기능을 끈다. 끄면 true.
+  ///
+  /// 창에는 **해당하는 줄만** 보인다(2026-12-18 사용자 결정): 나를 지켜보는 보호자가 있으면 연결이 끊기고 해제 알림이
+  /// 간다는 줄(수에는 구독이 끝난 보호자도 넣는다 — 그 연결도 끊긴다), 나를 위한 안부를 등록했으면(멈춤 포함) 그만둔다는
+  /// 줄, 그리고 언제나 다시 만들면 새 번호라는 줄(보호자가 있으면 다시 연결해야 한다는 말을 붙인다).
+  Future<bool> confirmDeleteSafetyCode() async {
+    final guardians = guardianCount.value;
+    final lines = <String>[
+      if (guardians > 0)
+        'gs_delete_line_guardians'.trParams({'count': '$guardians'}),
+      if (_selfCare.isRegistered)
+        (_selfCare.entity.value?.isSolo ?? false)
+            ? 'gs_delete_line_self_care_solo'.tr
+            : 'gs_delete_line_self_care'.tr,
+      guardians > 0
+          ? 'gs_delete_line_new_code_reconnect'.tr
+          : 'gs_delete_line_new_code'.tr,
+    ];
+    final ok = await AppDialog.show<bool>(
+      GlassAlertDialog(
+        tone: GlowTone.danger,
+        title: Text('gs_disable_dialog_title'.tr),
+        content: Text(lines.map((l) => '· $l').join('\n')),
+        actions: [
+          TextButton(
+              onPressed: () => Get.back(result: false),
+              child: Text('common_cancel'.tr)),
+          TextButton(
+              onPressed: () => Get.back(result: true),
+              child: Text('gs_disable_confirm'.tr)),
+        ],
+      ),
+    );
+    if (ok != true) return false;
+    return disableSubjectFeature();
+  }
+
+  Future<bool> disableSubjectFeature() async {
     try {
       final deviceToken = await _tokenDs.getDeviceToken();
-      if (deviceToken == null) return;
+      if (deviceToken == null) return false;
       await _userDs.disableSubject(deviceToken);
 
       // **순서 중요 (race 차단)**: save를 cancel보다 먼저.
@@ -696,6 +851,8 @@ class GuardianDashboardController extends BaseController
         await HeartbeatWorkerService.cancel();
       }
       await LocalAlarmService.cancel();
+      // 내 안부를 보내지 않으니 "받을 사람 없음"도 비운다 — 다시 만들면 첫 안부 응답이 새로 적는다.
+      await NoReceiverStore.clear();
 
       // G+S 재활성화 시 이전 락이 남아있으면 첫 heartbeat가 스킵될 수 있음
       await HeartbeatLockDatasource().clearAll();
@@ -703,15 +860,20 @@ class GuardianDashboardController extends BaseController
       isAlsoSubject.value = false;
       inviteCode.value = '';
       guardianCount.value = 0;
+      reachableGuardianCount.value = null;
+      // 내 안부를 보내지 않으면 나를 위한 안부도 이어갈 수 없어 서버가 함께 지운다
+      unawaited(_selfCare.load());
       _lastHeartbeatDate.value = '';
       _lastHeartbeatTime.value = '';
 
       AppSnackbar.show('', 'gs_disabled_message'.tr,
           position: SnackPosition.TOP,
           duration: const Duration(seconds: 2));
+      return true;
     } catch (e) {
       AppSnackbar.show('common_error'.tr, 'gs_disable_failed'.tr,
           position: SnackPosition.TOP);
+      return false;
     }
   }
 
@@ -736,18 +898,20 @@ class GuardianDashboardController extends BaseController
         'heartbeat_minute': heartbeatMinute.value,
         'subscription_active': isSubscriptionActive.value,
         'guardian_count': guardianCount.value,
+        'reachable_guardian_count': reachableGuardianCount.value,
       },
     });
   }
 
   /// 탈퇴 시 Dashboard Rx 상태 초기화 — Dashboard는 permanent로 등록되어
-  /// Get.offAllNamed(modeSelect) 이후에도 인스턴스가 살아있으므로, 재가입 시
+  /// 탈퇴 후 `FirstRunEntry.start()`로 처음 화면에 돌아가도 인스턴스가 살아있으므로, 재가입 시
   /// 이전 G+S 상태가 남아있지 않도록 명시적으로 리셋한다.
   /// ([cancelHeartbeatSchedules]는 WorkManager/LocalAlarm 취소만 담당)
   void resetSubjectState() {
     isAlsoSubject.value = false;
     inviteCode.value = '';
     guardianCount.value = 0;
+    reachableGuardianCount.value = null;
     _lastHeartbeatDate.value = '';
     _lastHeartbeatTime.value = '';
     // 탈퇴/재설정 — 영속값은 TokenLocalDatasource.clear()가 false로 저장하므로
@@ -782,6 +946,17 @@ class SubjectStatus {
   /// 기지개가 실제 판정처럼 보이므로, 이때는 등급과 무관하게 "수집 중" 발자국만 그린다.
   final bool masked;
 
+  /// 내 카드(나를 위한 안부)인가 — 전화 대신 저장된 메시지를 보내고, [안전확인 완료]는 내가 나를 확인한다.
+  final bool isSelf;
+
+  /// 내 카드에 [저장된 메시지 보내기]를 두는가 — 연락받을 분 없이 쓰면 두지 않는다.
+  final bool canSendMessage;
+
+  /// 내 카드가 멈춰 있으면 그 이유 한 줄(비어 있을 수 있다). null이면 챙기는 중.
+  final String? haltedText;
+
+  bool get isHalted => haltedText != null;
+
   const SubjectStatus({
     required this.guardianId,
     required this.userId,
@@ -796,6 +971,9 @@ class SubjectStatus {
     this.isDifferentTimezone = false,
     this.shareSteps = true,
     this.masked = false,
+    this.isSelf = false,
+    this.canSendMessage = false,
+    this.haltedText,
   });
 
   bool get isNormal => alertLevel == 'normal';

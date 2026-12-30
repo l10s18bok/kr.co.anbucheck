@@ -48,6 +48,23 @@ class ApiEndpoints {
   static const String locationShare = '/api/v1/location-share';
 
   // ────────────────────────────────────────────────
+  // 나를 위한 안부(셀프케어) — 안부 보고(heartbeat)와 별개 경로
+  // ────────────────────────────────────────────────
+
+  /// GET 조회 · PUT 등록/수정 · DELETE 그만두기(저장한 내용 즉시 삭제).
+  /// 404면 서버가 아직 지원하지 않는 것 — 앱은 들어가는 곳을 모두 숨긴다.
+  static const String selfCare = '/api/v1/self-care';
+  static const String selfCareVerifyEmail = '/api/v1/self-care/verify-email';
+  static const String selfCareVerifyEmailConfirm = '/api/v1/self-care/verify-email/confirm';
+  static const String selfCareCheckEmail = '/api/v1/self-care/check-email';
+  static const String selfCarePause = '/api/v1/self-care/pause';
+  static const String selfCareResume = '/api/v1/self-care/resume';
+  static const String selfCareConfirm = '/api/v1/self-care/confirm';
+  static const String selfCareMessage = '/api/v1/self-care/message';
+  static const String selfCareTestEmail = '/api/v1/self-care/test-email';
+  static const String selfCarePreview = '/api/v1/self-care/preview';
+
+  // ────────────────────────────────────────────────
   // [보호자 전용] 대상자 연결 관리
   // ────────────────────────────────────────────────
 
@@ -154,6 +171,10 @@ class ApiEndpoints {
   /// - 서버가 값이 없는 **지난 날만** 차트 전용 기록으로 채운다(오늘·이미 값 있는 날은 건너뜀)
   /// - ⚠️ 안부 보고가 아니다 — last_seen·경고·보호자 Push를 건드리지 않는다
   static const String devicesMeStepsBackfill = '/api/v1/devices/me/steps-backfill';
+
+  /// POST /api/v1/devices/me/app-opened — 대상자가 앱을 열었다. 보호자 경고가 떠 있으면 서버가 풀고
+  /// "정상 복귀" Push를 1회 보낸다(긴급 도움 요청은 제외). ⚠️ 안부 보고가 아니다 — last_seen 불변
+  static const String devicesMeAppOpened = '/api/v1/devices/me/app-opened';
 
   /// PUT /api/v1/devices/{deviceId}/heartbeat-schedule  { heartbeat_hour, heartbeat_minute }
   /// - 대상자 전용: heartbeat 예약 시각 변경

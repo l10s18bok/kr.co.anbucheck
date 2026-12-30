@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:anbucheck/app/core/utils/notification_text_cache.dart';
+import 'package:anbucheck/app/core/utils/no_receiver_store.dart';
 
 /// 매일 반복되는 안부 확인 안전망 로컬 알림 — **iOS 전용**.
 ///
@@ -190,8 +191,12 @@ class LocalAlarmService {
   static Future<void> onIosAppSent({required bool receipt}) async {
     if (!Platform.isIOS) return;
     try {
-      await _iosNotificationChannel
-          .invokeMethod<void>('onAppSent', {'receipt': receipt});
+      // noReceiver: 지금 내 안부를 받을 사람이 없다 — 같은 자리에 "전달 완료" 대신 "오늘의 안부를 기록했습니다"
+      // (AppDelegate, 확장과 같은 모양).
+      await _iosNotificationChannel.invokeMethod<void>('onAppSent', {
+        'receipt': receipt,
+        'noReceiver': receipt && await NoReceiverStore.get(),
+      });
     } catch (e) {
       debugPrint('[LocalAlarm] iOS 전송 성공 알림 처리 실패: $e');
     }
@@ -253,8 +258,12 @@ class LocalAlarmService {
   /// 앱이 열려 2차 안전망이 전송하므로 "눌러 주시면 보호자에게 안부를 전합니다"가 그대로
   /// 참이고, 양 플랫폼이 같은 상황에서 다른 말을 할 이유가 없다. 옛 키
   /// (`notification_send_failed_title`/`_body`)는 2026-10-05 번역 파일에서 삭제됐다.
+  ///
+  /// 지금 내 안부를 받을 사람이 없으면([NoReceiverStore]) 띄우지 않는다(2026-12-18) — 서버도 +60분·+2시간 미전송
+  /// 푸시를 보내지 않는다. 보류 큐·재시도는 그대로라 다음 기회에 조용히 다시 보낸다.
   static Future<void> notifySendFailed() async {
     if (Platform.isIOS) return;
+    if (await NoReceiverStore.get()) return;
     await _ensureInitialized();
 
     final title = await NotificationTextCache.get(
@@ -317,6 +326,10 @@ class LocalAlarmService {
   /// 실패해도 던지지 않는다 — 전송 성공 경로에서 불린다(알림 권한 꺼짐 등).
   static Future<void> showDeliveredReceipt() async {
     if (!Platform.isAndroid) return;
+    // 지금 내 안부를 받을 사람이 없으면(서버 응답 `no_receiver`) 아무 알림도 띄우지 않는다(2026-12-18) — 전달하지
+    // 않았는데 전달했다고 하지 않는다. 전송 자체는 성공이라 나머지 정리는 호출부가 그대로 한다. 이미 떠 있던
+    // 영수증은 그대로 둔다(사용자가 지울 때까지 남기는 규칙).
+    if (await NoReceiverStore.get()) return;
     try {
       await _ensureInitialized();
       final title = await NotificationTextCache.get(

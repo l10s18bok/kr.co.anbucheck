@@ -10,6 +10,7 @@ import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/data/datasources/remote/device_remote_datasource.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
+import 'package:anbucheck/app/core/utils/no_receiver_store.dart';
 
 /// Heartbeat 시각 변경 기능 Mixin
 /// 대상자/보호자 컨트롤러에서 공통으로 사용
@@ -366,7 +367,12 @@ mixin HeartbeatScheduleMixin on GetxController {
         // 보류 큐로 들어가 날짜가 갱신되지 않으므로 아래 시각 변경 메시지로 폴백.
         final after = await tokenDs.getLastHeartbeatDate() ?? '';
         if (after == formatYmd(DateTime.now())) {
-          AppSnackbar.show('', 'subject_home_manual_report_sent'.tr);
+          // 받을 사람이 없으면 전했다고 하지 않는다(서버 응답 `no_receiver`) — "오늘의 안부를 기록했습니다".
+          AppSnackbar.show(
+              '',
+              await NoReceiverStore.get()
+                  ? 'nse_no_receiver_title'.tr
+                  : 'subject_home_manual_report_sent'.tr);
           return;
         }
       } catch (e, st) {

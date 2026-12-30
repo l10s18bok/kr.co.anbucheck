@@ -11,7 +11,9 @@ import 'package:anbucheck/app/core/theme/app_text_theme.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/core/utils/back_press_handler.dart';
 import 'package:anbucheck/app/core/utils/constants.dart';
+import 'package:anbucheck/app/core/widgets/groove_widgets.dart';
 import 'package:anbucheck/app/core/widgets/banner_ad_widget.dart';
+import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_actions.dart';
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_base_controller.dart';
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_role.dart';
 import 'package:anbucheck/app/modules/safety_home/controllers/subject_home_controller.dart';
@@ -21,7 +23,12 @@ import 'package:anbucheck/app/modules/safety_home/widgets/day_orbit_widgets.dart
 import 'package:anbucheck/app/modules/safety_home/widgets/fit_to_height.dart';
 import 'package:anbucheck/app/modules/safety_home/widgets/invite_code_share_card.dart';
 import 'package:anbucheck/app/modules/safety_home/widgets/location_permission_warning.dart';
+import 'package:anbucheck/app/core/utils/number_text.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
+import 'package:anbucheck/app/core/widgets/self_care_widgets.dart';
+import 'package:anbucheck/app/domain/entities/self_care_entity.dart';
+import 'package:anbucheck/app/modules/self_care_setup/views/self_care_contact_dialog.dart' show selfCareMethodName;
+import 'package:anbucheck/app/modules/safety_home/controllers/guardian_safety_code_controller.dart';
 
 /// 안전 홈 페이지 — S 모드와 G+S 모드 통합 페이지
 ///
@@ -216,12 +223,26 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
                   )),
 
               // 안전코드 공유 카드
-              FitGrow(child: Obx(() => InviteCodeShareCard(
-                    inviteCode: controller.inviteCode,
+              // 안전 코드 삭제는 보호자가 겸하는 경우(G+S)만 — 옛 대상자 전용 모드는 서버가 받지 않는다.
+              // 버튼 줄은 남는 높이를 나눌 때 세지 않는다(reserve) — 카드가 버튼이 없을 때와 같은 크기로 늘어나고
+              // 버튼은 그 안에 들어간다(2026-12-18 사용자 요청).
+              Obx(() {
+                final onDelete = switch (controller) {
+                  GuardianSafetyCodeController c => c.deleteSafetyCode,
+                  _ => null,
+                };
+                final inviteCode = controller.inviteCode;
+                return FitGrow(
+                  reserve: onDelete != null && inviteCode.isNotEmpty ? InviteCodeShareCard.deleteButtonExtent : 0,
+                  child: InviteCodeShareCard(
+                    inviteCode: inviteCode,
                     isDark: Get.find<ThemeService>().isDarkMode.value,
                     onCopy: controller.copyInviteCode,
                     onShare: controller.shareInviteCode,
-                  ))),
+                    onDelete: onDelete,
+                  ),
+                );
+              }),
 
               // 활동 권한 거부 경고 (양쪽 공통 — S 누락 위젯이 통합으로 자동 적용)
               Obx(() => ActivityPermissionWarning(
@@ -243,20 +264,38 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
                   ))),
               SizedBox(height: AppSpacing.vmd),
 
-              // 안전 보고 — 연결된 보호자가 있을 때만 활성 (구독 무관)
-              FitGrow(child: Obx(() => PulseActionButton(
-                    isReporting: controller.isReporting.value,
-                    enabled: _isReportEnabled,
-                    onPressed: controller.reportNow,
-                  ))),
-              SizedBox(height: AppSpacing.vmd),
+              // 안전 보고 — 받을 보호자가 있거나 나를 위한 안부를 쓸 때만 활성
+              FitGrow(child: Obx(() {
+                final actions = controller.actions;
+                return PulseActionButton(
+                  isReporting: controller.isReporting.value,
+                  enabled: actions.canReport,
+                  description: actions.selfOnly ? 'self_care_report_desc'.tr : null,
+                  onPressed: controller.reportNow,
+                );
+              })),
 
-              // 긴급 도움 요청 — enabled 조건 동일
-              FitGrow(child: Obx(() => SosActionButton(
-                    isSending: controller.isSendingEmergency.value,
-                    enabled: _isReportEnabled,
-                    onPressed: () => _showEmergencyConfirm(),
-                  ))),
+              // 긴급 도움 요청 — 받을 보호자가 없으면 [저장된 메시지 보내기]로 바뀌거나 꺼진다
+              FitGrow(child: Obx(() {
+                final actions = controller.actions;
+                return switch (actions.help) {
+                  SafetyHelpButton.message => Padding(
+                      padding: EdgeInsets.only(top: AppSpacing.vmd),
+                      child: MessageActionButton(
+                        enabled: actions.canHelp,
+                        onPressed: controller.selfCare.askAndSendMessage,
+                      ),
+                    ),
+                  SafetyHelpButton.emergency => Padding(
+                      padding: EdgeInsets.only(top: AppSpacing.vmd),
+                      child: SosActionButton(
+                        isSending: controller.isSendingEmergency.value,
+                        enabled: actions.canHelp,
+                        onPressed: () => _showEmergencyConfirm(),
+                      ),
+                    ),
+                };
+              })),
 
               // 위치 권한 경고 (양쪽 공통)
               Obx(() => LocationPermissionWarning(
@@ -281,16 +320,6 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
     );
   }
 
-  /// **보고/긴급** 활성화 조건 — S/G+S 공통: 연결된 보호자가 1명 이상일 때만.
-  /// 구독 만료와 무관(연결만 있으면 동작). 연결된 보호자가 없을 때만 비활성.
-  /// 화면 자체와 새로고침(pull-to-refresh)은 이 조건과 무관하게 항상 동작한다.
-  ///
-  /// 두 버튼을 막는 이유는 **거짓 안심 차단**이다 — 받을 보호자가 없는데 긴급 요청이
-  /// 나갔다고 믿게 하거나 "보호자에게 전했습니다"라고 안내하면 안 된다.
-  /// ⚠️ **시각 변경은 여기에 포함되지 않는다**(항상 활성) — 전달 동작이 아니라 설정이라
-  /// 같은 위험이 없다. 세 버튼을 다시 하나로 묶지 말 것.
-  bool get _isReportEnabled => controller.guardianCount.value > 0;
-
   // ── 다이얼로그 (공통) ──────────────────────────────────────────────
 
   void _showEmergencyConfirm() {
@@ -299,7 +328,15 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
     // 발생하지 않는다. (핸들러/Future 완료 시점 dispose는 애니메이션 프레임과 race라 실패)
     AppDialog.show(
       _EmergencyConfirmDialog(
-        onSend: (message) => controller.sendEmergency(message: message),
+        guardians: controller.receivingGuardians,
+        contacts: controller.canAlsoNotifyContact
+            ? (controller.selfCare.entity.value?.contacts.where((c) => !c.isRefused).toList() ?? const [])
+            : const [],
+        onSend: (message, {required toGuardians, required toContact}) => controller.sendEmergency(
+          message: message,
+          toGuardians: toGuardians,
+          toContact: toContact,
+        ),
       ),
     );
   }
@@ -387,31 +424,7 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           // 다크모드 전환
-                          Obx(() {
-                            final themeSvc = Get.find<ThemeService>();
-                            final isDark = themeSvc.isDarkMode.value;
-                            return ListTile(
-                              leading: Icon(
-                                isDark
-                                    ? Icons.light_mode_rounded
-                                    : Icons.dark_mode_rounded,
-                                size: 22.w,
-                                color: AppColors.onSurfaceVariant,
-                              ),
-                              title: Text(
-                                isDark
-                                    ? 'drawer_light_mode'.tr
-                                    : 'drawer_dark_mode'.tr,
-                                style: AppTextTheme.bodyLarge(),
-                              ),
-                              onTap: () {
-                                scaffoldKey.currentState?.closeDrawer();
-                                Future.delayed(
-                                    const Duration(milliseconds: 300),
-                                    themeSvc.toggle);
-                              },
-                            );
-                          }),
+                          ThemeModeTile(onClose: () => scaffoldKey.currentState?.closeDrawer()),
 
                           Divider(
                               color: AppColors.surfaceContainerHigh, height: 1),
@@ -583,9 +596,18 @@ class SafetyHomePage extends GetView<SafetyHomeBaseController> {
 /// (닫힘 애니메이션 종료 후) `dispose`되도록 한다 — 핸들러/Future 완료 시점의
 /// 즉시 dispose는 닫힘 애니메이션 프레임과 race라 "used after disposed"가 발생한다.
 class _EmergencyConfirmDialog extends StatefulWidget {
-  final void Function(String message) onSend;
+  final int guardians;
 
-  const _EmergencyConfirmDialog({required this.onSend});
+  /// 나를 위한 안부도 쓰는 사람 — 보호자와 연락받을 분 중 누구에게 보낼지 고른다.
+  /// 비어 있으면 고르지 않고 보호자에게만 보낸다.
+  final List<SelfCareContact> contacts;
+  final void Function(String message, {required bool toGuardians, required bool toContact}) onSend;
+
+  const _EmergencyConfirmDialog({
+    required this.guardians,
+    required this.contacts,
+    required this.onSend,
+  });
 
   @override
   State<_EmergencyConfirmDialog> createState() =>
@@ -595,11 +617,42 @@ class _EmergencyConfirmDialog extends StatefulWidget {
 class _EmergencyConfirmDialogState extends State<_EmergencyConfirmDialog> {
   final _msgController = TextEditingController();
 
+  // 연락받을 분은 처음에는 꺼 둔다 — 급할 때 먼저 움직일 수 있는 쪽은 보호자다.
+  bool _toGuardians = true;
+  bool _toContact = false;
+
+  bool get _canSend => _toGuardians || _toContact;
+  bool get _canChooseContact => widget.contacts.isNotEmpty;
+
+  /// 고른 방법에 맞춘 설명 — 이메일뿐이면 "메일로 전달"
+  String get _contactHow {
+    final methods = {for (final c in widget.contacts) c.method};
+    if (methods.length == 1 && methods.contains(SelfCareMethod.email)) return 'self_care_sos_by_mail'.tr;
+    return 'self_care_sos_by_methods'.trParams({
+      'methods': [for (final m in SelfCareMethod.values) if (methods.contains(m)) selfCareMethodName(m)].join('·'),
+    });
+  }
+
   @override
   void dispose() {
     _msgController.dispose();
     super.dispose();
   }
+
+  Widget _receiver(String title, String how, bool checked, VoidCallback onTap) => Padding(
+        padding: EdgeInsets.only(top: 8.h),
+        child: SelfCareCheckRow(
+          checked: checked,
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppTextTheme.bodyMedium(color: GlassColors.title, fw: FontWeight.w700)),
+              Text(how, style: AppTextTheme.bodySmall(color: GlassColors.body)),
+            ],
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -618,9 +671,25 @@ class _EmergencyConfirmDialogState extends State<_EmergencyConfirmDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'subject_home_emergency_confirm_body'.tr,
+              _canChooseContact
+                  ? 'self_care_sos_who'.tr
+                  : 'subject_home_emergency_confirm_body'.tr,
               style: AppTextTheme.bodyMedium(color: GlassColors.body),
             ),
+            if (_canChooseContact) ...[
+              _receiver(
+                NumberText.tr('self_care_sos_guardians', 'count', widget.guardians),
+                'self_care_sos_by_push'.tr,
+                _toGuardians,
+                () => setState(() => _toGuardians = !_toGuardians),
+              ),
+              _receiver(
+                'self_care_contact'.tr,
+                _contactHow,
+                _toContact,
+                () => setState(() => _toContact = !_toContact),
+              ),
+            ],
             SizedBox(height: AppSpacing.vmd),
             TextField(
               controller: _msgController,
@@ -649,11 +718,13 @@ class _EmergencyConfirmDialogState extends State<_EmergencyConfirmDialog> {
           ),
         ),
         TextButton(
-          onPressed: () {
-            final message = _msgController.text;
-            Get.back();
-            widget.onSend(message);
-          },
+          onPressed: !_canSend
+              ? null
+              : () {
+                  final message = _msgController.text;
+                  Get.back();
+                  widget.onSend(message, toGuardians: _toGuardians, toContact: _toContact);
+                },
           child: Text(
             'subject_home_emergency_confirm_send'.tr,
             style: AppTextTheme.bodyMedium(

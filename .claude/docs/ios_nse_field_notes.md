@@ -1860,3 +1860,19 @@ nse already-sent unlocked=N fg=Y lag=-254m type=trigger motion=N motion15=N rec=
 
 **영향 범위(지난 기간)**: G+S 기기는 대시보드가 뜰 때마다 `LocalAlarmService.schedule()` → `armOfflineFallback`이 export를
 불러 대부분 가려졌다. 확장 → 앱 흡수는 콜드 실행 때만 일어났다 — 그 때문에 생긴 중복 전송이 있었는지는 확인하지 않았다. 이 절은 실기기 재현 전이다.
+
+## 26. 나를 위한 안부의 매일 묻는 알림 — 확장이 [👌 괜찮아요] 버튼을 붙인다 (2026-12-15, 코드만·실기기 확인 전)
+
+`self_care_check`는 피기백 허용목록에 있으면서 **본문을 덧붙이는 유일한 타입**이다(`addOkButton`). 피기백은 어떤 경로로
+끝나도 `original`을 배달하므로 그 값에 안내 문장(맨 뒤)과 카테고리 `anbu_self_care`를 넣어 둔다. 서버 문구는 바꾸지 않는다.
+버튼 글자와 안내가 둘 다 캐시돼 있을 때만 붙인다.
+
+버튼을 누르면 `AppDelegate.didReceive` → `SelfCareOkButton`이 처리한다. `.foreground`가 없어 화면이 뜨지 않고, Dart·firebase로
+넘기지 않는다. 결과 알림은 같은 식별자로 1초 뒤에 올린다(영수증 다시 올리기와 같은 이유).
+
+⚠️ `setNotificationCategories`는 전체를 바꾸므로 영수증과 이 카테고리를 `SharedStore.registerCategories`에서 **함께** 등록한다.
+
+**시뮬레이터로는 확인할 수 없다**: `xcrun simctl push`는 `mutable-content: 1`이어도 확장을 실행하지 않았고(iOS 26.4, 기록 없음),
+알림을 길게 눌러 버튼을 꺼내는 것도 되지 않는다. 실제 아이폰 + 실제 푸시로 확인한다: ① 안내와 버튼이 붙는가 ② 앱을 스와이프로
+끈 상태에서 누르면 서버에 가는가 ③ 잠금화면에서 되는가 ④ 통신을 끊고 누르면 실패 알림에 버튼이 남는가 ⑤ 영수증의
+[📍 위치 전달하기]가 그대로 나오는가.

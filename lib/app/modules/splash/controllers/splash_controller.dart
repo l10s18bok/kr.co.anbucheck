@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:anbucheck/app/core/utils/app_nav.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:get/get.dart';
+import 'package:anbucheck/app/modules/guardian_notifications/controllers/guardian_notifications_controller.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tzlib;
 import 'package:anbucheck/app/core/base/base_controller.dart';
@@ -16,16 +18,22 @@ import 'package:anbucheck/app/core/network/api_client_factory.dart';
 import 'package:anbucheck/app/core/services/ad_service.dart';
 import 'package:anbucheck/app/core/services/fcm_service.dart';
 import 'package:anbucheck/app/core/services/iap_service.dart';
+import 'package:anbucheck/app/core/services/self_care_service.dart';
 import 'package:anbucheck/app/core/services/subscription_service.dart';
 import 'package:anbucheck/app/core/services/local_alarm_service.dart';
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
+import 'package:anbucheck/app/data/datasources/local/self_care_local_datasource.dart';
+import 'package:anbucheck/app/data/datasources/remote/self_care_remote_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/version_remote_datasource.dart';
+import 'package:anbucheck/app/data/repositories/self_care_repository_impl.dart';
+import 'package:anbucheck/app/domain/repositories/self_care_repository.dart';
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_role.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
 import 'package:anbucheck/firebase_options.dart';
 import 'package:anbucheck/app/core/utils/device_timezone.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 import 'package:anbucheck/app/core/widgets/update_dialog.dart';
+import 'package:anbucheck/app/core/services/first_run_entry.dart';
 
 /// Splash 컨트롤러
 /// 흐름: 네이티브 스플래시 제거 → 서비스 초기화 → 버전 체크 → 홈 or 모드 선택
@@ -37,7 +45,7 @@ class SplashController extends BaseController {
   /// 정상 경로는 _currentAppVersion()가 실제 설치된 빌드 버전을 읽는다 —
   /// 하드코딩 버전을 서버에 보내면 출시 후 DB latest_version을 올렸을 때
   /// 최신 빌드 사용자에게도 잘못된 업데이트 안내가 뜨는 footgun이 생기므로.
-  static const String _appVersionFallback = '1.3.10';
+  static const String _appVersionFallback = '2.0.0';
 
   @override
   void onInit() {
@@ -57,6 +65,10 @@ class SplashController extends BaseController {
       if (!Platform.isIOS && !Get.isRegistered<AdService>())
         Get.putAsync(() => AdService().init(), permanent: true),
     ]);
+
+    // 업데이트 전 온보딩이 예약한 무료체험 종료 로컬 알림을 지운다 — 이제 서버가 종료 당일 알림을 보낸다
+    // (2026-12-18). 예약분만 ID로 지우는 것이라 다른 예약(iOS 오프라인 폴백 등)은 건드리지 않는다.
+    unawaited(LocalAlarmService.cancelTrialEnded().catchError((_) {}));
 
     // 1. 버전 체크 (실패해도 계속 진행) — 런치 경로에 따라 분기:
     //    · heartbeat 전송 유도 알림(subject_safety_net/gs_deadman/safety_net/
@@ -125,15 +137,18 @@ class SplashController extends BaseController {
           if (guardianAlertTypes.contains(pendingFcm)) {
             // 펼친 폴더블이면 대시보드를 유지한 채 오른쪽 pane에, 아니면 기존처럼 push.
             // 어제 보낸 알림이고 오늘 목록이 비어 있을 것이면 대시보드에 머문다 —
-            // 판단은 대시보드가 원래 하는 /subjects 조회에 합류해 그 응답으로만 한다.
+            // 판단은 알림 목록 조회(최대 5초, 실패면 대시보드)로 하고, 그동안 대시보드가 먼저 보인다.
             FcmService.shouldOpenNotificationList(pendingSentAt).then((open) {
               // 기다리는 사이 사용자가 대시보드를 떠났으면 그 화면을 덮지 않는다.
               if (open && Get.currentRoute == AppRoutes.guardianDashboard) {
                 AppNav.pushFromLaunch(AppRoutes.guardianNotifications);
+              } else {
+                GuardianNotificationsController.dropHandOff();
               }
             });
           } else if (pendingFcm == 'subject_safety_net' ||
-              pendingFcm == 'heartbeat_push') {
+              pendingFcm == 'heartbeat_push' ||
+              pendingFcm == 'self_care_check') {
             // `heartbeat_push`: iOS 전달 완료 알림 본문 탭(또는 확장이 못 돈 원본)으로 kill 런치된 경우 —
             // 앱이 떠 있을 때(_routeToSafetyHome)와 같게 안부 홈으로 간다(2026-12-11 사용자 결정).
             // 위치 버튼 탭은 여기 오지 않는다(`pendingLaunchShare`) — 대시보드에 머문 채 위치만 보낸다.
@@ -144,17 +159,16 @@ class SplashController extends BaseController {
             FcmService.pendingSafetyNetDialog = true;
             Get.toNamed(AppRoutes.safetyHome,
                 arguments: {'role': HomeRole.guardianSubject});
+          } else if (pendingFcm == 'self_care_notice') {
+            AppNav.pushFromLaunch(AppRoutes.selfCareEdit);
           }
         }
       }
 
     } else {
-      // iOS는 보호자 전용 — 모드 선택 스킵, 바로 권한 화면으로 이동
-      if (Platform.isIOS) {
-        Get.offNamed(AppRoutes.permission, arguments: {'mode': 'guardian'});
-      } else {
-        Get.offNamed(AppRoutes.modeSelect);
-      }
+      // 모드 선택 화면 없음(2026-12-18) — 두 플랫폼 모두 보호자로 시작한다. 옛 대상자 재설치·G+S 재설치 확인은
+      // [FirstRunEntry]가 한다.
+      await FirstRunEntry.start(replaceAll: false);
     }
   }
 
@@ -197,6 +211,15 @@ class SplashController extends BaseController {
     // 영속값으로 init하여 만료 사용자가 콜드 스타트 시 곧바로 잠금 상태가 되게 한다.
     await Get.putAsync(() => SubscriptionService().init(), permanent: true);
 
+    // 나를 위한 안부 — 홈·연결·안전 코드 화면이 함께 쓰는 상태. 여기서는 휴대폰에 남은 마지막 값만 읽고,
+    // 서버 조회는 대시보드가 연다(스플래시를 네트워크로 늦추지 않는다).
+    final selfCareLocal = SelfCareLocalDatasource();
+    final selfCareRepo = Get.put<SelfCareRepository>(
+      SelfCareRepositoryImpl(SelfCareRemoteDatasource(_tokenDs), selfCareLocal),
+      permanent: true,
+    );
+    await Get.putAsync(() => SelfCareService(selfCareRepo, selfCareLocal).init(), permanent: true);
+
     // iOS 로컬 알림 텍스트 캐시 (백그라운드 isolate에서 .tr 사용 불가 → 캐시)
     await NotificationTextCache.cacheAll();
 
@@ -215,7 +238,7 @@ class SplashController extends BaseController {
     // 영수증 [📍 위치 전달하기] 버튼 런치 — 화면은 옮기지 않지만 위치를 보내야 하니 버전 체크로 막지 않는다.
     if (FcmService.pendingLaunchShare) return true;
     final fcm = FcmService.pendingLaunchFcmType;
-    return fcm == 'subject_safety_net' || fcm == 'heartbeat_push';
+    return fcm == 'subject_safety_net' || fcm == 'heartbeat_push' || fcm == 'self_care_check';
   }
 
   /// 알림 탭으로 런치됐는지(종류 무관) — 일반 업데이트 suppress 판정용.

@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anbucheck/app/core/network/api_client_factory.dart';
 import 'package:anbucheck/app/core/network/api_endpoints.dart';
+import 'package:anbucheck/app/core/services/app_open_service.dart';
 import 'package:anbucheck/app/core/services/fcm_service.dart';
 import 'package:anbucheck/app/core/services/heartbeat_service.dart';
 import 'package:anbucheck/app/core/services/heartbeat_worker_service.dart';
@@ -21,6 +22,7 @@ import 'package:anbucheck/app/data/datasources/remote/user_remote_datasource.dar
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_base_controller.dart';
 import 'package:anbucheck/app/modules/safety_home/controllers/safety_home_role.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
+import 'package:anbucheck/app/core/services/first_run_entry.dart';
 
 /// 대상자 모드(S) 안전 홈 컨트롤러
 ///
@@ -68,6 +70,8 @@ class SubjectHomeController extends SafetyHomeBaseController {
   Future<void> _sendAndConsumeSafetyNetDialog() async {
     await _reloadHeartbeatState();
     await _checkAndSendHeartbeat();
+    // 안부를 보냈든 이미 보낸 날이든, 남아 있는 보호자 경고는 앱을 연 것만으로 풀린다(서버가 판단).
+    unawaited(AppOpenService.report());
     FcmService.consumeSafetyNetHighlightIfPending(
         ok: isReportedToday || isScheduleInFuture);
     // 안부 알림 탭으로 들어왔으면 위치 공유(전달 완료 → 바로 / 미전송 → 물어본 뒤). 안부 재확인 뒤에 둔다.
@@ -230,6 +234,6 @@ class SubjectHomeController extends SafetyHomeBaseController {
     await HeartbeatLocalDatasource().clearPending();
     await HeartbeatLockDatasource().clearAll();
 
-    Get.offAllNamed(AppRoutes.modeSelect);
+    await FirstRunEntry.start();
   }
 }

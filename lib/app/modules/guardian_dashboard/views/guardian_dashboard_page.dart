@@ -24,6 +24,7 @@ import 'package:anbucheck/app/core/utils/layout_breakpoints.dart';
 import 'package:anbucheck/app/core/services/fold_state_service.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 import 'package:anbucheck/app/modules/guardian_dashboard/views/activity_tier_animation.dart';
+import 'package:anbucheck/app/core/widgets/self_care_letter_card.dart';
 
 /// 보호자 대시보드 — 시안 _5 기준
 /// 폴더블을 접은 상태인가. 서비스가 없거나(테스트 등) 폰이면 false.
@@ -188,7 +189,8 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
               // 구독 만료 안내 카드 — 만료 시 대상자 카드는 보이되 '정상+걸음수 0'으로
               // 마스킹(_mapSubjects)되며, 이 카드가 만료 안내 + 구독 동선을 제공한다.
               Obx(() {
-                if (controller.isSubscriptionActive.value) {
+                if (controller.isSubscriptionActive.value ||
+                    controller.coveredByPayingGuardian) {
                   return const SizedBox.shrink();
                 }
                 return Container(
@@ -264,7 +266,9 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
 
               // 요약 텍스트
               Obx(() {
-                final count = controller.subjects.length;
+                // 멈춘 내 카드(나를 위한 안부)는 확인하고 있지 않으므로 세지 않는다.
+                final count = controller.subjects.where((s) => !s.isHalted).length;
+                if (count == 0 && controller.subjects.isNotEmpty) return const SizedBox.shrink();
                 final text = count == 0
                     ? 'guardian_no_subjects'.tr
                     : NumberText.tr('guardian_checking_subjects', 'count', count);
@@ -272,9 +276,13 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                 // 일본어·중국어·태국어는 단어 사이 공백이 없으므로 공백 없이 잇는다.
                 final lang = Get.locale?.languageCode;
                 final joiner = (lang == 'ja' || lang == 'zh' || lang == 'th') ? '' : ' ';
-                return Text(
-                  wide ? text.replaceAll('\n', joiner) : text,
-                  style: AppTextTheme.headlineMedium(fw: FontWeight.w800),
+                // 앱을 켤 때 목록을 받기 전에는 자리만 잡아 둔다 — 대상자가 있는 사람에게 "없습니다"가 잠깐 보였다(2026-12-19).
+                return Visibility.maintain(
+                  visible: !controller.isSubjectListPending,
+                  child: Text(
+                    wide ? text.replaceAll('\n', joiner) : text,
+                    style: AppTextTheme.headlineMedium(fw: FontWeight.w800),
+                  ),
                 );
               }),
 
@@ -301,7 +309,7 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                 // 폴더블을 접은 상태(외부 화면)도 세로 공간이 부족해 숨긴다. 폰·비폴더블은
                 // posture가 항상 unknown이라 영향 없음.
                 if (_isFolded(context)) return const SizedBox.shrink();
-                final subjects = controller.subjects;
+                final subjects = controller.subjects.where((s) => !s.isHalted);
                 // 표시 순서: 긴급 → 경고 → 주의 → 안전 (대상자 리스트 정렬과 동일)
                 final counts = {
                   'urgent': subjects.where((s) => s.alertLevel == 'urgent').length,
@@ -355,8 +363,13 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                   ),
                 );
               }),
+              // 편지봉투 카드가 있으면 여기서는 띄우지 않는다 — 카드가 위아래 같은 간격을 직접 갖는다.
               grow(Obx(() => SizedBox(
-                    height: _compact(context, wide, controller.subjects.isNotEmpty) ? AppSpacing.lg : AppSpacing.sp6,
+                    height: controller.showSelfCareIntro
+                        ? 0
+                        : _compact(context, wide, controller.subjects.isNotEmpty)
+                            ? AppSpacing.lg
+                            : AppSpacing.sp6,
                   ))),
 
               // 대상자 리스트 헤더 — 우측에 있던 등급별 카운터는 위 "오늘의 안부 요약"
@@ -428,7 +441,8 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                   'caution' => const Color(0xFFF59E0B),
                   'warning' => const Color(0xFFE65100),
                   'urgent' => const Color(0xFFE53935),
-                  _ => const Color(0xFF00685E),
+                  // 멈춘 내 카드는 "안전"과 헷갈리지 않게 회색
+                  _ => subject.isHalted ? AppColors.textTertiary : const Color(0xFF00685E),
                 };
                 final dark = AppColors.isDark;
                 final bgColor = switch (level) {
@@ -445,6 +459,7 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                         ? const Color(0xFF4E0000).withValues(alpha: 0.6)
                         : const Color(0xFFFFEBEE).withValues(alpha: 0.6),
                   // 정상 — 걸음수 공개·비공개 같은 색(2026-12-12 사용자 요청, 비공개 연보라 구분 없앰).
+                  _ when subject.isHalted => AppColors.textTertiary.withValues(alpha: 0.08),
                   _ =>
                     dark
                         ? const Color(0xFF0A3A2A).withValues(alpha: 0.5)
@@ -454,7 +469,9 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                   'caution' => 'guardian_status_caution'.tr,
                   'warning' => 'guardian_status_warning'.tr,
                   'urgent' => 'guardian_status_urgent'.tr,
-                  _ => 'guardian_status_confirmed'.tr,
+                  _ => subject.isHalted
+                      ? 'self_care_halted_badge'.tr
+                      : 'guardian_status_confirmed'.tr,
                 };
 
                 return Obx(() {
@@ -463,7 +480,7 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                   final steps = subject.weeklySteps;
                   final isActiveCard =
                       forceActive || controller.currentCardIndex.value == i;
-                  return _SubjectCard(
+                  return SubjectCard(
                     key: ValueKey(subject.inviteCode),
                     inviteCode: subject.inviteCode,
                     name: subject.alias,
@@ -471,7 +488,10 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                     statusColor: statusColor,
                     borderColor: statusColor,
                     backgroundColor: bgColor,
-                    activityLabel: subject.activityLabelFor(steps),
+                    activityLabel: subject.isHalted ? null : subject.activityLabelFor(steps),
+                    haltedText: subject.haltedText,
+                    isSelf: subject.isSelf,
+                    onSendMessage: subject.canSendMessage ? controller.sendSelfCareMessage : null,
                     lastCheck: subject.lastCheck,
                     showChart: isNormal,
                     showActionButtons: !isNormal,
@@ -489,7 +509,7 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                     // 구독 만료(가림) 카드는 등급과 무관하게 발자국만 — 가려진 0으로 판정한 기지개가 실제 판정처럼 보이지 않게
                     activityTier: subject.masked ? ActivityTier.collecting : activityTierFromSteps(steps),
                     activityStill: subject.masked, // 만료 카드는 발자국을 정지 그림으로
-                    onOpenFullChart: !subject.shareSteps ? null : () async {
+                    onOpenFullChart: (!subject.shareSteps || subject.isHalted) ? null : () async {
                       // 중복 오픈 방지 — 로드 대기 중/다이얼로그 열린 동안 재탭 무시.
                       // 데이터 로드가 느릴 때 두 번 탭하면 다이얼로그가 2개 뜨던 문제 차단.
                       if (controller.isChartDialogBusy) return;
@@ -500,7 +520,9 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                         if (!context.mounted) return;
                         // 차트가 작게 시작해 튀어나오는 느낌 — scale(0.7→1.0, easeOutBack) + fade
                         final monthly = controller
-                                .monthlyStepsCache[subject.inviteCode] ??
+                                .monthlyStepsCache[subject.isSelf
+                                    ? GuardianDashboardController.myStepsCacheKey
+                                    : subject.inviteCode] ??
                             const <int?>[];
                         await _showStepsChartDialog(
                           context,
@@ -620,7 +642,18 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
                 );
               }),
               // 카드와 광고 사이 — 넓은 화면도 원래 간격(sp6)을 유지(광고가 카드에 붙어 보이지 않게)
-              grow(SizedBox(height: AppSpacing.sp6)),
+              grow(Obx(() => SizedBox(height: controller.showSelfCareIntro ? 0 : AppSpacing.sp6))),
+
+              // 한 명도 등록하지 않은 사람에게만 — 나를 포함해 한 명이라도 등록하면 사라진다.
+              Obx(() {
+                if (!controller.showSelfCareIntro) return const SizedBox.shrink();
+                return Padding(
+                  // 제목과의 간격 = 추가 박스와의 간격(2026-12-16 사용자 요청). 화면이 길어도 늘어나지 않는다.
+                  // 위는 제목 글자 아래의 빈 줄 높이만큼 뺀다(눈에 보이는 간격이 같게).
+                  padding: EdgeInsets.only(top: AppSpacing.sp4 - 6.w, bottom: AppSpacing.sp4),
+                  child: SelfCareLetterCard(onStart: controller.goToSelfCareSetup),
+                );
+              }),
 
               // 다른 대상자 추가 버튼 — 넓은 화면은 제목 줄의 작은 버튼으로 대체
               grow(Obx(
@@ -676,7 +709,8 @@ class GuardianDashboardPage extends GetView<GuardianDashboardController> {
 
 /// 대상자 상태 카드 — PNG _5 디자인 기준
 /// 왼쪽 컬러 보더 + 이름/상태 뱃지 + 활동 차트 + 상태 메시지
-class _SubjectCard extends StatefulWidget {
+/// 대상자 카드 — 온보딩 소개(`onboarding_scenes.dart`)도 이 카드를 그대로 쓴다.
+class SubjectCard extends StatefulWidget {
   final String name;
   final String status;
   final Color statusColor;
@@ -692,6 +726,15 @@ class _SubjectCard extends StatefulWidget {
   final bool isActive;
   final VoidCallback? onCall;
   final VoidCallback? onConfirmSafety;
+
+  /// 내 카드에서만 — 전화 버튼 자리에 [저장된 메시지 보내기]를 넣는다.
+  final VoidCallback? onSendMessage;
+
+  /// 내 카드(나를 위한 안부) — 전화 버튼이 없다. [onSendMessage]도 없으면 [안전확인 완료]만 보인다.
+  final bool isSelf;
+
+  /// 내 카드가 멈춰 있을 때의 이유 한 줄(빈 문자열 가능). null이면 평소 카드.
+  final String? haltedText;
   final int? batteryLevel;
 
   /// 보호자가 대상자 추가 시 직접 입력한 연락처 (선택). 없으면 전화 버튼 탭 시
@@ -717,7 +760,7 @@ class _SubjectCard extends StatefulWidget {
   /// 활동량 애니메이션을 정지 그림으로 그린다(구독 만료로 가린 카드).
   final bool activityStill;
 
-  const _SubjectCard({
+  const SubjectCard({
     super.key,
     required this.inviteCode,
     required this.name,
@@ -733,6 +776,9 @@ class _SubjectCard extends StatefulWidget {
     this.isActive = true,
     this.onCall,
     this.onConfirmSafety,
+    this.onSendMessage,
+    this.isSelf = false,
+    this.haltedText,
     this.batteryLevel,
     this.phone,
     this.steps = const [],
@@ -744,10 +790,10 @@ class _SubjectCard extends StatefulWidget {
   });
 
   @override
-  State<_SubjectCard> createState() => _SubjectCardState();
+  State<SubjectCard> createState() => _SubjectCardState();
 }
 
-class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixin {
+class _SubjectCardState extends State<SubjectCard> with TickerProviderStateMixin {
   late final AnimationController _animCtrl;
 
   @override
@@ -758,7 +804,7 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
   }
 
   @override
-  void didUpdateWidget(_SubjectCard old) {
+  void didUpdateWidget(SubjectCard old) {
     super.didUpdateWidget(old);
     if (widget.isHighlighted && !old.isHighlighted) {
       _animCtrl.repeat(reverse: true);
@@ -988,7 +1034,9 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
                 ),
               ),
               Expanded(
-                child: widget.shareSteps
+                child: widget.haltedText != null
+                    ? _HaltedArea(text: widget.haltedText!)
+                    : widget.shareSteps
                     ? _StepsBarChart(
                         steps: widget.steps,
                         isShowing30Days: false,
@@ -1045,30 +1093,40 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 전화 버튼 — 다이얼로그의 빛나는 알약 버튼(GlowPillButton)과 같은 결:
-                  // 등급색 그라데이션 + 주기적으로 훑고 지나가는 빛(2026-12-12 사용자 요청).
-                  SizedBox(
-                    height: 40.h,
-                    child: GlowPillButton(
-                      label: 'guardian_call_now'.tr,
-                      icon: Icons.phone_rounded,
-                      colors: _callGradient,
-                      foreground: Colors.white,
+                  if (!widget.isSelf || widget.onSendMessage != null) ...[
+                    // 전화 버튼 — 다이얼로그의 빛나는 알약 버튼(GlowPillButton)과 같은 결:
+                    // 등급색 그라데이션 + 주기적으로 훑고 지나가는 빛(2026-12-12 사용자 요청).
+                    SizedBox(
                       height: 40.h,
-                      fontSize: 12.sp,
-                      maxLines: 1,
-                      onPressed: () {
-                        widget.onCall?.call();
-                        final phone = widget.phone?.trim();
-                        if (phone != null && phone.isNotEmpty) {
-                          PhoneUtils.callDirectly(phone);
-                        } else {
-                          PhoneUtils.pickContactAndCall();
-                        }
-                      },
+                      child: GlowPillButton(
+                        label: widget.onSendMessage != null
+                            ? 'self_care_send_button'.tr
+                            : 'guardian_call_now'.tr,
+                        icon: widget.onSendMessage != null
+                            ? Icons.mail_outline_rounded
+                            : Icons.phone_rounded,
+                        colors: _callGradient,
+                        foreground: Colors.white,
+                        height: 40.h,
+                        fontSize: 12.sp,
+                        maxLines: 1,
+                        onPressed: () {
+                          if (widget.onSendMessage != null) {
+                            widget.onSendMessage!();
+                            return;
+                          }
+                          widget.onCall?.call();
+                          final phone = widget.phone?.trim();
+                          if (phone != null && phone.isNotEmpty) {
+                            PhoneUtils.callDirectly(phone);
+                          } else {
+                            PhoneUtils.pickContactAndCall();
+                          }
+                        },
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 6.h),
+                    SizedBox(height: 6.h),
+                  ],
                   // 안전확인 완료 버튼
                   GestureDetector(
                     onTap: widget.onConfirmSafety,
@@ -1107,6 +1165,33 @@ class _SubjectCardState extends State<_SubjectCard> with TickerProviderStateMixi
       ),
     );
   }
+}
+
+/// 멈춘 내 카드의 차트 자리 — 정지한 발자국과 이유 한 줄
+class _HaltedArea extends StatelessWidget {
+  const _HaltedArea({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          const Expanded(
+            child: ActivityTierAnimation(tier: ActivityTier.collecting, active: false, still: true),
+          ),
+          if (text.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.only(top: 4.h, bottom: 6.h),
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextTheme.bodyMedium(color: AppColors.textSecondary, fw: FontWeight.w600),
+              ),
+            ),
+        ],
+      );
 }
 
 /// 걸음수 비공개 대상자 카드의 차트 자리 — 활동량 애니메이션 + 아래 줄 끝에 "🔒 걸음수 비공개".

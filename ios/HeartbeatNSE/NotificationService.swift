@@ -107,6 +107,9 @@ final class NotificationService: UNNotificationServiceExtension {
             "battery_dead",
             "alert_resolved",   // 정상 복귀
             "alert_cleared",    // 보호자 경고 클리어
+            // 나를 위한 안부의 본인 알림 — 긴급 아님. 통신이 안 되는 동안 매일 하나씩 와서 기다리던
+            // 정시 트리거를 덮으므로, 이것이 도착해도 안부가 나가야 한다. 알림 문구는 원본 그대로.
+            "self_care_check", "self_care_notice",
             "location_share",   // 대상자 위치 공유(2026-12-07) — 긴급 아님. 자주 올 수 있어 APNs 칸을 덮는다
         ]
         // ★ 뒤늦게 배달된 경고 — 2026-09-16 추가.
@@ -139,6 +142,7 @@ final class NotificationService: UNNotificationServiceExtension {
             return
         }
         self.mutable = body
+        if type == "self_care_check" { addOkButton(to: body) }
         self.piggyback = isPiggyback
         self.lateAlertRun = isLateAlert
 
@@ -262,6 +266,22 @@ final class NotificationService: UNNotificationServiceExtension {
         }
     }
 
+    // MARK: - 나를 위한 안부의 [괜찮아요] 버튼
+
+    /// 매일 묻는 알림에 버튼과 "버튼이 안 보이면 …" 안내를 붙인다. 서버 문구(제목·본문)는 그대로 두고 **맨 뒤에** 더한다
+    /// (잠금화면은 앞 줄부터 보인다).
+    ///
+    /// 피기백은 성공·실패와 무관하게 `original`을 그대로 배달하므로 그 값을 바꿔 둔다 — 안부 전송이 어떻게 끝나든
+    /// 버튼이 붙는다. 버튼 글자와 안내가 둘 다 있을 때만 붙인다(업데이트 뒤 앱을 아직 안 연 기기는 서버 문구만).
+    /// 버튼 처리는 앱의 `SelfCareOkButton`.
+    private func addOkButton(to body: UNMutableNotificationContent) {
+        let hint = HeartbeatStore.text("self_care_ok_hint_ios", fallback: "")
+        guard !hint.isEmpty, !HeartbeatStore.text("self_care_ok_action", fallback: "").isEmpty else { return }
+        body.body += "\n" + hint
+        body.categoryIdentifier = HeartbeatStore.selfCareCategoryId
+        original = body
+    }
+
     // MARK: - 회복 전송 (예약시각 이전)
 
     /// 예약시각 이전에 도착한 푸시로 **살아있음 신호**를 보낸다 (2026-09-10 도입).
@@ -366,6 +386,27 @@ final class NotificationService: UNNotificationServiceExtension {
                 HeartbeatStore.clearPastDeliveredOfflineFallbacks()
             }
             handler(original ?? UNMutableNotificationContent())
+            return
+        }
+
+        // 지금 내 안부를 받을 사람이 없다(이번 응답 `no_receiver`, 2026-12-18) — "전달 완료" 대신
+        // "✅ 오늘의 안부를 기록했습니다 / 지금은 안부를 받을 보호자가 없습니다". 확장은 알림을 숨길 수 없어(원본이 뜬다)
+        // 조용한 이 안내로 바꾼다. 전달 완료와 같은 `anbu_receipt` 표시·type이라 탭은 앱만 열고 트레이 규칙도 같다
+        // (영수증은 남긴다). 받을 사람이 없어 [📍 위치 전달하기] 버튼(카테고리)은 달지 않는다.
+        // 문구 캐시가 비면(업데이트 뒤 앱을 아직 안 연 기기) 아래 전달 완료 문구로 둔다.
+        let noReceiverTitle = HeartbeatStore.text("nse_no_receiver_title", fallback: "")
+        let noReceiverBody = HeartbeatStore.text("nse_no_receiver_body", fallback: "")
+        if HeartbeatStore.noReceiver, !noReceiverTitle.isEmpty, !noReceiverBody.isEmpty {
+            body.title = noReceiverTitle
+            body.body = noReceiverBody
+            var info = body.userInfo
+            info["anbu_receipt"] = HeartbeatStore.today()
+            body.userInfo = info
+            body.sound = nil
+            if #available(iOS 15.0, *) {
+                body.interruptionLevel = .passive
+            }
+            handler(body)
             return
         }
 
@@ -701,12 +742,19 @@ final class NotificationService: UNNotificationServiceExtension {
         cfg.timeoutIntervalForRequest = Self.netTimeout
         cfg.timeoutIntervalForResource = Self.netTimeout
 
-        URLSession(configuration: cfg).dataTask(with: req) { _, resp, err in
+        URLSession(configuration: cfg).dataTask(with: req) { data, resp, err in
             let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
             if let err = err {
                 HeartbeatStore.log("post error: \(err.localizedDescription)")
             }
-            done((200...299).contains(code))
+            let ok = (200...299).contains(code)
+            if ok {
+                // 지금 내 안부를 받을 사람이 없는가 — 전송은 성공이고, 보이는 알림만 바뀐다(deliver).
+                // 값이 없으면 false로 덮어쓴다(이전 값을 남기지 않는다).
+                let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+                HeartbeatStore.noReceiver = (json?["no_receiver"] as? Bool) ?? false
+            }
+            done(ok)
         }.resume()
     }
 

@@ -12,6 +12,7 @@ import 'package:anbucheck/app/core/theme/app_spacing.dart';
 import 'package:anbucheck/app/modules/guardian_connection_management/controllers/guardian_connection_management_controller.dart';
 import 'package:anbucheck/app/core/utils/back_press_handler.dart';
 import 'package:anbucheck/app/core/utils/time_utils.dart';
+import 'package:anbucheck/app/core/widgets/self_care_widgets.dart' show SelfCareColors;
 import 'package:anbucheck/app/core/widgets/guardian_bottom_nav.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 import 'package:anbucheck/app/core/widgets/mini_clock_face.dart';
@@ -183,6 +184,9 @@ class GuardianConnectionManagementPage
                                 ),
                               )
                             : _SubjectReorderableList(
+                                // Obx가 주황 점 변화를 듣도록 여기서 읽는다
+                                selfNeedsAttention: controller.selfNeedsAttention,
+                                onEditSelf: controller.openSelfCareEdit,
                                 subjects: controller.subjects,
                                 onReorder: controller.reorderSubjects,
                                 onSave: controller.saveSubjectEdits,
@@ -227,8 +231,12 @@ class _SubjectReorderableList extends StatefulWidget {
   final void Function(int index) onDelete;
   final void Function(int index) onShowLocation;
   final void Function(String code) onCopyCode;
+  final bool selfNeedsAttention;
+  final VoidCallback onEditSelf;
 
   const _SubjectReorderableList({
+    required this.selfNeedsAttention,
+    required this.onEditSelf,
     required this.subjects,
     required this.onReorder,
     required this.onSave,
@@ -324,6 +332,9 @@ class _SubjectReorderableListState extends State<_SubjectReorderableList> {
                 onDelete: () => widget.onDelete(index),
                 onShowLocation: () => widget.onShowLocation(index),
                 onCopyCode: () => widget.onCopyCode(subject.code),
+                onEditSelf: subject.isSelf ? widget.onEditSelf : null,
+                needsAttention: subject.isSelf && widget.selfNeedsAttention,
+                pausedText: subject.pausedText,
               ),
             );
           },
@@ -423,7 +434,19 @@ class _SubjectListTile extends StatelessWidget {
   final VoidCallback onShowLocation;
   final VoidCallback onCopyCode;
 
+  /// 내 카드면 편집 버튼이 이름·연락처 창 대신 여는 화면
+  final VoidCallback? onEditSelf;
+
+  /// 편집 버튼에 주황 점 — 고칠 것이 있다는 표시(이유는 수정 화면에 나온다)
+  final bool needsAttention;
+
+  /// 나를 위한 안부를 멈춘 동안 보고 시각 대신 적는 글
+  final String? pausedText;
+
   const _SubjectListTile({
+    this.onEditSelf,
+    this.needsAttention = false,
+    this.pausedText,
     super.key,
     required this.index,
     required this.alias,
@@ -439,6 +462,7 @@ class _SubjectListTile extends StatelessWidget {
   });
 
   String get _timeLabel {
+    if (pausedText != null) return pausedText!;
     return 'connection_heartbeat_schedule'.trParams({
       'time': formatTimeOfDay(heartbeatHour, heartbeatMinute),
     });
@@ -586,10 +610,31 @@ class _SubjectListTile extends StatelessWidget {
                       // 아이콘 버튼은 카드 오른쪽 끝에 붙인다.
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        _action(
-                          icon: Icons.edit_rounded,
-                          color: accent,
-                          onPressed: () => _openEditDialog(context),
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            _action(
+                              icon: Icons.edit_rounded,
+                              color: accent,
+                              onPressed: onEditSelf ?? () => _openEditDialog(context),
+                            ),
+                            if (needsAttention)
+                              PositionedDirectional(
+                                end: -4,
+                                top: -4,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    width: 13,
+                                    height: 13,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: SelfCareColors.orange,
+                                      border: Border.all(color: GuardianPalette.surface, width: 2),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                         SizedBox(width: AppSpacing.md),
                         _action(

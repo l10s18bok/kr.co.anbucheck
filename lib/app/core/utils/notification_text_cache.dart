@@ -23,9 +23,27 @@ class NotificationTextCache {
     'nse_delivered_action',
     'nse_delivered_action_hint_android',
     'nse_delivered_action_hint_ios',
+    // 지금 내 안부를 받을 사람이 없을 때 iOS가 "전달 완료" 자리에 띄우는 안내(확장·AppDelegate, 2026-12-18).
+    // Android는 이때 아무것도 띄우지 않는다. 스낵바도 제목을 쓴다.
+    // ⚠️ iOS `SharedStore.textKeys`에도 같은 키가 있어야 확장이 읽는다.
+    'nse_no_receiver_title',
+    'nse_no_receiver_body',
     'offline_alarm_title',
     'offline_alarm_body',
+    // 나를 위한 안부 — 매일 묻는 알림의 [괜찮아요] 버튼. 버튼과 안내는 서버가 아니라 앱(네이티브)이 붙인다.
+    // 버튼·안내가 **둘 다** 있을 때만 붙인다. 결과 문구는 앱을 열지 않고 같은 자리에 보여 준다.
+    // ⚠️ iOS `SharedStore.textKeys`에도 같은 키가 있어야 확장·AppDelegate가 읽는다.
+    'self_care_ok_action',
+    'self_care_ok_hint_android',
+    'self_care_ok_hint_ios',
+    'self_care_ok_done_title',
+    'self_care_ok_done_body',
+    'self_care_ok_failed_title',
+    'self_care_ok_failed_body',
   ];
+
+  /// 캐시한 문구의 언어 — 네이티브가 서버에 결과 문구를 같은 언어로 달라고 할 때 쓴다.
+  static const _localeKey = 'locale';
 
   /// 포그라운드에서 호출 — 현재 locale 기준 번역 문자열을 캐시
   static Future<void> cacheAll() async {
@@ -37,6 +55,8 @@ class NotificationTextCache {
         await prefs.setString('$_prefix$key', translated);
       }
     }
+    final locale = Get.locale ?? Get.deviceLocale;
+    if (locale != null) await prefs.setString('$_prefix$_localeKey', locale.toString());
   }
 
   /// 백그라운드 isolate에서 호출 — 캐시된 번역 문자열 반환

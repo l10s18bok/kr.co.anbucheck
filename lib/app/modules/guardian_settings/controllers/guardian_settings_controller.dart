@@ -9,6 +9,7 @@ import 'package:anbucheck/app/core/base/base_controller.dart';
 import 'package:anbucheck/app/core/services/guardian_subject_service.dart';
 import 'package:anbucheck/app/core/services/iap_service.dart';
 import 'package:anbucheck/app/core/services/local_alarm_service.dart';
+import 'package:anbucheck/app/core/services/self_care_service.dart';
 import 'package:anbucheck/app/core/services/subscription_service.dart';
 import 'package:anbucheck/app/core/utils/app_snackbar.dart';
 import 'package:anbucheck/app/data/datasources/local/heartbeat_local_datasource.dart';
@@ -20,14 +21,17 @@ import 'package:anbucheck/app/data/datasources/local/subject_phone_local_datasou
 import 'package:anbucheck/app/data/datasources/local/token_local_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/device_remote_datasource.dart';
 import 'package:anbucheck/app/data/datasources/remote/user_remote_datasource.dart';
+import 'package:anbucheck/app/domain/entities/self_care_entity.dart';
 import 'package:anbucheck/app/modules/guardian_dashboard/controllers/guardian_dashboard_controller.dart';
 import 'package:anbucheck/app/routes/app_pages.dart';
+import 'package:anbucheck/app/core/services/first_run_entry.dart';
 
 /// 보호자 설정 컨트롤러 — 설정 페이지 UI 전용.
 /// heartbeat 전송/예약, G+S 라이프사이클은 [GuardianDashboardController]가 단독 소유한다.
 class GuardianSettingsController extends BaseController {
   final _svc = Get.find<GuardianSubjectService>();
   final _sub = Get.find<SubscriptionService>();
+  final _selfCare = Get.find<SelfCareService>();
   final _tokenDs = TokenLocalDatasource();
   final _userDs = UserRemoteDatasource();
 
@@ -173,6 +177,21 @@ class GuardianSettingsController extends BaseController {
     AppNav.toNamed(AppRoutes.guardianConnectionManagement);
   }
 
+  /// "나를 위한 안부" 메뉴 — 등록 전이면 등록 화면, 등록했으면 수정 화면
+  bool get showSelfCareMenu => _selfCare.isSupported;
+
+  /// 메뉴 오른쪽에 적는 지금 상태
+  String get selfCareStatusText => switch (_selfCare.entity.value?.status ?? SelfCareStatus.none) {
+        SelfCareStatus.none => 'common_start'.tr,
+        SelfCareStatus.active => 'self_care_menu_using'.tr,
+        SelfCareStatus.paused => 'self_care_menu_paused'.tr,
+        SelfCareStatus.stopped => 'self_care_halted_badge'.tr,
+      };
+
+  void goToSelfCare() {
+    AppNav.toNamed<void>(_selfCare.isRegistered ? AppRoutes.selfCareEdit : AppRoutes.selfCareSetup);
+  }
+
   void goToNotificationSettings() {
     AppNav.toNamed(AppRoutes.guardianNotificationSettings, arguments: 3);
   }
@@ -223,11 +242,12 @@ class GuardianSettingsController extends BaseController {
       // 보호자 기기에만 둔 대상자 연락처·저장 위치도 계정과 함께 지운다.
       try { await SubjectPhoneLocalDatasource().clearAll(); } catch (_) {}
       try { await SavedLocationLocalDatasource().clearAll(); } catch (_) {}
+      try { await _selfCare.reset(); } catch (_) {}
 
       // 서비스 인메모리 캐시도 초기화 — permanent 등록이라 컨트롤러 해제되어도 유지됨
       try { _svc.clearCache(); } catch (_) {}
     } finally {
-      Get.offAllNamed(AppRoutes.modeSelect);
+      await FirstRunEntry.start();
     }
   }
 }

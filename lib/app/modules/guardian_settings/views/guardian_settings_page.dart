@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:anbucheck/app/core/widgets/glow_widgets.dart';
 import 'package:anbucheck/app/core/theme/app_colors.dart';
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
+import 'package:anbucheck/app/core/widgets/self_care_letter_card.dart';
 import 'package:anbucheck/app/core/theme/app_spacing.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:anbucheck/app/core/utils/constants.dart';
@@ -16,6 +17,7 @@ import 'package:anbucheck/app/core/services/theme_service.dart';
 import 'package:anbucheck/app/modules/guardian_dashboard/controllers/guardian_dashboard_controller.dart';
 import 'package:anbucheck/app/modules/guardian_settings/controllers/guardian_settings_controller.dart';
 import 'package:anbucheck/app/modules/safety_home/widgets/solid_action_button.dart';
+import 'package:anbucheck/app/core/widgets/groove_widgets.dart';
 import 'package:anbucheck/app/core/widgets/guardian_bottom_nav.dart';
 import 'package:anbucheck/app/core/widgets/glass_dialog.dart';
 
@@ -55,16 +57,9 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
               // 다크모드 토글 (AppBar 오른쪽)
               Obx(() {
                 final themeSvc = Get.find<ThemeService>();
-                final isDark = themeSvc.isDarkMode.value;
-                return IconButton(
-                  icon: Icon(
-                    isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                    size: 24.w,
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                  onPressed: themeSvc.toggle,
-                );
+                return Center(child: ThemeSwitch(isDark: themeSvc.isDarkMode.value, onTap: themeSvc.toggle));
               }),
+              SizedBox(width: AppSpacing.horizontalMargin),
             ],
           ),
           body: SingleChildScrollView(
@@ -96,6 +91,12 @@ class GuardianSettingsPage extends GetWidget<GuardianSettingsController> {
                   // 구독 카드
                   _buildSubscriptionCard(),
                   SizedBox(height: AppSpacing.lg),
+
+                  // 나를 위한 안부 — 등록 전이면 등록, 등록했으면 수정(서버가 지원할 때만 보인다)
+                  if (controller.showSelfCareMenu) ...[
+                    SelfCareLetterRow(status: controller.selfCareStatusText, onTap: controller.goToSelfCare),
+                    SizedBox(height: AppSpacing.lg),
+                  ],
 
                   // 알림 설정
                   GestureDetector(

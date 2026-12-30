@@ -165,3 +165,46 @@ manual_report·auto_report·battery_low·emergency), `push_alert_cleared_body` �
 | id | lansia yang tinggal sendiri | meninggal sendirian | 기사(detik): "meninggal sendirian", "mati dalam sepi" |
 
 "현지 확인"은 해당 언어 매체·기관이 그 표현을 실제로 쓴 것을 검색으로 봤다는 뜻이고, **원어민 검수는 받지 않았다**. 표에서 **추정**이라 적은 칸(nl 죽음, tr 죽음, hi 전체)은 검색에서 직접 근거를 못 찾았으므로 다음 검수 때 우선 확인한다.
+
+## 10. 나를 위한 안부(셀프케어) 용어 (2026-12-15)
+
+앱 `self_care_*`, 서버의 매일 묻는 알림·본인 확인 메일·연락 메일이 **같은 말을 쓴다**. 값의 권위는 앱 번역 파일이고, 서버 문구를 만들 때 이 표를 그대로 옮긴다.
+
+| 로케일 | 나를 위한 안부 | 연락받을 분 | 괜찮아요 버튼(이모지 포함) |
+|---|---|---|---|
+| ko | 나를 위한 안부 | 연락받을 분 | 👌 괜찮아요 |
+| en | Wellness Check for Me | People to contact | 👌 I’m okay |
+| ja | 自分のための安否確認 | 連絡を受ける方 | 👌 大丈夫です |
+| zh_CN | 为自己报平安 | 联系人 | 👌 我没事 |
+| zh_TW | 為自己報平安 | 聯絡人 | 👌 我沒事 |
+| de | Mein Lebenszeichen | Zu kontaktierende Personen | 👍 Mir geht es gut |
+| fr | Prendre de mes nouvelles | Personnes à prévenir | 👍 Je vais bien |
+| es | Comprobar que estoy bien | Personas a las que avisar | 👍 Estoy bien |
+| it | Check-in per me | Persone da avvisare | 👍 Sto bene |
+| pt_BR | Check-in para mim | Pessoas a serem avisadas | 👍 Estou bem |
+| nl | Check-in voor mij | Te benaderen personen | 👌 Het gaat goed |
+| ru | Отметка «Я в порядке» | Кому сообщить | 👍 Всё хорошо |
+| pl | Sprawdzanie, co u mnie | Osoby do powiadomienia | 👌 Wszystko dobrze |
+| sv | Trygghetskoll för mig | Personer att kontakta | 👌 Allt är bra |
+| tr | İyiyim haberi | Haber verilecek kişiler | 👍 İyiyim |
+| ar | الاطمئنان عليّ | جهات التواصل | 😊 أنا بخير |
+| hi | मेरी खैरियत | जिन्हें बताना है | 👌 मैं ठीक हूँ |
+| vi | Tự báo bình an | Người sẽ được liên hệ | 👌 Tôi ổn |
+| th | เช็กว่าฉันสบายดี | คนที่จะให้ติดต่อ | 👌 ฉันสบายดี |
+| id | Cek kabar saya | Orang yang dihubungi | 👌 Saya baik-baik saja |
+
+규칙
+- **이름에 안부의 뜻을 넣는다**(2026-12-19 사용자 결정) — "Anbu for Me"처럼 앱 이름만 넣으면 무슨 기능인지 알 수 없어 16개 언어를 바꿨다. "나를 위한"을 직역하면 "나에게 온 소식"·"나를 위한 메모"로 읽히는 언어(fr·es·ru·pl·tr·vi·th·id)는 뜻으로 옮겼다. 영어는 "My …"로 줄이지 않는다(보호자에게 매일 보내는 your wellness check와 섞인다). sv Trygghetskoll은 쓰인 예를 검색에서 찾지 못했고, 전체가 원어민 검수 전이다.
+- 문장 안에서는 따옴표로 감싼다(영어·러시아어 제외 — 러시아어는 `отметка «Я в порядке»`로 격변화한다).
+- `self_care_title`의 `\u00a0`는 설정 버튼에서 두 줄로 나뉠 때 자를 자리를 정한 것이다 — 지우지 말 것.
+- **버튼 라벨은 글자까지 같게** — 알림 버튼과 안내 문장 속 `[…]`은 이 표의 값 그대로다. 애니메이션 그림 속 버튼과 **본인 메일·확인 페이지의 버튼**(2026-12-17 확정)은 이모지만 뺀다.
+- **서버 메일**(`mail_self_care_*`·`page_self_care_*`): 연락 메일 제목은 앱 `self_care_subject_preview`와 글자까지 같게(등록할 때 본 제목이다). 받는 분께 시키는 말투와 긴급 번호 안내는 넣지 않는다.
+- **이모지는 언어마다 다르다** — 👌는 브라질에서 욕이고 독일·지중해·튀르키예·러시아 쪽에서도 무례하게 읽힌다는 자료가 있어 👍로, 아랍어는 👌·👍가 모두 일부 지역에서 무례해 😊로 바꿨다(웹 자료 근거, 원어민 확인은 받지 않음). 👌로 통일하지 말 것.
+- **연락받을 분은 여러 명(최대 5)일 수 있다** — 한 사람으로 못 박는 단수 표현으로 옮기지 않는다. 보호자 용어와도 섞지 않는다. 독일어·네덜란드어·스웨덴어는 보호자 용어가 "연락하는 사람"이라 둘이 비슷해 보이므로, 나란히 놓이는 긴급 창(`self_care_sos_guardians`)에서는 보호자 쪽에 "앱의"를 붙인다.
+- **숫자와 단위**(`@days 일`)는 줄이 갈라지지 않게 `\u00a0`로 잇는다(유럽어·튀르키예어·베트남어·인도네시아어의 `self_care_when_value`·`self_care_subject_preview`).
+- **물음은 "괜찮으세요?" 하나** — 건강 상태를 묻는 말로 옮기지 않는다.
+- 일본어 `〜しませんか？`는 권유로 읽힌다 — "연락하지 않을까요?"는 `連絡しないようにしますか？`.
+- 태국어 애니메이션 자막은 글자 사이를 좁히지 않는다(폭이 잘못 재져 마지막 낱말이 밀린다 — `self_care_show.dart`).
+- **문서·스토어·홈페이지에서는 "서비스"를 붙인 이름을 쓴다**(2026-12-18 사용자 결정, 한국어 "나를 위한 안부 서비스"). 앱 화면 라벨은 위 표 그대로. 처리방침·약관(averic-lab)에 쓴 형태:
+  (2026-12-19 이름 교체) en Wellness Check for Me service · ja 自分のための安否確認サービス · zh_CN 为自己报平安服务 · zh_TW 為自己報平安服務 · de Dienst „Mein Lebenszeichen“ · fr service « Prendre de mes nouvelles » · es servicio «Comprobar que estoy bien» · it servizio «Check-in per me» · nl dienst ‘Check-in voor mij’ · pt_BR serviço “Check-in para mim” · ru сервис «Отметка „Я в порядке“» · ar خدمة «الاطمئنان عليّ» · tr “İyiyim haberi” hizmeti · pl usługa „Sprawdzanie, co u mnie” · vi dịch vụ “Tự báo bình an” · th บริการ “เช็กว่าฉันสบายดี” · sv tjänsten ”Trygghetskoll för mig” · hi “मेरी खैरियत” सेवा · id layanan “Cek kabar saya”
+  - 처리방침·약관의 역할명은 **그 페이지가 이미 쓰는 말**을 따랐다(zh_TW 受關注者·關注者, pt_BR Protetor, es Persona Protegida·Cuidador) — 위 §2 표와 다른 곳이 있으니 페이지를 고칠 때 섞지 말 것

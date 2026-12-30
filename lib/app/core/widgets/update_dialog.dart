@@ -3,13 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:anbucheck/app/core/theme/app_text_theme.dart';
+import 'package:anbucheck/app/core/widgets/glow_widgets.dart';
 
 /// 버전 업데이트 다이얼로그 — 눈에 띄도록 진한 남색 카드 + 움직이는 히어로(2026-12-11).
 ///
 /// 다이얼로그 뒤가 흰 계열(스플래시)이라 기존 글래스 카드(밝은 반투명)로는 묻혔다. 카드 자체를 진한
 /// 그라데이션으로 칠하고 글자는 밝게 쓴다 — 라이트·다크 모드와 무관하게 같은 모양이다.
 /// · 히어로: 앱 아이콘 + 퍼지는 빛 고리 + 통통 튀는 업데이트 화살표 + 위로 떠오르는 빛 입자
-/// · [업데이트]: 민트→보라 그라데이션 + 빛이 지나가는 반짝임 / [나중에](일반 업데이트만): 은은한 글자
+/// · [업데이트]: 민트 테두리의 투명한 버튼 + 빛이 지나가는 반짝임 / [나중에](일반 업데이트만): 은은한 글자
 /// 문구는 기존 키(update_*)를 호출부가 넘긴다 — 이 위젯은 모양만 갖는다.
 class UpdateDialog extends StatefulWidget {
   const UpdateDialog({
@@ -197,28 +198,14 @@ class _Hero extends StatelessWidget {
             ),
             Positioned(
               right: 0,
-              left: 96,
+              left: 124, // 원이 투명해서 앱 아이콘과 겹치지 않게 바깥에 둔다
               top: 34 - 12 * bounce,
               child: Center(
                 child: Container(
                   width: 38,
                   height: 38,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [_UpdateDialogState._mint, _UpdateDialogState._violet],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: _UpdateDialogState._mint.withValues(alpha: 0.5),
-                        blurRadius: 14,
-                        offset: Offset(0, 4 + 6 * (1 - bounce)),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(Icons.arrow_upward_rounded, color: Color(0xFF1A1C1C), size: 24),
+                  decoration: GlowPalette.clear(_UpdateDialogState._mint, shape: BoxShape.circle),
+                  child: const Icon(Icons.arrow_upward_rounded, color: _UpdateDialogState._mint, size: 24),
                 ),
               ),
             ),
@@ -297,7 +284,7 @@ class _ParticlePainter extends CustomPainter {
   bool shouldRepaint(_ParticlePainter old) => false;
 }
 
-/// [업데이트] — 그라데이션 알약 버튼 + 주기마다 빛이 왼쪽에서 오른쪽으로 한 번 지나간다.
+/// [업데이트] — 투명한 알약 버튼 + 주기마다 빛이 왼쪽에서 오른쪽으로 한 번 지나간다.
 class _UpdateButton extends StatelessWidget {
   const _UpdateButton({required this.label, required this.onTap, required this.loop});
 
@@ -312,19 +299,7 @@ class _UpdateButton extends StatelessWidget {
       height: 64, // 디자인 시스템 최소 버튼 높이
       width: double.infinity,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          gradient: const LinearGradient(
-            colors: [_UpdateDialogState._mint, _UpdateDialogState._violet],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: _UpdateDialogState._mint.withValues(alpha: 0.35),
-              blurRadius: 22,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
+        decoration: GlowPalette.clear(_UpdateDialogState._mint, radius: radius),
         child: ClipRRect(
           borderRadius: radius,
           child: Material(
@@ -348,9 +323,9 @@ class _UpdateButton extends StatelessWidget {
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(colors: [
-                                  Colors.white.withValues(alpha: 0),
-                                  Colors.white.withValues(alpha: 0.55),
-                                  Colors.white.withValues(alpha: 0),
+                                  _UpdateDialogState._mint.withValues(alpha: 0),
+                                  _UpdateDialogState._mint.withValues(alpha: 0.24),
+                                  _UpdateDialogState._mint.withValues(alpha: 0),
                                 ]),
                               ),
                             ),
@@ -362,14 +337,14 @@ class _UpdateButton extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.system_update_rounded, color: Color(0xFF1A1C1C), size: 22),
+                      const Icon(Icons.system_update_rounded, color: _UpdateDialogState._mint, size: 22),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
                           label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTextTheme.bodyLarge(color: const Color(0xFF1A1C1C), fw: FontWeight.w800),
+                          style: AppTextTheme.bodyLarge(color: _UpdateDialogState._mint, fw: FontWeight.w800),
                         ),
                       ),
                     ],

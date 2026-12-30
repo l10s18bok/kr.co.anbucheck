@@ -89,6 +89,18 @@ class DeviceRemoteDatasource {
     return ((body['filled'] as List?) ?? const []).map((e) => e.toString()).toList();
   }
 
+  /// POST /api/v1/devices/me/app-opened — 대상자가 앱을 열었음을 알린다(AppOpenService 전용).
+  Future<void> reportAppOpened(String deviceToken) async {
+    final result = await ApiClientFactory.instance.post<dynamic>(
+      ApiEndpoints.devicesMeAppOpened,
+      const <String, dynamic>{},
+      headers: _auth(deviceToken),
+    );
+    if (!result.isOk) {
+      throw Exception('앱 열기 알림 실패 (${result.statusCode})');
+    }
+  }
+
   /// GET /api/v1/devices/me — 내 기기 정보 조회 (heartbeat 시각, last_seen)
   Future<Map<String, dynamic>> getMyDevice(String deviceToken) async {
     final result = await ApiClientFactory.instance.get<dynamic>(

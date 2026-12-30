@@ -63,7 +63,7 @@
 
 | 플랫폼 | 대상자 모드 | 보호자 모드 | 모드 선택 화면 |
 |--------|------------|------------|--------------|
-| **Android** | ✅ 지원 | ✅ 지원 | 표시 (대상자/보호자 선택) |
+| **Android** | 기존 사용자만 | ✅ 지원 | **없음** (2026-12-18 삭제) |
 | **iOS** | ❌ 미지원 | ✅ 전용 | **스킵** (Splash → 바로 권한 화면) |
 
 **iOS 보호자 전용 사유:**
@@ -77,6 +77,8 @@
 - 앱 카테고리: Health & Fitness 또는 Lifestyle
 
 **구현:** `splash_controller.dart`에서 `Platform.isIOS` 분기 → `AppRoutes.permission`(guardian)으로 직행
+
+> ⚠️ **2026-12-18 — 모드 선택 화면 삭제("나를 위한 안부" 구독 구조).** 첫 실행은 두 플랫폼 모두 `FirstRunEntry.start()`(`core/services/first_run_entry.dart`)가 `checkDevice`로 기존 등록만 보고 이어 준다: 기존 대상자(role subject) → 권한 화면(subject), 안전 코드가 있는 보호자 → 권한 화면(guardian, `isAlsoSubject=true`), 그 밖·조회 실패 → 권한 화면(guardian). **새 사용자는 보호자로 가입**하고, 내 안부를 보내려면 설정의 [내 안전 코드 생성]으로 코드를 만든다(자동 발급하지 않음 — 두 플랫폼 같음). 아래 흐름도의 "[Android] 모드 선택" 가지는 옛 구조다. 모드 선택 번역 키는 지우지 않았다.
 
 ```
 [앱 최초 실행]
@@ -857,6 +859,17 @@ periodic 15분 폴링은 단순 백업 발화가 아니라 **앱을 열지 않�
 
 **효과**: 회복 전송으로 갭이 끊긴 날에도 빈 날의 걸음수가 **그날 정시 전송을 기다리지 않고** 앱을 연 즉시 보호자 차트에 나타난다. 실기기 검증: 샤오미(11-23 = 128 채움)·아이폰(11-25 채움, 다음 날 재실행은 `filled=[]`) — 2026-11-29~30.
 
+#### 2.2.5 앱을 열면 보호자 경고가 풀린다 (2026-12-23, 2.0.0+92)
+
+대상자(G+S 포함)가 앱을 열면 `AppOpenService.report()`가 `POST /api/v1/devices/me/app-opened`를 부르고, 서버는 떠 있는 보호자 경고를 **생긴 이유와 상관없이** 풀고 "정상 복귀" Push를 1회 보낸다. 그전에는 오늘 안부가 이미 "활동 기록 없음"으로 갔거나, 실패해 저장돼 있던 그런 안부가 먼저 나가면 앱을 열어도 경고가 남았다.
+
+⚠️ **불변 규칙**
+- **안부 보고가 아니다.** `HeartbeatService`·보류 큐·전송 마커·예약을 건드리지 않고, 서버도 `last_seen`을 바꾸지 않는다. 예약시각의 오늘 안부는 그대로 나가고, 안 나가면 미전송 경고가 주의부터 다시 뜬다.
+- **순서**: `_checkAndSendHeartbeat()`가 끝난 뒤. 그 함수 **안**에 넣지 말 것 — 일찍 돌아가는 경우(오늘 이미 전송·예약시각 전)가 바로 이 기능이 필요한 경우다.
+- **기기에서 거르지 않는다**("오늘 보냄"·하루 1회 표시 금지). 풀 것이 있는지는 서버가 정한다. 실패는 조용히 넘기고 다음에 앱을 열 때 다시 간다.
+- **긴급 도움 요청이 떠 있으면 서버가 아무것도 풀지 않는다**(백엔드 PRD §4.17.3).
+- 나를 위한 안부의 [괜찮아요](알림 버튼·확인 메일)도 서버가 같은 규칙으로 보호자 경고를 함께 푼다 — 앱이 따로 부를 것은 없다. `app-opened`는 나를 위한 안부를 쓰지 않는 사람에게도 필요하므로 없애지 말 것.
+
 ### 2.3 활동 지표
 
 **주 지표: heartbeat 수신 여부**
@@ -1018,7 +1031,7 @@ Future<void> sendHeartbeat({
 | 알림 분류 | 라우팅 대상 | 비고 |
 |-----------|------------|------|
 | **FCM 푸시** — 경고·긴급(emergency)·리포트·정보(`alert_*`/`auto_report`/`manual_report`) | **알림 목록**(`guardianNotifications`) + 진입 시 자동 새로고침 | **iOS·Android·모든 앱 상태(포그라운드/백그라운드/kill) 동일.** emergency도 지도로 직행하지 않으며, 지도는 알림 목록의 [🗺️ 위치 보기] 버튼이 유일 진입점 |
-| **FCM 푸시** — 위 알림 중 **어제 이전에 보낸 것**(`sent_at`)을 오늘 탭했고, 오늘 목록이 비어 있을 것 | **대시보드에 머문다**(다른 화면이면 대시보드로) | 2026-12-07 추가. 알림 목록은 기기 시간 **오늘 0시 이후**만 보여 주므로(`GET /notifications`) 어제 알림은 목록에 없다 → 빈 화면 대신 대상자의 지금 상태를 보여 준다. **오늘 목록 판단은 `/subjects`만 쓴다**(`GuardianSubjectService.hasTodayNotificationsHint`, 알림 목록 별도 조회 없음): 대상자 중 하나라도 `last_seen`이 기기 시간 오늘이거나(정상 안부마다 '안부 확인' 카드 저장) `status ≠ normal`(진행 중 경고·긴급)이면 목록으로. `/subjects` 조회 실패면 목록으로(긴급을 가리지 않는 쪽). 알려진 빈틈: ① 목록으로 갔는데 빈 경우 — 안부 확인 알림을 끈 보호자, [모두 삭제] 후, 어제부터 이어진 경고만 있는 날(기존과 같은 빈 화면, 무해) ② 대시보드에 머무는데 오늘 카드가 있는 경우 — 오늘 안부 없음 + 보호자가 경고를 직접 해제한 뒤(드묾). 오늘 보낸 알림 탭은 조회 없이 바로 목록. 판단을 기다리는 사이 사용자가 화면을 옮기면 이동하지 않는다. 코드: `FcmService.shouldOpenNotificationList` |
+| **FCM 푸시** — 위 알림 중 **어제 이전에 보낸 것**(`sent_at`)을 오늘 탭했고, 오늘 목록이 비어 있을 것 | **대시보드에 머문다**(다른 화면이면 대시보드로) | 2026-12-07 추가. 알림 목록은 기기 시간 **오늘 0시 이후**만 보여 주므로(`GET /notifications`) 어제 알림은 목록에 없다 → 빈 화면 대신 대상자의 지금 상태를 보여 준다. **오늘 목록 판단은 알림 목록을 실제로 조회한다**(`GET /notifications`, 2026-12-30 변경): 화면에 보일 카드가 있으면 목록, 없으면 대시보드. 받은 목록은 알림 화면에 넘겨 다시 조회하지 않는다(`GuardianNotificationsController.handOff`, 30초 안만). 조회 실패·5초 초과(통신 없음)·구독 만료면 **대시보드**(그때는 알림 화면도 목록을 받지 못해 빈 화면이 된다). 꺼진 앱을 열 때는 대시보드가 먼저 보이고 조회는 그 뒤라 실행이 늦어지지 않는다. 예전의 `/subjects` 짐작(last_seen 오늘·진행 중 경고)은 어제부터 이어진 경고만 있는 날 빈 화면으로 가서 폐기 — 되돌리지 말 것. 오늘 보낸 알림 탭은 조회 없이 바로 목록. 판단을 기다리는 사이 사용자가 화면을 옮기면 이동하지 않는다. 코드: `FcmService.shouldOpenNotificationList` |
 | **FCM 푸시** — 구독(`subscription_expired`/`subscription_grace_period`) | **보호자 설정 화면** | 예외 — 즉시 [구독하기]/[구독 관리] 액션 유도. (kill 런치 시에는 기본 진입점 대시보드에 머물러 구독 만료 배너 노출) |
 | **FCM 푸시** — Android 대상자 안전망(`subject_safety_net`) | **safety_home** | 서버 미수신 체크(예약시각 +2h)에서 보호자/구독 게이팅 **앞**에서 대상자 본인 Android 기기로 발송 → 보호자 유무·구독 무관. 미수신 heartbeat 자동 재전송 + 안내 다이얼로그는 `safety_net`과 동일 경로(홈/대시보드 onResumed) |
 | **로컬 알림** — 일일 안전망(iOS)/전송 실패(`gs_deadman`/(잔존 `safety_net`)/`send_failed`) | **safety_home** | iOS·Android·모든 앱 상태 동일. 미전송 heartbeat 자동 재전송 + 안내 다이얼로그는 홈/대시보드 컨트롤러 onResumed가 처리. (Android 일일 로컬 안전망 알림은 폐지 — `subject_safety_net` 서버 푸시로 이관, `safety_net` payload 핸들링은 잔존 기기용으로 유지) |
@@ -1081,7 +1094,8 @@ Future<void> sendHeartbeat({
 | Android 대상자 안전망 (서버 FCM 푸시, 예약시각 +2h) | `subject_safety_net` | **safety_home** (`_routeToSafetyHome` — 역할 인식: G+S는 Dashboard base + push, 순수 S는 단독) | 컨트롤러 onResumed가 미전송 heartbeat 자동 전송 + 안내 다이얼로그. 보호자 유무·구독 무관 도달 |
 | ~~Android 일일 로컬 안전망 알림 (+3h)~~ | `safety_net` | **safety_home** (위와 동일 경로) | **폐지 — `subject_safety_net` 서버 푸시로 이관.** `safety_net` payload 핸들링은 잔존 기기용으로 유지 |
 | Android retry 실패 알림 (즉시) | `send_failed` | **safety_home** (위와 동일) | retry 3회 실패 시 즉시 표시, heartbeat 성공 시 `cancelSendFailed`로 제거. ⚠️ **미전송 칸 하나(2026-12-08)**: 이 알림·v2 실패 알림·서버 +60분/+2h `subject_safety_net` 푸시는 모두 태그 `anbu_safety_net` + ID 0(`LocalAlarmService.unsentTag/unsentId`, Kotlin `SAFETY_NET_TAG`)에 떠 서로 덮어쓴다 — 서버 푸시는 시스템이 바로 띄워 "이미 있으면 건너뛰기"가 불가능하므로 같은 칸이 유일한 방법. 칸을 나누지 말 것(같은 뜻 2개). ⚠️ **문구는 iOS 오프라인 폴백과 동일**(`offline_alarm_title`/`_body`, 2026-09-16) — 예전 제목 `📶 인터넷 연결을 확인해주세요`는 MIUI에서 **거짓**이었다(LTE `VALIDATED`인데 `APP_STANDBY` 방화벽에 막혀 발생, `android_scheduling_field_notes.md` 2026-08-28). 참인 조건은 "오늘 안부가 아직 나가지 않았다" 하나뿐이므로 **원인을 단정하는 문구로 되돌리지 말 것**(§2.2.1 불변 규칙 3과 같은 근거) |
-| 무료체험 종료 알림 (가입 +90일, 1회) | `trial_ended` | **보호자 설정** (`_routeToGuardianSettings`, 구독 동선) | 최초 설치 보호자 전용. `scheduleTrialEnded`로 단발 예약, 구독/탈퇴 시 `cancelTrialEnded`. kill 런치는 대시보드(만료 카드) — `subscription_*`와 동일 |
+| ~~무료체험 종료 알림 (가입 +90일, 1회)~~ | `trial_ended` | **보호자 설정** (`_routeToGuardianSettings`, 구독 동선) | **2026-12-18 폐지 — 서버 푸시로 이관**(체험 7일 전·1일 전 `trial_ending`, 체험이 끝난 날에는 알리지 않음). 온보딩은 더 예약하지 않고 스플래시가 남은 예약을 `cancelTrialEnded`로 지운다. payload 처리는 이미 뜬 알림용으로 유지 |
+| 무료 체험 끝나기 전 알림 (7일·1일 전) | `trial_ending` | **보호자 설정** (`subscription_expired`와 같은 경로) | 서버 `job_trial_ending_notice`. 지켜보는 대상자가 있거나 나를 위한 안부를 쓰는 사람에게만(안전 코드만 있는 사람은 잃는 것이 없다) |
 
 ```
 [알림 탭 라우팅 흐름]
@@ -1110,7 +1124,7 @@ Future<void> sendHeartbeat({
 **2026-12-11 사용자 결정 — 알림 목록 페이지에서 볼 수 있는 알림만, 그 알림을 탭해 목록으로 들어갈 때만 지운다.** 보호자 알림(걸음수·활동량·미전송 경고·긴급·위치 등)을 탭하면 알림 목록으로 가서 전부 보게 되니 그때 트레이를 비운다. 앱 아이콘·전달 완료 알림 본문·[📍 위치 전달하기] 버튼으로 열 때는 **아무것도 지우지 않는다**(iOS 배지만 0). **언제나 남는 것**: 전달 영수증(§2.5.3, 위치 버튼 — 사용자가 지울 때까지), **내 안부 미전송 알림**(Android 칸 `anbu_safety_net`은 전송 성공 경로 `cancelSubjectSafetyNet`이 지운다), 구독 알림(목록에 없다).
 이전 규칙(2026-07-30~12-11, "포그라운드 진입마다 영수증을 뺀 전부 지우기")은 폐기했다 — 위치 버튼을 누르거나 안부 알림을 탭해 앱이 열리면 보호자 알림과 내 미전송 안내가 함께 사라졌다. ⚠️ "전부 지우기"나 허용목록 넓히기로 되돌리지 말 것.
 
-**진입점** — `FcmService._clearTrayIfGuardianTap(type)`이 보호자 알림 type(`_guardianListTapTypes`)일 때만 `LocalAlarmService.clearDeliveredNotifications(guardianTap: true)`를 부른다: 앱이 떠 있을 때 `_handleNotificationTap`, 콜드 스타트는 `getInitialMessage`·iOS 채널(Splash 중)·`getNotificationAppLaunchDetails`(앱이 앞에 있을 때 Dart가 띄운 보호자 알림)의 캐시 지점. `FcmService.init()` 말미와 `AppLifecycleListener(onResume:)`는 `guardianTap: false`로 불러 iOS 배지만 0으로 둔다.
+**진입점** — 보호자 FCM 알림 탭은 **알림 목록으로 가기로 정해졌을 때만** `LocalAlarmService.clearDeliveredNotifications(guardianTap: true)`를 부른다(`FcmService.shouldOpenNotificationList`가 true를 낼 때·분할 화면에 목록이 이미 떠 있을 때, 2026-12-30). 어제 알림을 탭했는데 오늘 목록이 비었거나 조회에 실패해 대시보드에 머물면 **지우지 않는다**(§2.5.1). 콜드 스타트 탭도 같다 — 캐시 지점(`getInitialMessage`·iOS 채널)에서는 지우지 않고 Splash의 판단 뒤에 지운다. 예외: `getNotificationAppLaunchDetails`(앱이 앞에 있을 때 Dart가 띄운 보호자 알림을 꺼진 뒤 탭)는 캐시 지점에서 `_clearTrayIfGuardianTap(type)`으로 지운다. `FcmService.init()` 말미와 `AppLifecycleListener(onResume:)`는 `guardianTap: false`로 불러 iOS 배지만 0으로 둔다.
 
 **플랫폼별 구현** — 양쪽 모두 네이티브 호출이며 **표시된(delivered/posted) 알림만** 대상, **허용목록**이다:
 
@@ -1174,7 +1188,7 @@ Day 8+: 추가 알림 없음 (향후 정책 변경 가능)
 | 구독 만료 (보호자)                | 보호자 앱 실행 시 결제 페이지 전환 → 대상자 heartbeat는 계속 수신하되 경고 알림 발송 중단                                                                                                                                                               
 | 대상자 앱 재설치                  | device_id로 기존 계정 자동 복원 → 기존 고유 코드 유지, device_token만 재발급 → 보호자 재연결 불필요                                                                                                                                                                                                          |
 | 보호자 앱 재설치                  | device_id로 기존 계정 자동 복원 → 기존 구독·대상자 연결 유지, device_token만 재발급 → 대상자 재연결 불필요 (로컬 별칭만 재설정 필요)                                                                                                                                                                          |
-| 보호자 미연결 30일 경과           | 서버가 대상자 데이터 자동 삭제 → 앱 실행 시 401 → 모드 선택 화면으로 이동 → 재등록                                                                                                                                                                                                                         |
+| 보호자 미연결 30일 경과           | 서버가 대상자 데이터 자동 삭제 → 앱 실행 시 401 → 처음 화면(`FirstRunEntry`, 2026-12-18 모드 선택 삭제) → 재등록                                                                                                                                                                                                                         |
 
 
 ---
@@ -1708,7 +1722,7 @@ Authorization: Bearer <device_token> → 항상 유효
 앱 쪽 계약 2가지:
 
 - **체험 종료 알림은 서버 `expires_at`을 쓴다** (`onboarding_controller._trialExpiresAt`). ⚠️ `DateTime.now() + 90일`로 되돌리지 말 것 — 재등록자는 90일이 아니라 최초 만료일을 받으므로 잔여 70일인데 알림만 90일 뒤로 잡힌다. `checkDevice`는 register **전에** 호출되고 탈퇴 후엔 `devices` 행이 없어 `exists:false`가 되므로, 이 어긋남은 farming 시도자만이 아니라 **모드 전환 오조작으로 탈퇴한 정상 보호자에게도** 발생한다. 파싱 실패·과거 시각이면 예약을 건너뛴다(구버전 서버에서도 안전한 no-op).
-- **탈퇴 다이얼로그의 체험 안내는 보호자 경로에만 붙인다** (`drawer_withdraw_message_trial`, `guardian_settings_page._showDeleteConfirm`). `safety_home`의 탈퇴 다이얼로그는 Drawer가 `isSubject`일 때만 생성되어 **순수 대상자만** 보게 되고, 체험이 없는 사용자에게는 무관한 문장이 된다. 모드 전환 경고(`onboarding_already_registered_message`)에도 넣지 않는다 — 되돌아오면 잔여 기간이 복원되어 손해가 없는데 경고처럼 읽히면 오히려 오해를 만든다. 이 문구의 목적은 손해 경고가 아니라 "탈퇴하면 초기화되니 체험도 다시 받겠지"라는 **기대 오해 방지**다.
+- **탈퇴 다이얼로그의 체험 안내는 보호자 경로에만 붙인다** (`drawer_withdraw_message_trial`, `guardian_settings_page._showDeleteConfirm`). `safety_home`의 탈퇴 다이얼로그는 Drawer가 `isSubject`일 때만 생성되어 **순수 대상자만** 보게 되고, 체험이 없는 사용자에게는 무관한 문장이 된다. 이 문구의 목적은 손해 경고가 아니라 "탈퇴하면 초기화되니 체험도 다시 받겠지"라는 **기대 오해 방지**다.
 
 
 ### 3.5 앱 재설치 시 동작
@@ -1906,7 +1920,7 @@ lib/
         ├── splash/                     # 앱 시작 + 버전 체크 + 기존 토큰 확인
         ├── mode_select/                # 대상자/보호자 모드 선택 (Android만)
         ├── permission/                 # 권한 안내 + OS 권한 요청
-        ├── onboarding/                 # 서비스 소개 → 서버 등록
+        ├── onboarding/                 # 움직이는 서비스 소개(§9.2) → 서버 등록
         ├── safety_home/                # S/G+S 통합 안전 홈 (role 분기, 부모 SafetyHomeBaseController + 자식 2개 + 6개 공통 위젯)
         ├── guardian_dashboard/         # 보호자 대시보드 (대상자 상태 카드)
         ├── guardian_add_subject/       # 대상자 추가 (고유 코드 입력)
@@ -2031,7 +2045,7 @@ ios/Runner/
 | `battery_plus` | 배터리 상태 | 배터리 잔량·충전 여부 조회, 권한 불필요 |
 | `freezed_annotation` + `json_annotation` | 직렬화 | Freezed DTO + json_serializable |
 | `flutter_screenutil` | 반응형 UI | 375×812 기준 dp/sp 변환 |
-| `lottie` | Lottie 애니메이션 재생 | Splash·모드 선택, 빈 상태, 로딩 등 UI 공백 연출 (온보딩은 §9.2 참조 — 실제 화면 위젯 목업 방식으로 Lottie/SVG 미사용) |
+| `lottie` | Lottie 애니메이션 재생 | Splash·모드 선택, 빈 상태, 로딩 등 UI 공백 연출 (온보딩은 §9.2 참조 — 실제 앱 위젯을 앱이 직접 그려 움직인다. Lottie/SVG 미사용) |
 | `flutter_svg` | SVG 렌더링 | 아이콘·일러스트 SVG 표시 |
 | `share_plus` | SNS 공유 | 고유 코드 공유 (카톡/문자 등) |
 | `url_launcher` | URL 열기 | 스토어 이동, 구독 관리 딥링크, 약관/개인정보처리방침 |
@@ -2200,8 +2214,8 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 │         [확인]              │
 └─────────────────────────────┘
 ```
-- 모드 선택 화면에서 모드 선택 후 이 화면으로 진입 (`arguments['mode']`, `arguments['isAlsoSubject']`로 모드 및 G+S 구분)
-- G+S 재설치 감지: `mode_select_controller.dart`에서 `checkDevice` API의 `has_invite_code` 응답으로 판별 → `isAlsoSubject=true` 전달
+- 스플래시의 `FirstRunEntry.start()`가 이 화면으로 보낸다 (`arguments['mode']`, `arguments['isAlsoSubject']`로 모드 및 G+S 구분)
+- G+S 재설치 감지: `first_run_entry.dart`에서 `checkDevice` API의 `has_invite_code` 응답으로 판별 → `isAlsoSubject=true` 전달
 - **권한 요청 시점 정책**:
   - **up-front (이 화면에서 사전 요청)**: 알림 / 신체 활동 / 위치(긴급 도움 요청 첨부용). 사용자 납득이 쉽고 OS 팝업이 반드시 표시되는 시점
   - **Lazy (활성화 시점 요청)**: iOS G+S 활성화 시 모션 권한. 선택적 기능 활성화에 연동된 권한만 Lazy 유지
@@ -2220,7 +2234,9 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 - 온보딩에서는 권한 요청 없음 — 서버 등록 + 화면 이동만 담당
 
 
-### 9.1 모드 선택 화면 (최초 실행 시)
+### 9.1 ~~모드 선택 화면 (최초 실행 시)~~ — 2026-12-18 삭제
+
+> 화면 모듈(`modules/mode_select`)과 라우트를 지웠다. 첫 실행 분기는 §1.8의 `FirstRunEntry`. 아래는 옛 설계 기록이다.
 
 ```
 ┌─────────────────────────────┐
@@ -2254,50 +2270,64 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 5. 권한 화면으로 이동: `Get.toNamed(AppRoutes.permission, arguments: {'mode': mode, 'isAlsoSubject': needsSubjectPermission})`
 
 
-### 9.2 온보딩 (모드별 분리 — 대상자 3단계 / 보호자 5단계)
+### 9.2 온보딩 (실제 앱 화면으로 설명하는 움직이는 소개 — 보호자 6단계 / 기존 대상자 3단계)
 
-> 권한 요청은 모드 선택 후 이미 완료된 상태 (9.0 참조)
-> **대상자 모드와 보호자 모드는 서로 다른 스텝 구성을 쓴다** — 이전의 "4스텝 감정 흐름(공감→해결→연결→신뢰) 공통 온보딩·unDraw SVG 일러스트" 방식은 폐기됐다. 각 스텝은 **실제 대상 화면의 위젯을 그대로 재사용하거나 동일한 스타일로 복제한 정지 목업**을 보여준다 — 이미지 에셋이 전혀 필요 없다(SVG 4개 파일 삭제됨).
+> 권한 요청은 온보딩 전에 이미 끝난 상태다 (9.0 참조)
+> **2026-12-23 교체** — 정지 목업(보호자 5단계·대상자 3단계, `OnboardingIllustration`)을 없애고, **두께 있는 폰 두 대와 실제 앱 위젯을 앱이 직접 그려 움직이는 장면**으로 바꿨다. 영상·이미지·Lottie 파일은 쓰지 않는다.
+> 목표는 하나다 — **앱을 처음 여는 사람이 "무엇을 하는 앱이고, 내가 지금 무엇을 해야 하는가"를 안다.** 순서도 실제로 겪는 순서다: 무엇을 하는 앱인가 → 가족 폰 → 내 폰 → 안 올 때 → 급할 때 → 내 안부.
 
-**구조 (`OnboardingController`, `lib/app/modules/onboarding/`):**
-- `OnboardingVisual` enum(`safetyCode`/`emergencyButton`/`gsSwitch`/`addSubject`/`notifications`/`gsEnable`) + `OnboardingStepData(titleKey, descKey, visual)`로 스텝을 정의
-- `totalPages`/`steps`는 더 이상 고정값이 아니라 `mode`(subject/guardian)에 따라 `onInit`에서 동적으로 결정(`steps = mode == 'guardian' ? _guardianSteps : _subjectSteps`)
-- 보호자 스텝 중 안전코드·긴급버튼(4·5번째)은 대상자 스텝(1·2번째)과 **완전히 동일한 콘텐츠를 재사용** — G+S 활성화 시 대상자와 동일한 화면을 쓰게 되므로 미리 보여주는 것
-- `OnboardingIllustration`이 `visual`별로 목업 위젯 + 디자인(배경 패널/헤일로/액센트 도형)+진입 애니메이션을 매핑
+**보호자 (새 사용자, `guardianSteps`):**
 
-**대상자 모드 (3단계):**
+| # | `OnboardingVisual` | 제목 | 장면 |
+| --- | --- | --- | --- |
+| 1 | `daily` | 가족이 잘 지내는지 매일 알려드려요 | 가족 폰의 안부 시계가 예약시각이 되면 하트가 내 폰으로 날아가고 → "오늘 안부 확인 완료" 알림 → 대상자 카드가 정상. **손가락이 나오지 않는다**(누를 것이 없다는 뜻) |
+| 2 | `install` | 먼저 가족 폰에 안부 앱을 설치해요 | 가족 폰에 앱 설치 → [설정] 탭 → [내 안전 코드 생성] → 코드를 공유해 내 폰으로 건넴 |
+| 3 | `connect` | 받은 코드를 내 폰에 입력해요 | [새로운 보호 대상자 추가] → 코드·이름 입력 → [연결하기] → 새 대상자 카드 |
+| 4 | `missed` | 안부가 오지 않으면 알려드려요 | 하트가 떠나지 못하고 사라짐 → 주의 알림 → 카드가 주의 → 경고 → 긴급으로 오름 |
+| 5 | `sos` | 가족이 급할 때 누르는 버튼이 있어요 | [도움이 필요해요] → 확인 창 → 내 폰에 긴급 알림과 지도 위치 |
+| 6 | `mine` | 내 안부도 가족에게 보낼 수 있어요 | 내 폰에서 [내 안전 코드 생성] → 코드를 가족에게 → 두 폰이 하트를 주고받음 |
 
-| # | 화면 근거 | 목업 위젯 | 제목 | 디자인 · 애니메이션 |
-| --- | --- | --- | --- | --- |
-| 1 | safety_home 안전코드 카드 (`InviteCodeShareCard` 그대로 재사용) | `SafetyCodeMockup` | 안전코드가 자동으로 생성돼요 | 도형 액센트(teal, 모서리 점·마름모 4개) + 스케일/페이드 진입(1400ms) |
-| 2 | safety_home "도움이 필요해요" 버튼 (`EmergencyButton` 그대로 재사용) | `EmergencyButtonMockup` | 나의 현재 상태(긴급)와 위치를 알리고 싶을 때 | 컬러 헤일로(red 방사형 그라데이션) + 스케일/페이드 진입 |
-| 3 | Drawer "가족 안부도 관리하기" 메뉴 항목 (S→G+S 전환) | `GsSwitchMockup` — 실제 safety_home 헤더(☰ 햄버거+"안부" 앱명)를 프레임으로 함께 표시 | 가족의 안부도 함께 챙겨보세요 | 톤 배경 패널(indigo 10%) + 슬라이드업 페이드(900ms) |
+**기존 대상자 (Android 재설치, `subjectSteps`):** 보내는 사람이 "나"다. 문구는 기존 그대로 쓴다.
 
-**보호자 모드 (5단계):**
+| # | `OnboardingVisual` | 제목 | 장면 |
+| --- | --- | --- | --- |
+| 1 | `shareCode` | 안전코드가 자동으로 생성돼요 | 내 폰의 안전 코드를 상대 폰으로 건넴 |
+| 2 | `sosMine` | 나의 현재 상태(긴급)와 위치를 알리고 싶을 때 | 보호자 5단계와 같은 장면, 폰 이름표와 지도 핀만 "내 폰" |
+| 3 | `familyToo` | 가족의 안부도 함께 챙겨보세요 | 메뉴의 [가족 안부도 관리하기] → 두 폰이 하트를 주고받음 |
 
-| # | 화면 근거 | 목업 위젯 | 제목 | 디자인 · 애니메이션 |
-| --- | --- | --- | --- | --- |
-| 1 | 대상자 추가 화면 — 고유코드 입력+별칭 입력+연결하기 버튼 (`guardian_add_subject_page`와 동일 스타일) | `AddSubjectMockup` | 소중한 사람과 연결하세요 | 톤 배경 패널(indigo) + 슬라이드(오른쪽→왼쪽) 페이드 |
-| 2 (신규) | 알림 목록 화면(주의 카드+걸음수 카드) + OS 푸시 알림 배너 | `NotificationsPreviewMockup` + `PushNotificationMockup` | 안부 알림은 이렇게 표시돼요 | 톤 배경 패널(indigo) + 헤더(🔔"알림") + **주의 카드가 먼저, 걸음수 카드가 시간차를 두고 순차적으로 위→아래 슬라이드**(위젯 자체가 `AnimationController`로 소유, Interval 0~0.6 / 0.35~1.0). 실제 OS 푸시 알림 디자인(앱 아이콘+앱명+"지금", 굵은 제목, 본문, 그림자)을 재현한 배너가 패널 위에 살짝 겹쳐 떠 있는 형태로 별도 배치 |
-| 3 | 보호자 설정 "내 안전 코드 생성" 버튼 | `GsEnableMockup` — 실제 설정 화면 헤더(⚙"설정")를 프레임으로 함께 표시 | 내 안전 코드 활성화 | 톤 배경 패널(indigo) + 슬라이드업 페이드 |
-| 4 | = 대상자 1번과 동일 콘텐츠 재사용 | `SafetyCodeMockup` | 안전코드가 자동으로 생성돼요 | 도형 액센트 + 스케일/페이드 |
-| 5 | = 대상자 2번과 동일 콘텐츠 재사용 | `EmergencyButtonMockup` | 나의 현재 상태(긴급)와 위치를 알리고 싶을 때 | 컬러 헤일로 + 스케일/페이드 |
+**장면 규칙 (`onboarding_scenes.dart`):**
+- 왼쪽 청록 폰이 안부를 **보내는** 사람, 오른쪽 남색 폰이 **받는** 사람이다. 언어와 무관하게 자리를 바꾸지 않는다
+- 손가락은 **사람이 눌러야 할 때만** 나온다. 한 번에 위젯 하나만 크게 띄운다
+- **마지막 그림만 봐도 뜻이 통해야 한다** — 다 본 뒤와 '동작 줄이기'에서 그 그림이 남는다
+- 화면 속 위젯은 실제 앱 위젯(`DayOrbitCard`·`InviteCodeShareCard`·`SosActionButton`·`SubjectCard`·`GuardianBottomNav` 등)을 그대로 쓰고, 그럴 수 없는 것만 `onboarding_mockups.dart`에서 같은 모양으로 그린다. 설명 속 [버튼] 이름은 그 언어의 실제 버튼 글과 같아야 한다(시험이 검사)
 
-**목업 위젯 원칙 (`onboarding_mockups.dart`):**
-- 실제 프로덕션 위젯을 그대로 재사용할 수 있는 경우(`InviteCodeShareCard`, `EmergencyButton`) 그대로 재사용해 색상/다크모드까지 100% 동일하게 유지
-- 재사용 불가한 경우(설정/알림/드로어의 헤더+행 UI)는 실제 화면과 동일한 색상·아이콘·타이포 스타일로 복제
-- 실제 `TextField`/`ElevatedButton`을 쓰되(가짜 `Container` 아님) `IgnorePointer` + `readOnly: true`로 감싸 탭·포커스·커서가 절대 발생하지 않도록 이중 차단 — 화면처럼 보이되 조작은 불가능한 "정지 화면"
-- 입력 필드는 실제 힌트 텍스트(`add_subject_alias_hint`, `123-4567`)를 그대로 사용 — 하드코딩된 예시값(예: "삼촌") 대신 실제 화면의 힌트를 노출해 로케일 무관하게 정확히 표시
-- 문자열은 하드코딩 없이 전부 `.tr` 사용(`app_name`, `settings_title`, `notifications_title`, `onboarding_push_now` 등 기존 키 재사용 포함)
+**파일 (`lib/app/modules/onboarding/views/`):**
 
-**저해상도/가로모드 대응:**
-- 각 스텝의 일러스트 영역(`Expanded(flex:6)`)과 텍스트 영역(`Expanded(flex:4)`)을 `LayoutBuilder`+`SingleChildScrollView`+`ConstrainedBox(minHeight)`로 감싸, 콘텐츠가 영역보다 작으면 기존처럼 중앙 정렬되고 크면(저해상도 기기·접근성 큰글씨) 잘리거나 겹치지 않고 스크롤되도록 처리
-- `OnboardingIllustration`은 내부적으로 `UnconstrainedBox(constrainedAxis: Axis.horizontal)`로 세로 제약을 풀어 목업이 실제 화면(스크롤 가능한 무제한 세로 공간)과 동일하게 콘텐츠 높이만큼만 차지하도록 함(그렇지 않으면 `Column`의 기본 `mainAxisSize.max`가 유한한 `flex:6` 영역을 억지로 꽉 채움)
-- 앱 전체가 **세로 화면 전용으로 고정**되어(Android `screenOrientation="portrait"`, iOS `UISupportedInterfaceOrientations`에서 Landscape 제거, Flutter `SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp])`) 가로 회전으로 인한 목업 레이아웃 오버플로우 자체가 발생하지 않음 (§6 참조)
+| 파일 | 역할 |
+| --- | --- |
+| `onboarding_stage.dart` | 무대 부품 — 두께 있는 폰, 그림자, 떠오르는 위젯, 손가락, 하트, 이름표 |
+| `onboarding_screens.dart` | 폰 속 화면과 앱 위젯 조각 |
+| `onboarding_scenes.dart` | 단계별 장면. `at(t)`가 **시각 t의 그림 한 장**을 돌려준다(상태를 쌓지 않아 어느 시각이든 바로 그릴 수 있다) |
+| `onboarding_show.dart` | 재생기(`OnboardingShow`) |
+| `onboarding_text.dart` | 제목·설명 맞춤(`OnboardingText`) |
 
-- PageView 기반 스와이프 + [다음]/마지막 [시작하기] 버튼으로 이동. 버튼은 `Expanded(PageView)` 바깥의 별도 고정 하단 블록(인디케이터+버튼)에 있어 일러스트 콘텐츠 크기와 무관하게 항상 노출됨
+**재생:**
+- 단계가 보이면 처음부터 **한 번** 재생하고(약 6~11초) 마지막 그림에서 멈춘다. 반복하지 않는다
+- 그림 오른쪽 위의 **다시 보기 아이콘**이나 그림을 누르면 처음부터 다시 재생한다
+- 기기의 '동작 줄이기'가 켜져 있으면 마지막 그림만 보여 주고 아이콘도 두지 않는다
+
+**화면 크기 대응:**
+- 그림은 정해진 크기(340×372)로 그려 자리에 맞춰 **통째로** 줄고 는다. 일반 폰·접은 폴더블에서 구도가 같고 넘치지 않는다. 글자 크기 설정은 무대 안에 적용하지 않는다(설명 글에는 적용된다)
+- 세로 화면은 그림 6 : 글 4, 폭 600dp 이상 가로 화면은 왼쪽 그림·오른쪽 글
+- 아랍어는 폰의 좌우는 그대로 두고 위젯 **안쪽만** 오른쪽에서 왼쪽으로 그린다
+- `OnboardingText`: 번역에서 나눠 둔 줄이 조금 넘치면 글자를 그만큼만 줄이고, 많이 넘치면 낱말 단위로 고르게 다시 나눈다. 높이가 모자라면 제목·설명을 함께 줄인다(최소 84%). 큰 글자 설정이면 줄이지 않고 밀어서 본다
+
+**확인 방법:** `test/widget/onboarding_show_test.dart`가 20개 언어 × 화면 크기 7가지 × 9단계의 넘침, 다시 보기, 동작 줄이기, 버튼·등급 이름 일치를 검사한다. 번역이나 장면을 고치면 이 시험을 돌린다.
+
+**이동과 등록:**
+- PageView 기반 스와이프 + [다음]/마지막 [시작하기] 버튼으로 이동. 버튼은 `Expanded(PageView)` 바깥의 별도 고정 하단 블록(인디케이터+버튼)에 있어 그림·글 크기와 무관하게 항상 노출됨
 - 마지막 스텝에서 [시작하기] 탭 시 서버에 자동 등록 (`POST /api/v1/users`)
-- **기존 기기 감지는 모드 선택 화면(ModeSelectController)에서 처리** — 온보딩 진입 전에 이미 완료
+- **기존 기기 감지는 스플래시의 `FirstRunEntry`에서 처리** — 온보딩 진입 전에 이미 완료
 - `OnboardingController.completeOnboarding()`: 서버 등록 → `_saveAndNavigate()` → 홈 이동
 - 등록 완료 시:
   - 대상자: invite_code + device_token 저장 → SubjectHome 이동
@@ -2343,7 +2373,7 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 │  └───────────────────────┘  │
 │                             │
 │  [Drawer 메뉴]              │
-│  ├─ 🌙 다크모드 토글        │
+│  ├─ 다크모드 스위치(해/달)  │
 │  ├─ 👨‍👩‍👧 보호자로 전환        │
 │  ├─ 📄 이용약관             │
 │  ├─ 🔒 개인정보처리방침     │
@@ -2387,6 +2417,8 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 
 > 테마 컬러: **Indigo `#4355B9`** 계열 적용
 > BottomNavigationBar: 홈 / 연결 / 알림 / 설정 (4탭)
+>
+> **하단 메뉴 모양(2026-12-23, `GuardianBottomNav` → `GrooveTabs`)**: 고른 칸에 유리 상자(모퉁이 18)가 놓이고, 탭을 옮기면 이전 칸에서 출발해 용수철처럼 튕기며 옮겨 간다. 상자 속에는 물이 반쯤 차 있어 옮길 때 두세 번 크게 출렁이고 1초 남짓에 멈춘다(늘 움직이는 장식은 저사양 안드로이드 부담 때문에 두지 않는다). 수면의 흰 물결선은 라이트에만 긋는다. 파인 바탕은 없고 양 끝이 둥근 윗선만 둔다. 높이는 기본 하단 탭과 같은 56(+시스템 자리)을 넘기지 않는다. 탭 네 화면은 전환 효과가 없다(`Transition.noTransition`). 동작 줄이기에서는 바로 옮겨 간다.
 
 ```
 [대상자 연결 후 - 정상 상태]
@@ -2599,13 +2631,14 @@ kill 상태에서 알림 탭으로 런치돼도 `initialRoute: splash`라 Splash
 - [구독 복원] → `IapService.restore()` → `restorePurchases()` → `purchaseStream`에서 `PurchaseStatus.restored` 수신 시 서버 `POST /api/v1/subscription/restore` → 5초 내 emit이 없으면 "복원할 구독이 없습니다" 정보 안내. **Apple Review Guideline 3.1.1** 요구사항이라 free_trial 사용자에게도 항상 노출 (폰 교체·재설치 사용자 복구용)
 - **버튼 노출 조건**: `IapService.isAvailable == true` AND `IapService.productDetails != null`. Play Console 상품 미등록 또는 일시적 `queryProductDetails` 실패 시 두 버튼 모두 숨기고 "스토어에 연결할 수 없습니다" fallback 텍스트만 표시 — 클릭만 실패하는 UX 회피. **조회는 Splash 1회로 끝나지 않는다** — 설정 화면 진입(`onInit`)·앱 복귀(`onResumed`) 때 `productDetails == null`이면 `IapService.ensureReady()`로 재조회해 앱 재시작 없이 버튼이 복구된다(과거에는 Splash 조회 1회가 실패하면 앱을 다시 켤 때까지 fallback 문구로 고정됐다). `ensureReady`는 동시 호출 시 진행 중 Future를 공유하고, `queryProductDetails`에 10초 타임아웃이 걸려 있다(Splash가 이 조회를 await하므로 무응답이면 Splash가 멈춘다). `purchaseStream` 구독은 스토어 가용성과 무관하게 `init()` 첫머리에서 **먼저** 연결한다 — 가용성 확인 뒤에 연결하면 Splash 시점 스토어 무응답인 세션은 pending 트랜잭션 재전달을 받을 통로가 없다
 - **로딩 UI**: 버튼 탭 → Stack 기반으로 텍스트가 자리를 유지한 채 위에 작은 서클 스피너 표시 (버튼 높이 흔들림 방지)
+- **다이얼로그·스낵바·업데이트 창의 배지와 주 버튼(2026-12-23)**: 바탕을 채우지 않고 톤 색 테두리만 두른다(`GlowPalette.clear`). 등장·고리·훑는 빛 애니메이션은 유지. 채운 그라데이션과 번지는 그림자는 쓰지 않는다 — 예외는 색을 직접 준 대시보드 카드의 전화 버튼
 - **사용자 피드백 스낵바** (`SnackType.info`/`error`, 다크모드 토글에 영향받지 않는 고정 톤):
   - 정보(파랑 #1565C0): 구독 시작 성공 / 복원 성공 / 복원할 구독 없음
   - 에러(빨강 #B71C1C): 결제 실패 / 영수증 검증 실패 / 복원 실패
 - **결제 플로우 규칙**: 서버 `/verify` 200 응답 전까지 entitlement 노출 금지(클라 단독 판단 경로 없음), `PurchaseStatus.error`는 `completePurchase` 호출 금지(재시도 가능), 동일 `purchaseID` 중복 verify는 `_inFlight` Set으로 차단, `_pendingRestore` 플래그로 5초 안전망의 "복원할 구독 없음" 안내 정확성 보장. **`_pendingBuy` 게이트 불변**: `PurchaseStatus.purchased` 수신 시 `_pendingBuy == false`이면 `/verify` 호출 금지 — `_pendingBuy`는 사용자가 명시적으로 "구독하기"를 탭한 경우에만 true로 설정되며(App Store 2.1(b): 구매 없이 자동 구독 활성화 금지), 에러/취소 시에도 `false`로 초기화. `subscription_active` SharedPreferences 기본값은 반드시 `false`(`?? false`) — `true`로 변경하면 신규/재설치 앱이 서버 응답 없이 구독 활성으로 보임
 - [알림 설정] → 알림 설정 페이지로 이동 (등급별 ON/OFF, DND 설정)
 - **[광고 동의 설정]** — `AdService.isPrivacyOptionsRequired()`가 `true`일 때만 표시(`FutureBuilder` 조건부). EEA/UK/스위스 사용자가 동의를 철회·변경할 수 있도록 `AdService.showPrivacyOptionsForm()` 호출. `Get.isRegistered<AdService>() == false`이면 항상 숨김(비EEA 지역에서 `canRequestAds()` 결과와 무관하게 AdService 등록 자체가 없을 때 대비). 번역 키: `settings_ad_consent`(20개 언어)
-- 다크모드 토글: ThemeService를 통한 즉시 전환
+- 다크모드 스위치(`ThemeSwitch`, 왼쪽 해·오른쪽 달): ThemeService를 통한 즉시 전환
 
 **G+S (Guardian+Subject) 모드 — 보호자가 대상자 역할 겸임:**
 
@@ -2717,7 +2750,7 @@ iOS는 BGTaskScheduler의 불안정성 때문에 백그라운드 예약 실행�
 | **대시보드(홈)** | `/subjects`는 정상 호출. `_mapSubjects`가 **표시값만 치환** — `alertLevel→'normal'`(긴급/주의/경고로 안 바뀜), `weeklySteps→[0×7]`, `daysInactive→0`, 마지막 확인→숨김(줄을 그리지 않음), 걸음수 비공개 카드→등급과 무관하게 "수집 중" 발자국 정지 그림, 활동량 문구→등급 없이 카드는 "7일 활동량", 30일 차트 부제는 "활동량"만(2026-12-03, 카드 문구 2026-12-11). 이름·배터리는 실제값 유지. 30일 상세 차트(`loadMonthlyStepsIfNeeded`)도 서버 호출 없이 `[0×30]`. 상단에 **만료 안내 카드**(`guardian_subscription_expired` + [설정으로 이동]) 표시 |
 | **알림** | `load()`가 `/notifications` 호출 차단 + 목록 비움 → 기존 빈 상태(`_EmptyState`) |
 | **연결 관리 / 설정 / 알림 설정** | ✅ 그대로 접근 가능 (설정에 [구독하기] 진입점이 있어야 결제 가능) |
-| **G+S 안전코드 페이지(`safety_home`)** | ✅ 영향 없음 — **`guardianCount > 0`만으로 게이팅(구독 무관)**. 아래 별도 항목 참조 |
+| **G+S 안전코드 페이지(`safety_home`)** | ✅ 영향 없음 — **받을 사람이 있는가로만 게이팅**(`SafetyHomeActions` — 만료되지 않은 보호자 수 + 나를 위한 안부). 본인의 구독 상태로 화면을 막지 않는다. 아래 별도 항목 참조 |
 
 **즉시 해제** (재구독/첫 구독 verify 성공 → `set(true)`):
 - **대시보드**(컨트롤러 `permanent`): `ever(isActive)`가 즉시 발화 → `monthlyStepsCache.clear()` + `_loadSubjects(force)` → 실제 상태·걸음수로 재매핑(데이터는 캐시에 있어 사실상 즉시).
@@ -2726,8 +2759,24 @@ iOS는 BGTaskScheduler의 불안정성 때문에 백그라운드 예약 실행�
 - 서버는 구독 만료 보호자에게 경고 Push를 발송하지 않음(이전과 동일). 대상자 heartbeat는 계속 수신(대상자 앱 영향 없음).
 
 - ⚠️ **거짓 안심 / client·server 불일치(의도된 선택)**: (1) 만료 중 대시보드는 실제로 긴급/경고 상태인 대상자도 **'정상'으로 표시**한다(거짓 안심). (2) 서버는 만료 보호자에게 긴급 도움 요청(emergency/SOS)을 **포함한 보호자 Push를 전부 보내지 않고**(`_get_active_guardians`가 구독 활성 보호자만 반환 — 긴급 경로도 같은 함수), 클라이언트도 만료 시 알림 목록 로드를 차단하므로 **대상자의 실제 SOS가 Push로도 in-app으로도 전달되지 않는다.** (2026-11-07 확정 — 이전 문서의 "SOS는 구독 무관 발송"은 코드와 달랐다) 둘 다 "결제 끊김 시 모니터링을 가린다"는 제품 결정의 결과이며 안전 공백을 수반한다. **한쪽을 다른 쪽에 맞춰 "수정"하지 말 것** — 의도된 동작이다.
-- **G+S 안전코드 페이지(`safety_home`)는 구독 만료에 영향받지 않는다** — 보고/긴급/헤더 보호자 배지의 활성화는 **연결된 보호자 수(`guardianCount > 0`)만**으로 판정한다(S/G+S 공통, 구독 상태 무관). ⚠️ **시각 변경만은 이 게이트에서 제외되어 항상 활성이다** — 보고/긴급을 막는 목적은 "받을 보호자가 없는데 전달됐다고 믿게 하는 거짓 안심" 차단인데 시각 변경은 전달이 아니라 설정이라 그 위험이 없고, 스케줄 자체는 보호자 유무와 무관하게 이미 동작 중이다(WorkManager 발화 → heartbeat 전송 → 걸음수 적재). 막으면 "연결부터 하고 설정은 나중에"를 강제하게 되어, 야간 노동자가 기본값 18:00인 채 보호자를 연결하면 그 시각엔 수면 중이라 `suspicious=true` → **보호자의 첫 알림이 거짓 경고**가 된다. 연결된 보호자가 있으면 구독이 만료돼도 모든 기능이 동작하고, **연결된 보호자가 없을 때만** 비활성된다. 화면 새로고침(pull-to-refresh)과 페이지 로드는 이 조건과도 무관하게 항상 동작한다. `SubscriptionService.set`은 safety_home에서 **쓰기(데이터 흐름)만** 경유하고 **읽기-게이트로 쓰지 않는다.** (구독 만료의 영향은 보호자(guardian) 기능 = 경고 Push 발송 + 대시보드·알림 모니터링에 한정되며, 대상자(subject) 기능에는 미치지 않는다.)
+- **G+S 안전코드 페이지(`safety_home`)는 구독 만료에 영향받지 않는다** — 보고/긴급의 활성화는 **받을 사람이 있는가**로만 판정한다(S/G+S 공통, `SafetyHomeActions` — 만료되지 않은 보호자 수와 나를 위한 안부. 2026-12-15에 "연결된 보호자 수만"에서 바꿈: 보호자가 모두 만료면 서버가 Push를 보내지 않는데도 "전송되었습니다"로 안내하던 거짓 안심을 막는다). 서버가 받을 수 있는 보호자 수를 보내기 전에는 연결된 보호자 수로 대신 판단한다. 받을 사람이 없으면 두 버튼을 **끈 모습으로 남긴다**. 나를 위한 안부 이용 중이면 보고는 켜 두고 긴급 자리에 [저장된 메시지 보내기]를 둔다. ⚠️ **시각 변경만은 이 게이트에서 제외되어 항상 활성이다** — 보고/긴급을 막는 목적은 "받을 보호자가 없는데 전달됐다고 믿게 하는 거짓 안심" 차단인데 시각 변경은 전달이 아니라 설정이라 그 위험이 없고, 스케줄 자체는 보호자 유무와 무관하게 이미 동작 중이다(WorkManager 발화 → heartbeat 전송 → 걸음수 적재). 막으면 "연결부터 하고 설정은 나중에"를 강제하게 되어, 야간 노동자가 기본값 18:00인 채 보호자를 연결하면 그 시각엔 수면 중이라 `suspicious=true` → **보호자의 첫 알림이 거짓 경고**가 된다. 본인의 구독이 만료돼도 **받을 사람이 있으면** 모든 기능이 동작하고, **받을 사람이 없을 때만** 비활성된다. 화면 새로고침(pull-to-refresh)과 페이지 로드는 이 조건과도 무관하게 항상 동작한다. `SubscriptionService.set`은 safety_home에서 **쓰기(데이터 흐름)만** 경유하고 **읽기-게이트로 쓰지 않는다.** (구독 만료의 영향은 보호자(guardian) 기능 = 경고 Push 발송 + 대시보드·알림 모니터링에 한정되며, 대상자(subject) 기능에는 미치지 않는다.)
   - ⚠️ 과거에는 `safety_home`이 `isGuardianConnected`(실제로는 `subscription_active`로 채워진 misnamed Rx)로 게이팅해 G+S 구독 만료 시 안전코드 페이지가 마비되는 버그가 있었음 — 게이팅을 `guardianCount`로 통일하고 해당 Rx는 제거함
+
+#### 9.8.1 받을 사람이 없을 때 (2026-12-18, "나를 위한 안부" 구독 구조)
+
+**안부 보내기는 구독과 무관하게 계속된다.** 본인 구독은 나를 위한 안부에만 쓰인다. (같은 날 오후의 "구독이 끝나면 안부 보내기를 멈춘다(앱 예약·알림·서버 푸시 모두)" 설계는 폐기했다 — 백그라운드가 막힌 Android는 서버 v2가 유일한 트리거라, 멈추면 기록이 끊겨 보호자가 결제·연결한 날 "며칠째 소식 없음" 거짓 경고가 난다.)
+
+**받을 사람 없음** = 안전 코드가 있는 사람(G+S·옛 대상자) 가운데 **무료 체험·구독 중인 보호자가 없고**(연결된 보호자가 아직 없어도 해당) **나를 위한 안부도 이용 중이 아닌** 사람(서버 `services/no_receiver.py`). ⚠️ 본인이 구독 중이어도 이 두 조건이면 받을 사람이 없다.
+
+- **앱의 예약(알람·워커·iPhone 오프라인 안내)과 전송은 그대로다.** 서버는 안부를 받아 기록하고, iOS 정시 트리거·Android v2 구제 푸시도 그대로 보낸다. 응답에 `no_receiver: true`를 싣는다(`GET /devices/me`에도 같은 값). 앱은 이것을 **성공**으로 다룬다.
+- `no_receiver`는 `NoReceiverStore`(prefs `hb_no_receiver`)에 남는다 — Dart `HeartbeatRemoteDatasource.send()`, Android v2 `V2HeartbeatSender`, iOS 확장(`HeartbeatStore.noReceiver`, App Group `nse_no_receiver`)이 각자 응답으로 적는다. 값이 없으면 false로 **덮어쓴다**. 탈퇴(`TokenLocalDatasource.clear`)·[안전 코드 삭제](`disableSubjectFeature`) 때 지운다.
+- **보이는 알림만 바뀐다:**
+  - **Android** — 아무것도 띄우지 않는다. 전달 완료(`showDeliveredReceipt`)·전송 실패(`notifySendFailed`)를 건너뛰고, v2 콜백(`AnbuMessagingService`)은 결과(성공·이미 보냄·실패)와 무관하게 `suppress()`(성공이면 방금 응답 값, 그 밖은 마지막 응답 값). ⚠️ 콜백이 ~20초 안에 답하지 못하면 GMS가 서버 원본을 그대로 띄운다 — 느린 기기에서 드물게 보일 수 있는 알려진 한계.
+  - **iPhone** — 확장은 알림을 숨길 수 없어(원본이 뜬다) "전달 완료" 대신 **"✅ 오늘의 안부를 기록했습니다 / 지금은 안부를 받을 보호자가 없습니다."**(`nse_no_receiver_title/body`, 조용한 표시)로 바꾼다. 전달 완료와 같은 `anbu_receipt` 표시·type이라 탭은 앱만 열고 트레이 규칙도 같다. [📍 위치 전달하기] 버튼은 달지 않는다. 앱이 보낸 날은 AppDelegate `replaceUnsentWithReceipt(noReceiver:)`가 같은 모양으로 올린다.
+  - 수동 보고·시각 변경의 완료 스낵바는 제목 문구("✅ 오늘의 안부를 기록했습니다")를 쓴다.
+- **서버**는 받을 사람이 없는 사람에게 +60분·+2시간 미전송 안내 푸시를 보내지 않는다(Android). iPhone 오프라인 안내(로컬 예약)는 그대로 둔다.
+- **대시보드 만료 카드**는 `isSubscriptionActive || coveredByPayingGuardian`이면 숨긴다. `coveredByPayingGuardian` = 코드가 있고, 받을 수 있는 보호자가 1명 이상이며, 지켜보는 대상자가 없고, **나를 위한 안부를 쓰지 않는다**(쓰면 내 구독이 끝날 때 멈추므로 카드를 보인다). 서버 만료 당일 알림을 건너뛰는 조건과 같다.
+- 서버 푸시(2026-12-18 확정): 무료 체험은 7일 전·1일 전 `trial_ending`("무료 체험이 7일 남았습니다 / 내일 끝납니다. 계속 이용하시려면 구독해 주세요.")만, 끝난 날에는 알리지 않는다. 유료 구독은 끝난 날 `subscription_expired`("프리미엄 구독이 만료되었습니다") 한 번. 둘 다 **지켜보는 대상자가 있거나 나를 위한 안부를 쓰는 사람에게만** 보낸다. 앱의 로컬 `trial_ended` 예약은 폐지.
 
 
 ---
@@ -3127,6 +3176,7 @@ lib/app/core/translations/
 | `/api/v1/devices/me/steps`     | POST   | [내 걸음수] — 30일 이력 수신(오늘 칸에만 요청 값을 얹어 돌려줌, **저장하지 않음** — 2026-10-17부터). ⚠️ 안부 보고가 아니다: `last_seen` 미갱신·보호자 Push 없음 |
 | `/api/v1/devices/me/share-steps` | PUT | 걸음수 공개 설정(「걸음수 공개 설정」) — 표시만 바꿈, 예약·heartbeat 무관. `GET /devices/me`·`/subjects`가 `share_steps`를 돌려준다 |
 | `/api/v1/devices/me/steps-backfill` | POST | 지난 걸음수 채우기(§2.2.4) — 지난 일별 걸음수를 보내면 서버가 빈 날만 `steps_<날짜>`로 채움. 안부 보고 아님 |
+| `/api/v1/devices/me/app-opened` | POST | 대상자가 앱을 열었음(§2.2.5) — 떠 있는 보호자 경고를 풀고 "정상 복귀" Push 1회. 안부 보고 아님, 긴급 도움 요청은 제외 |
 | `/api/v1/emergency`            | POST   | 긴급 도움 요청 (대상자 → 보호자 전원 긴급 Push, body.location optional: 사용자 동의 시 lat/lng/accuracy 1회 첨부, body.message optional: 대상자 선택 메시지 최대 100자 — 있으면 푸시 본문을 원문으로 치환하고 그 앞에 별칭 프리픽스) |
 | `/api/v1/app/version-check`    | GET    | 앱 버전 체크 (강제 업데이트 판정)                      |
 

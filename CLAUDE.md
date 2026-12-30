@@ -6,12 +6,12 @@
 
 ## 플랫폼별 모드 제한
 
-- **Android**: 대상자 모드 + 보호자 모드 모두 지원 (모드 선택 화면 표시)
-- **iOS**: 보호자 모드 전용 (모드 선택 화면 스킵, Splash → 바로 권한 화면으로 이동)
+- **모드 선택 화면 없음(2026-12-18)**: 두 플랫폼 모두 새 사용자는 보호자로 가입하고, 내 안부는 설정 [내 안전 코드 생성]으로 켠다(G+S, 자동 발급 금지). 첫 실행 분기는 `FirstRunEntry`(기존 대상자·G+S만 이어 줌). Android 순수 대상자 모드는 기존 사용자만 남는다
+- **iOS**: 보호자 모드 전용 (Splash → 바로 권한 화면으로 이동)
   - iOS BGTaskScheduler의 불안정성(앱 스와이프 종료 시 미실행) 때문에 대상자 heartbeat 전송 신뢰성을 보장할 수 없음
   - App Store 심사 시 "보호자 모니터링 앱"으로 포지셔닝
   - 심사 메모에 Android 언급 금지 — "대상자 기기에서 자동 전송되는 안부 신호를 보호자가 모니터링하는 앱"
-  - 분기 코드: `splash_controller.dart` → `Platform.isIOS` 시 `AppRoutes.permission`(guardian)으로 직행
+  - 분기 코드: `splash_controller.dart` → `FirstRunEntry.start()` → `AppRoutes.permission`(새 사용자는 guardian)
 
 ## 기술 스택
 
@@ -42,19 +42,21 @@
 - 예약시각 변경 시 비우는 것은 `lastScheduledKey`뿐 — `lastHeartbeatDate`를 비우면 "첫 설치"로 오인돼 예약시각 전에 전송된다
 - 기기 시간대는 **전송 직전에만** 싣는다(`HeartbeatRemoteDatasource.send()`). `HeartbeatRequest.toJson()`에 넣지 말 것, `tzlib.local.name` 쓰지 말 것(PRD §2.2.3)
 - [내 걸음수](`POST /devices/me/steps`)와 지난 걸음수 채우기(`steps-backfill`, PRD §2.2.4)는 **안부 보고가 아니다** — `last_seen`·경고·Push를 건드리지 않고, 채우기를 Android 안부 전송 경로(워커·v2)에 넣지 말 것(iOS 확장만 예외 — 정시 전송 성공·`markSent` **뒤에**, 예산 안에서만). `steps_` 키는 안부 판정에서 제외돼야 한다
+- 앱을 열 때마다 부르는 `AppOpenService`(`POST /devices/me/app-opened`)도 **안부 보고가 아니다** — 보호자 경고만 푼다. "오늘 보냄"·하루 1회로 거르지 말고, 긴급 도움 요청이 떠 있을 때 푸는 쪽으로 바꾸지 말 것(PRD §2.2.5)
 
 **iOS 확장 (ios_nse_field_notes.md / PRD §2.2.1)**
 - 확장은 **허용목록** type에만 개입한다(부정목록 금지). 긴급·경고·구독 계열은 넣지 않는다 — 단 `alert_caution/warning/urgent`는 `sent_at` 대비 30분 이상 늦게 온 것만 피기백. `alert_emergency`는 늦게 와도 제외(의도된 구멍)
-- 피기백은 `hb_is_subject` 가드 필수(없으면 순수 보호자 기기가 자기 heartbeat를 보낸다). 피기백 성공 시 알림 본문은 원본 그대로
+- 피기백은 `hb_is_subject` 가드 필수(없으면 순수 보호자 기기가 자기 heartbeat를 보낸다). 피기백 성공 시 알림 본문은 원본 그대로(예외 하나: `self_care_check`에는 성공·실패와 무관하게 [👌 괜찮아요] 버튼과 안내 문장을 **뒤에 덧붙인다** — 필드노트 §26)
 - 확장의 `suspicious`는 세 신호 구제 판정 — `false` 고정으로 되돌리지 말 것
 - 오프라인 폴백 알림(`anbu_offline_<날짜>`)은 없앨 수 없다(APNs 슬롯 1칸 덮어쓰기의 유일한 안전망). 문구는 원인을 단정하지 않는다. 예외는 하나 — 확장이 오늘 정시 트리거로 보내다 **실패해 원본이 뜨는 날**만 오늘치·지난 표시분을 지운다(미전송 알림 하나만, PRD §2.2.1 규칙 4)
 
 **알림·구독·화면**
 - Android 미전송 알림(알람·워커 실패, v2 실패, 서버 +60분·+2h 푸시)은 **한 칸**(태그 `anbu_safety_net` + ID 0)에 띄운다 — 칸을 나누면 같은 뜻의 알림이 2개 쌓인다
+- 나를 위한 안부의 매일 묻는 알림(`self_care_check`)도 같은 칸에 띄운다. 서버는 문구만 보내고 **버튼과 안내는 앱이 붙인다**. 버튼은 앱을 열지 않고 `POST /self-care/confirm` → 이어서 오늘 안부(미전송일 때만)를 보내며, **서버가 받았을 때만** "확인되었습니다"로 바꾼다(`SelfCareOkReceiver`·`SelfCareOkButton.swift`)
 - 트레이 정리는 **알림 목록 페이지에서 볼 수 있는 보호자 알림만**, **그 알림을 탭해 들어갈 때만** 지운다(2026-12-11) — 앱 아이콘·전달 완료 알림·[📍 위치 전달하기]로 열 때는 아무것도 지우지 않고, 전달 영수증·**내 안부 미전송 알림**·구독 알림은 언제나 남긴다. "전부 지우기"로 되돌리지 말 것. `cancelAll()`·`removeAllPendingNotificationRequests` 금지(예약된 폴백·`trial_ended`가 사라진다)(PRD §2.5.2)
 - [📍 위치 전달하기] 버튼은 **화면을 옮기지 않고 위치만** 보낸다. 전달 완료 알림 **본문** 탭은 안부 홈(safety_home)으로 간다(PRD §2.5.3)
-- 구독 만료는 **표시 마스킹**이다(`/subjects`는 정상 호출, `_mapSubjects`에서 치환). 만료 보호자에게 **SOS 포함 Push를 보내지 않는 것은 의도**(2026-11-07) — SOS만 예외로 "수정"하지 말 것. heartbeat 경로와 `safety_home`에는 구독 read-gate 없음(PRD §9.8)
-- `safety_home` 보고/긴급은 `guardianCount > 0`으로만 게이팅, **시각 변경 버튼은 항상 활성**
+- 구독 만료는 **표시 마스킹**이다(`/subjects`는 정상 호출, `_mapSubjects`에서 치환). 만료 보호자에게 **SOS 포함 Push를 보내지 않는 것은 의도**(2026-11-07) — SOS만 예외로 "수정"하지 말 것. `safety_home` 화면에는 구독 read-gate 없음. 안부 보내기는 **구독과 무관하게 계속된다**(본인 구독은 나를 위한 안부에만). **받을 사람이 없으면**(구독 중인 보호자 없음 + 나를 위한 안부 미이용) 서버가 `no_receiver: true`로 정상 응답하고 +60분·+2h 미전송 푸시만 보내지 않는다 — iOS 정시 트리거·Android v2는 계속 보낸다(기록이 끊기면 보호자가 결제한 날 거짓 긴급). 앱은 성공으로 다루고 알림만 바꾼다: Android는 아무것도 띄우지 않고(v2도 `suppress()`), iOS는 "✅ 오늘의 안부를 기록했습니다"(PRD §9.8.1). 이 경우 예약·워커·알람을 멈추는 쪽으로 되돌리지 말 것(2026-12-18 폐기)
+- `safety_home` 보고/긴급은 **받을 사람이 있는가**로만 게이팅(`SafetyHomeActions` — 만료되지 않은 보호자 수 + 나를 위한 안부). 보호자가 없거나 모두 만료면 둘 다 **끈 모습으로 남긴다**(숨기지 않는다). 나를 위한 안부 이용 중이면 보고는 켜 두고 긴급 자리에는 [저장된 메시지 보내기](연락받을 분이 없으면 끈 [도움이 필요해요]). **시각 변경 버튼은 항상 활성**
 - 별칭은 Push 본문 **앞에** ` · `로만 붙인다(문장 안 삽입·제목 부착 금지). 동기화는 스냅샷 비교 하나(`syncAliasesIfChanged`)(PRD §9.6.1·§12.3)
 - 걸음수 공개(`share_steps`)는 **표시만** 바꾼다 — 스위치가 예약 재설정·heartbeat·걸음수 수집을 건드리지 말 것. 서버 DB 기본값은 `true` 유지(신규 비공개는 새 앱이 `false`를 실어서). 활동량 등급 **기준값**은 앱 `activityTierFromSteps`·서버 `activity_level.py`를 함께 바꾼다 — 입력은 다르다: 카드는 7일 평균, 보호자 Push는 그날 걸음수(`오늘 활동량 : 활동적`, 2026-12-11)(PRD-FrontEnd 「걸음수 공개 설정」)
 - 정기 heartbeat에 위치를 싣지 않는다. 위치는 대상자가 직접 한 동작에서만 포그라운드로 1회 — 긴급 버튼, 안부 알림 탭 위치 공유(`LocationShareService`·`POST /location-share`, PRD-FrontEnd §2.5.3). 위치 공유는 **안부 경로와 섞지 않는다**(`HeartbeatService`·보류 큐·`last_seen` 무관). 백그라운드 위치 권한·`Always`·`Background Modes: location` 금지

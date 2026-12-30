@@ -24,10 +24,16 @@ class GuardianSubjectService extends GetxService {
   /// 저장된 순서에 없는 신규 대상자는 끝에 배치
   final orderIndex = <String, int>{}.obs;
 
+  /// 저장된 표시 순서 — 대상자가 아닌 코드(나를 위한 안부의 내 카드)도 들어 있을 수 있어 그대로 보존한다.
+  List<String> _savedOrder = const [];
+
   final subjects = <SubjectItem>[].obs;
   final maxSubjects = 5.obs;
   final canAddMore = true.obs;
   final isLoading = false.obs;
+
+  /// 목록을 서버에서 한 번이라도 받았는가 — 빈 [subjects]가 "아직 모름"인지 "정말 없음"인지 가른다.
+  final hasLoaded = false.obs;
 
   DateTime? _lastFetched;
   static const _cacheDuration = Duration(minutes: 2);
@@ -41,8 +47,8 @@ class GuardianSubjectService extends GetxService {
 
   /// 대상자 목록 로드 (캐시 유효 시 API 미호출)
   ///
-  /// force가 아니면 이미 진행 중인 조회에 합류한다 — 알림 탭 판단([hasTodayNotificationsHint])이
-  /// 대시보드 첫 조회와 겹쳐도 `/subjects`가 두 번 나가지 않게 하기 위함.
+  /// force가 아니면 이미 진행 중인 조회에 합류한다 — 여러 곳에서 동시에 불러도
+  /// `/subjects`가 두 번 나가지 않게 하기 위함.
   /// force 호출(푸시 수신 직후 갱신 등)은 기존대로 항상 새로 조회한다.
   Future<void> load({bool force = false}) {
     if (!force && isFresh) return Future.value();
@@ -57,35 +63,6 @@ class GuardianSubjectService extends GetxService {
     return f;
   }
 
-  /// 오늘 알림 목록에 카드가 하나라도 있을 것인가 — 서버 알림 목록을 따로 조회하지 않고
-  /// 대상자 목록(`/subjects`)만으로 추정한다. 보호자가 **어제 온** 알림을 오늘 탭했을 때
-  /// 빈 알림 페이지로 보내지 않기 위해 쓴다.
-  ///
-  /// 근거(서버): 정상 안부마다 그날 목록에 '안부 확인' 카드가 저장되고(last_seen 갱신),
-  /// 긴급·미수신 경고는 진행 중 경고(status ≠ normal)를 만든다. 서버 목록은 기기 시간 0시
-  /// 이후만 돌려주므로 last_seen도 기기 시간 날짜로 비교한다.
-  ///
-  /// 조회에 실패하면(캐시가 신선하지 않으면) true — 오늘 긴급 알림을 가리는 것보다
-  /// 빈 화면을 보여 주는 쪽이 안전하다.
-  Future<bool> hasTodayNotificationsHint() async {
-    try {
-      await load().timeout(const Duration(seconds: 8));
-    } catch (_) {}
-    if (!isFresh) return true;
-    final now = DateTime.now();
-    for (final s in subjects) {
-      if (!s.isNormal) return true;
-      final seen = DateTime.tryParse(s.lastSeen ?? '')?.toLocal();
-      if (seen != null &&
-          seen.year == now.year &&
-          seen.month == now.month &&
-          seen.day == now.day) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   Future<void> _fetch() async {
     final deviceToken = await _tokenDs.getDeviceToken();
     if (deviceToken == null) return;
@@ -96,6 +73,7 @@ class GuardianSubjectService extends GetxService {
       // 이전 목록 기준으로 지우지 않게 한다.
       final phoneCodesBefore = (await _phoneDs.getAll()).keys.toSet();
       final locationCodesBefore = (await _locationDs.getAll()).keys.toSet();
+      final nicknameCodesBefore = (await _nicknameDs.getAll()).keys.toSet();
       final data = await _subjectDs.getSubjects(deviceToken);
       final nicknames = await _nicknameDs.getAll();
       final phones = await _phoneDs.getAll();
@@ -145,8 +123,11 @@ class GuardianSubjectService extends GetxService {
         return 0;
       });
 
+      _savedOrder = savedOrder;
       subjects.value = loaded;
       _rebuildOrderIndex();
+      // 목록을 넣은 뒤에 켠다 — 먼저 켜면 그 사이 빈 목록이 "없음"으로 읽힌다.
+      if (data['subjects'] is List) hasLoaded.value = true;
 
       // 서버 목록에서 사라진 대상자(다른 기기·서버에서 해제 등)의 연락처·저장 위치 정리.
       // 응답에 목록이 실제로 있을 때만 — 형식이 어긋난 응답으로 전부 지우지 않게.
@@ -154,6 +135,11 @@ class GuardianSubjectService extends GetxService {
         final current = loaded.map((s) => s.inviteCode).toSet();
         await _phoneDs.removeAll(phoneCodesBefore.difference(current));
         await _locationDs.removeAll(locationCodesBefore.difference(current));
+        // 닉네임도 같이 정리한다(2026-12-18) — 대상자가 안전 코드를 지우면 다시 만들 때 **새 번호**라 옛 닉네임은
+        // 다시 쓰이지 않는다. 내 안전 코드(G+S)는 대상자 목록에 없으므로 빼고 지운다.
+        final myCode = await _tokenDs.getInviteCode() ?? '';
+        await _nicknameDs.removeAll(
+            nicknameCodesBefore.difference(current).difference({myCode}));
       }
 
       maxSubjects.value = data['max_subjects'] as int? ?? 5;
@@ -265,16 +251,21 @@ class GuardianSubjectService extends GetxService {
     reordered.addAll(byCode.values);
     // orderIndex를 먼저 갱신해야 subjects.value 할당으로 즉시 발화되는
     // dashboard ever 콜백이 새 인덱스를 읽는다 (GetX의 RxList notify는 동기)
+    _savedOrder = [
+      ...orderedInviteCodes,
+      for (final s in reordered)
+        if (!orderedInviteCodes.contains(s.inviteCode)) s.inviteCode,
+    ];
     _rebuildOrderIndex(source: reordered);
     subjects.value = reordered;
-    await _orderDs.saveOrder(reordered.map((s) => s.inviteCode).toList());
+    await _orderDs.saveOrder(_savedOrder);
   }
 
+  /// 저장된 순서 먼저, 거기 없는 신규 대상자는 목록 순서대로 뒤에.
   void _rebuildOrderIndex({List<SubjectItem>? source}) {
-    final list = source ?? subjects;
-    orderIndex.value = {
-      for (int i = 0; i < list.length; i++) list[i].inviteCode: i,
-    };
+    final codes = <String>{..._savedOrder, for (final s in source ?? subjects) s.inviteCode};
+    var i = 0;
+    orderIndex.value = {for (final code in codes) code: i++};
   }
 
   /// 특정 대상자 경고 해제 — 서버 API 호출 후 로컬 캐시 갱신
@@ -294,23 +285,27 @@ class GuardianSubjectService extends GetxService {
 
   /// 특정 대상자 제거
   void removeByGuardianId(int guardianId) {
+    final removed = {for (final s in subjects) if (s.guardianId == guardianId) s.inviteCode};
     subjects.removeWhere((s) => s.guardianId == guardianId);
+    _savedOrder = [for (final code in _savedOrder) if (!removed.contains(code)) code];
     // 서버가 마지막에 내려준 can_add_more(=false)가 남아 삭제 후에도
     // [+] 버튼이 숨겨지던 문제 — 한 명이 빠졌으니 한도 기준으로 재계산
     canAddMore.value = subjects.length < maxSubjects.value;
     _rebuildOrderIndex();
     // 저장된 순서에서 사라진 invite_code도 정리
-    _orderDs.saveOrder(subjects.map((s) => s.inviteCode).toList());
+    _orderDs.saveOrder(orderIndex.keys.toList());
     _lastFetched = null; // 다음 로드 시 서버 반영
   }
 
   /// 탈퇴 시 인메모리 캐시 전체 초기화 — permanent 등록이라 컨트롤러 해제
   /// 이후에도 이전 계정 대상자 목록이 남아 새 계정에 보일 수 있는 문제 방지
   void clearCache() {
+    hasLoaded.value = false;
     subjects.clear();
     maxSubjects.value = 5;
     canAddMore.value = true;
     orderIndex.clear();
+    _savedOrder = const [];
     _lastFetched = null;
   }
 }

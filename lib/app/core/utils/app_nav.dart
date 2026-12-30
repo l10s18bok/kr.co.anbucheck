@@ -62,6 +62,21 @@ class AppNav {
     return Get.offNamed<T>(route, arguments: arguments);
   }
 
+  /// 연결 화면으로 — 그 사이의 화면(등록·대상자 추가)은 걷어 내 뒤로 가도 돌아가지 않게 한다.
+  /// 스택에 연결 화면이 이미 있으면 새로 만들지 않고 그 화면으로 돌아간다(같은 컨트롤러를 쓰는 페이지가
+  /// 둘이 되면 스크롤 컨트롤러 충돌이 난다).
+  static void offToConnection() {
+    const route = AppRoutes.guardianConnectionManagement;
+    final nav = paneId != null ? Get.nestedKey(paneId)?.currentState : Get.key.currentState;
+    if (nav == null) return;
+    var found = false;
+    nav.popUntil((r) {
+      if (r.settings.name == route) found = true;
+      return found || r.isFirst;
+    });
+    if (!found) offNamed<void>(route);
+  }
+
   static void back<T>({T? result}) {
     final id = paneId;
     if (id != null) {

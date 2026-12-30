@@ -115,11 +115,8 @@ abstract class GuardianPalette {
   // 라이트만 종이 바탕과 같게(2026-12-12) — 다크는 기존 색 그대로(사용자 결정: 다크는 색을 바꾸지 않는다)
   static Color get navBar => _dark ? const Color(0xFF161A2C) : PaperStyle.background;
   static Color get navSelected => _dark ? const Color(0xFF70F5E2) : const Color(0xFF4355B9);
-  static Color get navUnselected => _dark ? const Color(0xFF555C7E) : const Color(0xFFA9AECB);
-
-  /// 움직이는 빛(하단 탭 윗선) 그라데이션 — 아주 엷지만 밝게(2026-12-12, 이전: 진한 민트·남색).
-  static List<Color> get glow =>
-      _dark ? const [Color(0xFFD9FFF8), Color(0xFFE3E7FF)] : const [Color(0xFFA9B8FF), Color(0xFFC9BEFF)];
+  // 고르지 않은 메뉴도 또렷이 읽히는 색(2026-12-23)
+  static Color get navUnselected => _dark ? const Color(0xFF8D95BC) : const Color(0xFF6B624F);
 
   /// 점선 기본색
   static Color get dash => _dark ? const Color(0xFF4A5275) : const Color(0xFFB8BEDF);

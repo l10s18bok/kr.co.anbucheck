@@ -47,4 +47,10 @@ class GuardianSafetyCodeController extends SafetyHomeBaseController {
 
   @override
   Future<void> onHeartbeatSent() => _dashboard.reloadHeartbeatState();
+
+  /// [안전 코드 삭제] — 확인 창에서 삭제하면 코드가 없어진 이 화면을 닫고 보호자 화면으로 돌아간다.
+  /// `Get.back()`은 쓰지 않는다 — 방금 띄운 완료 스낵바가 열려 있으면 GetX 4는 스낵바만 닫고 화면은 남긴다.
+  Future<void> deleteSafetyCode() async {
+    if (await _dashboard.confirmDeleteSafetyCode()) Get.key.currentState?.pop();
+  }
 }
