@@ -9,6 +9,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:get/get.dart';
+import 'package:anbucheck/app/modules/guardian_notifications/controllers/guardian_notifications_controller.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tzlib;
 import 'package:anbucheck/app/core/base/base_controller.dart';
@@ -136,11 +137,13 @@ class SplashController extends BaseController {
           if (guardianAlertTypes.contains(pendingFcm)) {
             // 펼친 폴더블이면 대시보드를 유지한 채 오른쪽 pane에, 아니면 기존처럼 push.
             // 어제 보낸 알림이고 오늘 목록이 비어 있을 것이면 대시보드에 머문다 —
-            // 판단은 대시보드가 원래 하는 /subjects 조회에 합류해 그 응답으로만 한다.
+            // 판단은 알림 목록 조회(최대 5초, 실패면 대시보드)로 하고, 그동안 대시보드가 먼저 보인다.
             FcmService.shouldOpenNotificationList(pendingSentAt).then((open) {
               // 기다리는 사이 사용자가 대시보드를 떠났으면 그 화면을 덮지 않는다.
               if (open && Get.currentRoute == AppRoutes.guardianDashboard) {
                 AppNav.pushFromLaunch(AppRoutes.guardianNotifications);
+              } else {
+                GuardianNotificationsController.dropHandOff();
               }
             });
           } else if (pendingFcm == 'subject_safety_net' ||

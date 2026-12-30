@@ -47,8 +47,8 @@ class GuardianSubjectService extends GetxService {
 
   /// 대상자 목록 로드 (캐시 유효 시 API 미호출)
   ///
-  /// force가 아니면 이미 진행 중인 조회에 합류한다 — 알림 탭 판단([hasTodayNotificationsHint])이
-  /// 대시보드 첫 조회와 겹쳐도 `/subjects`가 두 번 나가지 않게 하기 위함.
+  /// force가 아니면 이미 진행 중인 조회에 합류한다 — 여러 곳에서 동시에 불러도
+  /// `/subjects`가 두 번 나가지 않게 하기 위함.
   /// force 호출(푸시 수신 직후 갱신 등)은 기존대로 항상 새로 조회한다.
   Future<void> load({bool force = false}) {
     if (!force && isFresh) return Future.value();
@@ -61,35 +61,6 @@ class GuardianSubjectService extends GetxService {
       if (identical(_inflight, f)) _inflight = null;
     }).ignore();
     return f;
-  }
-
-  /// 오늘 알림 목록에 카드가 하나라도 있을 것인가 — 서버 알림 목록을 따로 조회하지 않고
-  /// 대상자 목록(`/subjects`)만으로 추정한다. 보호자가 **어제 온** 알림을 오늘 탭했을 때
-  /// 빈 알림 페이지로 보내지 않기 위해 쓴다.
-  ///
-  /// 근거(서버): 정상 안부마다 그날 목록에 '안부 확인' 카드가 저장되고(last_seen 갱신),
-  /// 긴급·미수신 경고는 진행 중 경고(status ≠ normal)를 만든다. 서버 목록은 기기 시간 0시
-  /// 이후만 돌려주므로 last_seen도 기기 시간 날짜로 비교한다.
-  ///
-  /// 조회에 실패하면(캐시가 신선하지 않으면) true — 오늘 긴급 알림을 가리는 것보다
-  /// 빈 화면을 보여 주는 쪽이 안전하다.
-  Future<bool> hasTodayNotificationsHint() async {
-    try {
-      await load().timeout(const Duration(seconds: 8));
-    } catch (_) {}
-    if (!isFresh) return true;
-    final now = DateTime.now();
-    for (final s in subjects) {
-      if (!s.isNormal) return true;
-      final seen = DateTime.tryParse(s.lastSeen ?? '')?.toLocal();
-      if (seen != null &&
-          seen.year == now.year &&
-          seen.month == now.month &&
-          seen.day == now.day) {
-        return true;
-      }
-    }
-    return false;
   }
 
   Future<void> _fetch() async {

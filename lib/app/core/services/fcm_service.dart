@@ -11,6 +11,11 @@ import 'package:get/get.dart';
 import 'package:screen_state/screen_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anbucheck/app/core/services/guardian_subject_service.dart';
+import 'package:anbucheck/app/core/services/subscription_service.dart';
+import 'package:anbucheck/app/data/datasources/local/nickname_local_datasource.dart';
+import 'package:anbucheck/app/data/datasources/remote/notification_remote_datasource.dart';
+import 'package:anbucheck/app/data/repositories/notification_repository_impl.dart';
+import 'package:anbucheck/app/domain/usecases/get_notifications_usecase.dart';
 import 'package:anbucheck/app/core/services/local_alarm_service.dart';
 import 'package:anbucheck/app/core/services/location_share_service.dart';
 import 'package:anbucheck/app/core/services/self_care_service.dart';
@@ -125,6 +130,10 @@ void _clearTrayIfGuardianTap(String type) {
   }
 }
 
+/// 알림 목록으로 들어가기로 정해졌을 때 트레이의 보호자 알림을 지운다(위와 같은 범위).
+void _clearGuardianTray() =>
+    unawaited(LocalAlarmService.clearDeliveredNotifications(guardianTap: true));
+
 /// 알림 탭 시 라우팅
 ///
 /// **FCM 푸시 알림**: 대부분 알림 목록(guardianNotifications)으로 이동하며 진입 시
@@ -167,7 +176,7 @@ Future<void> _handleNotificationTap(String type,
     {Map<String, dynamic>? data, bool receipt = false, bool share = false}) async {
   final shared =
       await _noteHeartbeatTap(type, data, receipt: receipt, share: share);
-  _clearTrayIfGuardianTap(type);
+  // 보호자 알림의 트레이 정리는 알림 목록으로 가기로 정해졌을 때 한다([FcmService.shouldOpenNotificationList]).
   // 스플래시가 아직 서비스를 준비하는 중(앱을 연 직후 다른 알림을 한 번 더 탭한 경우) —
   // 지금 화면을 옮기면 구독 상태 서비스 등이 등록되기 전이라 화면이 깨진다("SubscriptionService
   // not found", 2026-12-11 에뮬레이터). 콜드 런치 탭과 똑같이 기억만 해 두고 Splash 라우팅이 소비한다.
@@ -306,22 +315,29 @@ Future<void> _routeToNotifications(String? sentAt) async {
         SplitPaneState.stack.isEmpty ? null : SplitPaneState.stack.last.settings.name;
     if (topName == AppRoutes.guardianNotifications &&
         Get.isRegistered<GuardianNotificationsController>()) {
+      _clearGuardianTray(); // 목록이 이미 보인다 — 보호자 알림 정리
       try {
         Get.find<GuardianNotificationsController>().load();
       } catch (_) {}
-    } else if (await FcmService.shouldOpenNotificationList(sentAt) &&
-        AppNav.paneActive) {
+    } else if (await FcmService.shouldOpenNotificationList(sentAt)) {
       // 판단을 기다리는 사이 사용자가 다른 화면으로 옮겼으면 끌어오지 않는다.
-      AppNav.offNamed(AppRoutes.guardianNotifications);
+      if (AppNav.paneActive) {
+        AppNav.offNamed(AppRoutes.guardianNotifications);
+      } else {
+        GuardianNotificationsController.dropHandOff();
+      }
     }
     // 목록이 비었으면 그대로 둔다 — 분할 화면은 왼쪽에 대시보드가 이미 떠 있다.
     return;
   }
-  // 판단에 `/subjects` 조회를 기다릴 수 있다(어제 알림 탭일 때만). 그사이 사용자가 다른 화면으로
+  // 판단에 알림 목록 조회(최대 5초)를 기다릴 수 있다(어제 알림 탭일 때만). 그사이 사용자가 다른 화면으로
   // 옮겼으면 그 화면을 덮지 않는다.
   final routeBefore = Get.currentRoute;
   final open = await FcmService.shouldOpenNotificationList(sentAt);
-  if (Get.currentRoute != routeBefore) return;
+  if (Get.currentRoute != routeBefore) {
+    GuardianNotificationsController.dropHandOff();
+    return;
+  }
   if (open) {
     if (routeBefore == AppRoutes.guardianNotifications) {
       // 이미 알림 화면 — 스택을 유지하고 목록만 갱신한다.
@@ -397,24 +413,45 @@ class FcmService extends GetxService {
   /// 알림 목록은 기기 시간 기준 **오늘 0시 이후** 알림만 보여 준다(서버 `GET /notifications`).
   /// 그래서 어제 온 알림을 알림창에 두었다가 오늘 탭하면 그 알림은 목록에 없다.
   /// - 오늘 보낸 알림이면 그대로 목록으로(서버 조회 없음).
-  /// - 어제 이전이거나 발송 시각을 모르면, 오늘 목록에 다른 알림(오늘 안부·긴급 등)이 있을 때만
-  ///   목록으로 보낸다. 판단은 대시보드가 원래 쓰는 `/subjects` 응답으로만 한다
-  ///   ([GuardianSubjectService.hasTodayNotificationsHint]).
+  /// - 어제 이전이거나 발송 시각을 모르면 **알림 목록을 실제로 조회해** 화면에 보일 카드가 있을 때만 목록으로.
+  ///   받은 목록은 알림 화면에 넘겨 다시 조회하지 않는다([GuardianNotificationsController.handOff]).
+  /// - 조회 실패·5초 초과(통신 없음 등)면 **대시보드** — 그때는 알림 화면도 목록을 받지 못해 빈 화면이 된다.
+  /// - 트레이의 보호자 알림은 **true일 때만** 지운다(알림 목록으로 들어갈 때만 지운다는 2026-12-11 규칙) —
+  ///   대시보드에 머물면 알림창에 그대로 남는다.
+  ///   오늘 온 알림(오늘 긴급 포함)은 위에서 조회 없이 목록으로 가므로 이 판단에 걸리지 않는다.
+  ///
+  /// ⚠️ 2026-12-30: 예전에는 `/subjects`의 last_seen·경고 상태로 **짐작**했는데, 어제부터 이어진 경고만 있는
+  ///    날(경고 알림은 자정에 목록에서 지워진다)에 빈 알림 화면으로 갔다. 짐작으로 되돌리지 말 것.
   static Future<bool> shouldOpenNotificationList(String? sentAt) async {
     final epoch = int.tryParse(sentAt ?? '');
     if (epoch != null) {
       final sent = DateTime.fromMillisecondsSinceEpoch(epoch * 1000);
       final now = DateTime.now();
       if (sent.year == now.year && sent.month == now.month && sent.day == now.day) {
+        // 앞선 판단이 넘겨 두고 쓰지 않은 목록이 있으면 버린다 — 알림 화면이 새로 조회하게.
+        GuardianNotificationsController.dropHandOff();
+        _clearGuardianTray();
         return true;
       }
     }
-    // 콜드 스타트에서는 대시보드 바인딩이 아직 안 돌았을 수 있다 — 바인딩과 같은 방식으로
-    // 등록한다(permanent, 이미 있으면 그대로). 바인딩도 isRegistered를 보므로 중복 생성 없음.
-    if (!Get.isRegistered<GuardianSubjectService>()) {
-      Get.put(GuardianSubjectService(), permanent: true);
+    // 구독 만료 — 알림 화면은 목록을 비워 보여 준다(GuardianNotificationsController.load).
+    if (Get.isRegistered<SubscriptionService>() &&
+        !Get.find<SubscriptionService>().isActive.value) {
+      return false;
     }
-    return Get.find<GuardianSubjectService>().hasTodayNotificationsHint();
+    try {
+      final list = await GetNotificationsUseCase(NotificationRepositoryImpl(
+        NotificationRemoteDatasource(TokenLocalDatasource()),
+        NicknameLocalDatasource(),
+      ))()
+          .timeout(const Duration(seconds: 5));
+      if (GuardianNotificationsController.visibleOf(list).isEmpty) return false;
+      GuardianNotificationsController.handOff(list);
+      _clearGuardianTray();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// 안부 홈으로 가는 알림(영수증·미전송 안내·실패 알림 등) 탭으로 진입했음을 나타내는 플래그.
@@ -591,7 +628,7 @@ class FcmService extends GetxService {
             } else {
               pendingLaunchFcmType = type;
               pendingLaunchFcmSentAt = data?['sent_at']?.toString();
-              _clearTrayIfGuardianTap(type);
+              // 트레이 정리는 Splash가 알림 목록으로 보낼 때(shouldOpenNotificationList).
               if (type == 'heartbeat_push') {
                 // 전달 완료 알림 본문 탭(또는 확장이 못 돈 원본) — Splash가 안부 홈을 올린다.
                 await _captureHeartbeatStateForSafetyNet();
@@ -625,7 +662,7 @@ class FcmService extends GetxService {
         } else if (type.isNotEmpty) {
           pendingLaunchFcmType = type;
           pendingLaunchFcmSentAt = initialMessage.data['sent_at']?.toString();
-          _clearTrayIfGuardianTap(type);
+          // 트레이 정리는 Splash가 알림 목록으로 보낼 때(shouldOpenNotificationList).
           // subject_safety_net kill 런치 — 로컬 알림 kill 런치(아래 블록)와 동일하게
           // 탭 시점 heartbeat 상태를 캡처하고 다이얼로그 플래그를 설정한다.
           // 캡처 없이 pendingSafetyNetDialog만 true로 두면 pendingAlreadyReported가

@@ -79,7 +79,7 @@ class GuardianNotificationsPage
         // 구독 만료 시에는 로드가 컨트롤러에서 차단되어(통신 차단) 목록이 비고,
         // 아래 빈 상태(_EmptyState)가 표시된다.
         final items = controller.visibleNotifications;
-        final privateSteps = controller.privateStepsCodes;
+        final privateSteps = GuardianNotificationsController.privateStepsCodes;
 
         // 헤더("오늘 받은 알림" + 자정 삭제 안내 + 등급 안내 [?])는 알림 유무와
         // 무관하게 항상 표시한다 — 알림이 없을 때도 "왜 비어 있는지"(자정 자동 삭제)와
