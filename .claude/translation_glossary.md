@@ -13,6 +13,7 @@
 | 홈페이지·FAQ·약관 | averic-lab `i18n/translations.json`, `_faq-build/copy/*.json` | averic-lab/CLAUDE.md |
 | 쇼츠 영상 | averic-lab `_shorts-build`(`shorts.json`, `3d/manual.json`, `3d/upload_desc.json`), 공유 드라이브 `upload.json` 설명 | `shorts` 스킬 |
 | 스토어 출시 노트 | `store-update` 스킬 | |
+| 스토어 이름·부제·간단한 설명 | `store-aso` 스킬 | §1의 11·14·15번, §11(피할 말) |
 
 새 문구를 쓰거나 고칠 때: ① §1 검토 기준 ② §2 언어별 용어 ③ 숫자·복수형은 §3·§5. 용어를 바꾸면 **이 파일을 먼저 고치고** 위 위치들을 맞춘다 — 같은 용어를 여러 곳에서 따로 정하지 않는다.
 
@@ -31,33 +32,41 @@
 9. **OS 설정 메뉴 이름**은 각 OS의 실제 현지화 표기여야 한다(PRD §9.7). 확인 근거 없이 바꾸지 않는다.
    — **2026-10-05 사용자 결정**: 안내문 속 OS 설정 메뉴 이름(권한·위치·배터리 '제한 없음'·모션 등)은 재작성 전 표기가 사용자가 과거에 직접 확인한 것이므로 **현행 유지**한다. 그 표기가 해당 언어에서 어색하지 않은 한 다시 대조하거나 바꾸지 않는다.
 10. **화면 폭** — 버튼·칩·탭·배지는 짧게. `guardian_confirm_safety`는 동작형 짧은 라벨(maxLines 1).
-11. 성별이 드러나는 1인칭·2인칭 동사는 피한다(pl dałeś·mógł, hi चाहता/चाहती).
+11. 성별이 드러나는 1인칭·2인칭 표현은 피한다 — 동사(pl dałeś·mógł, hi चाहता/चाहती)뿐 아니라 **"혼자 산다"는 말도 같다**(ru `живу один`, pl `Mieszkasz sam?`, es `si vives solo`, fr `si vous vivez seul` — 모두 남성형). 3인칭 일반형과 동사원형은 괜찮다(ru `кто живёт один`, pl `mieszkających samotnie`, es `quien vive solo`·`vivir solo`, fr `vivre seul`).
 12. 터키어처럼 **자리표시자 뒤에 붙는 접미사가 값에 따라 바뀌는 언어**는 "라벨: @time" 형태로.
-13. **한국어 "안부"는 앱 이름과 낱말을 겸한다 — 옮길 때 뜻으로 가른다.** 앱을 가리키면 `Anbu`, 안부라는 행위·내용이면 §2 표의 그 언어 안부 표현, 제목·검색 노출 문구는 둘을 나란히(`… | Anbu daily wellness check`). 브랜드명만 단독으로 안부의 뜻을 대신하게 두지 않는다. 상세·예시는 `.claude/skills/aside-publish/copy-rules.md` 4절.
+13. **한국어 "안부"는 앱 이름과 낱말을 겸한다 — 옮길 때 뜻으로 가른다.** 앱을 가리키면 `Anbu`, 안부라는 행위·내용이면 §2 표의 그 언어 안부 표현, 제목·검색 노출 문구는 둘을 나란히(`… | Anbu daily check-in`). 브랜드명만 단독으로 안부의 뜻을 대신하게 두지 않는다. 상세·예시는 `.claude/skills/aside-publish/copy-rules.md` 4절.
+
+14. **현지 검색어가 무조건 우선이다**(2027-01-02 사용자 결정). 스토어 제목·부제·키워드·간단한 설명·소개와 홍보 제목은 §2의 "검색·스토어 표현"을 먼저 쓴다. 한국어를 직역한 말과 현지에서 실제로 쓰는 말이 다르면 현지 말을 고른다. 단 3~5번 금지어와 다른 앱 이름은 그대로 금지.
+    — **눈에 보이는 자리(이름·부제·설명)에서 빼고 앱스토어 키워드 칸에만 넣는 경우는 둘뿐이다**: ① 일부 사용자에게 문법이 틀린 말(11번 성별), ② 앱 기능을 잘못 알리는 말(신문·간병·건강 검진·감시로 읽히는 말). **어감이 무겁다는 것은 이유가 아니다** — `생존신고`·`生存確認`·`signe de vie`·`Lebenszeichen`은 눈에 보이는 자리에 그대로 쓴다. 언어별 목록은 §11.
+15. **"버튼 없이"는 "누를 필요가 없다"로 옮긴다.** "버튼이 없다"로 옮기면 버튼이 없는 화면으로 읽힌다. 언어별 표현은 §11.
 
 ## 2. 언어별 용어
 
-| 로케일 | 경어 | 대상자(문장 / 라벨) | 보호자 | 안부 | 헤더(app_guardian_title) |
-|---|---|---|---|---|---|
-| en | — | your loved one / Loved one | guardian | wellness check | Anbu Guardian |
-| ja | です・ます | 見守られる方 (본인 역할명: 見守られる側) | 見守る方 (본인 역할명: 見守る側) | 安否確認 | Anbu 見守り |
-| zh_CN | 您 | 被守护者 | 守护者 | 报平安 / 平安信息 | Anbu 守护者 |
-| zh_TW | 您 | 被守護者 | 守護者 | 報平安 / 平安訊息 (대만 어휘: 帳號·設定·偵測·推播·連線/連結 구분) | Anbu 守護者 |
-| de | Sie | (서버 문장은 명사 생략) / Verbundene Person | Kontaktperson | Lebenszeichen (경보엔 "über Anbu") | Anbu Guardian |
-| fr | vous | votre proche / Proche | aidant | nouvelles | Anbu Aidant |
-| es | usted | su ser querido / Ser querido | cuidador | aviso | Anbu Cuidador |
-| it | Lei | la persona cara / Persona cara | caregiver | check-in | Anbu Caregiver |
-| pt_BR | você | seu ente querido / Ente querido | cuidador | check-in | Anbu Cuidador |
-| nl | u | uw naaste / Naaste | contactpersoon | check-in | Anbu Guardian |
-| ru | вы | подопечный | доверенное лицо | отметка | Anbu Guardian |
-| pl | ty | podopieczny | opiekun | znak życia (경보엔 "aplikacja Anbu") | Anbu Opiekun |
-| sv | du | din närstående / Närstående | kontaktperson | incheckning | Anbu Guardian |
-| tr | siz | yakınınız / Yakın | koruyucu | haber (haber almak/vermek) | Anbu Koruyucu |
-| ar | 2인칭 단수 | الشخص المحمي | المرافق | رسالة الاطمئنان | مرافق Anbu |
-| hi | आप | आपके प्रियजन / प्रियजन | देखभाल करने वाले | खैरियत (की सूचना) | Anbu Guardian |
-| vi | bạn | người thân của bạn / Người thân | người chăm sóc | tin bình an / báo bình an | Anbu Guardian |
-| th | คุณ | ผู้ได้รับการดูแล | ผู้ดูแล | การแจ้งว่าสบายดี (마침표 없음) | ผู้ดูแล Anbu |
-| id | Anda | orang tersayang Anda / Orang tersayang | pendamping | kabar | Anbu Pendamping |
+"안부" 칸은 **현재 앱 화면·서버 푸시에 실제로 들어 있는 말**이고, "검색·스토어 표현"은 2027-01-02에 20개 언어 스토어를 실측해 고른 말이다. 둘이 다른 언어는 **앱·서버·홈페이지 문구를 아직 바꾸지 않았다** — 바꿀 때는 푸시와 목록 문구가 글자까지 같아야 하므로(§6) 앱과 서버를 함께 고친다.
+
+| 로케일 | 경어 | 대상자(문장 / 라벨) | 보호자 | 안부 | 헤더(app_guardian_title) | 검색·스토어 표현(우선) |
+|---|---|---|---|---|---|---|
+| en | — | your loved one / Loved one | guardian | wellness check | Anbu Guardian | daily check-in, living alone, safety |
+| ja | です・ます | 見守られる方 (본인 역할명: 見守られる側) | 見守る方 (본인 역할명: 見守る側) | 安否確認 | Anbu 見守り | 安否確認・見守り・一人暮らし・生存確認 |
+| zh_CN | 您 | 被守护者 | 守护者 | 报平安 / 平安信息 | Anbu 守护者 | 每日报平安, 自动报平安, 独居安全, 打卡 |
+| zh_TW | 您 | 被守護者 | 守護者 | 報平安 / 平安訊息 (대만 어휘: 帳號·設定·偵測·推播·連線/連結 구분) | Anbu 守護者 | 每日報平安, 獨居安全, 獨居長者 · 키워드 칸만: 打卡 |
+| de | Sie | (서버 문장은 명사 생략) / Verbundene Person | Kontaktperson | Lebenszeichen (경보엔 "über Anbu") | Anbu Guardian | tägliches Lebenszeichen, Check-in, allein leben, alleinlebend |
+| fr | vous | votre proche / Proche | aidant | nouvelles | Anbu Aidant | signe de vie (quotidien), veiller sur ses proches, vivre seul · 키워드 칸만: check-in |
+| es | usted | su ser querido / Ser querido | cuidador | aviso | Anbu Cuidador | estoy bien, aviso diario, check-in, vivir solo |
+| it | Lei | la persona cara / Persona cara | caregiver | check-in | Anbu Caregiver | sto bene, check-in giornaliero, vive da solo |
+| pt_BR | você | seu ente querido / Ente querido | cuidador | check-in | Anbu Cuidador | estou bem, check-in diário, morar sozinho |
+| nl | u | uw naaste / Naaste | contactpersoon | check-in | Anbu Guardian | dagelijkse check-in, alleen wonen, alles goed, mantelzorg |
+| ru | вы | подопечный | доверенное лицо | отметка | Anbu Guardian | ежедневная отметка, я в порядке, кто живёт один · 키워드 칸만: живу |
+| pl | ty | podopieczny | opiekun | znak życia (경보엔 "aplikacja Anbu") | Anbu Opiekun | codzienny znak życia, check-in, mieszkający samotnie · 키워드 칸만: sam, sama |
+| sv | du | din närstående / Närstående | kontaktperson | incheckning | Anbu Guardian | daglig incheckning, bor ensam, trygghet |
+| tr | siz | yakınınız / Yakın | koruyucu | haber (haber almak/vermek) | Anbu Koruyucu | iyiyim, günlük “iyiyim”, yalnız yaşayan |
+| ar | 2인칭 단수 | الشخص المحمي | المرافق | رسالة الاطمئنان | مرافق Anbu | اطمئنان يومي, يعيش وحده, كبار السن · 키워드 칸만: أنا بخير |
+| hi | आप | आपके प्रियजन / प्रियजन | देखभाल करने वाले | खैरियत (की सूचना) | Anbu Guardian | खैरियत, Daily Check-In(영어 그대로), अकेले रहने वाले, माता-पिता |
+| vi | bạn | người thân của bạn / Người thân | người chăm sóc | tin bình an / báo bình an | Anbu Guardian | báo bình an mỗi ngày, sống một mình, điểm danh |
+| th | คุณ | ผู้ได้รับการดูแล | ผู้ดูแล | การแจ้งว่าสบายดี (마침표 없음) | ผู้ดูแล Anbu | เช็คอินรายวัน, สบายดีไหม, อยู่คนเดียว |
+| id | Anda | orang tersayang Anda / Orang tersayang | pendamping | kabar | Anbu Pendamping | kabar keluarga, tiap hari, cek kabar, tinggal sendiri |
+
+한국어(원문)의 검색·스토어 표현: `자동 안부 확인`(2027-01-02 앱스토어 1위·플레이 2위), `1인 가구`, `부모님`, `생존신고`·`생존 확인`. 이름에서 `자동`과 `1인 가구`를 빼지 않는다 — 부모님만 앞세우면 노인 전용 앱으로 읽힌다.
 
 ko의 `app_guardian_title`이 영문 "Anbu Guardian"인 것은 CLAUDE.md의 의도된 예외다.
 
@@ -114,7 +123,13 @@ manual_report·auto_report·battery_low·emergency), `push_alert_cleared_body` �
 - 홈페이지: averic-lab `_faq-build`(앱 키 104개 + `copy/*.json` 원고), `i18n/translations.json`
 - 쇼츠: averic-lab `_shorts-build/gen.py` — 서버 `push_auto_report_title`·`push_emergency_title`, 앱 `APP_KEYS`
 
-## 8. 검색 근거 (2026-10-05)
+## 8. 검색 근거 (2026-10-05, 2027-01-02 보강)
+
+**2027-01-02 스토어 실측**(20개 언어 앱스토어·플레이 검색 결과의 상위 앱 이름) — 아래 2026-10-05 판단보다 우선한다:
+en 상위 앱 이름은 `Daily Check-In`·`Living Alone Safety` / fr `Signe de vie`(nouvelles는 없음) / es `Estoy bien`·`Aviso diario` / it `Sto bene` / pt-BR `Estou bem` / ru `Я в порядке` / ar `اطمئنان يومي`·`أنا بخير` / th `สบายดีไหม` / id `Kabar Keluarga` / hi는 힌디어 이름보다 `Daily Check In` 같은 영어 이름이 대부분. (눈에 보이는 자리에 쓸 수 있는지는 §2·§11을 따른다 — 여기는 검색 결과 기록이다.) 이 말들은 여러 앱이 함께 쓰는 일반 표현이라 쓰되, **특정 앱 이름과 사실상 같아지는 조합은 피한다**(es `Estoy bien: Aviso diario`, hi·en `I am OK`, ja `生きてる?`, zh `活着`).
+
+**우리 앱이 앱스토어 10위 안에 있던 검색어**(2027-01-02, 이름·부제를 바꾸기 **전** 문구로 잰 순위) — 문구를 고칠 때 이 낱말이 이름·부제·키워드 가운데 한 곳에는 남아 있는지 확인한다:
+ko `자동 안부 확인`·`자동 안부`·`해외 유학 안부` 1, `안부` 4, `고독사 예방` 5, `생존확인` 8, `안부 확인` 9 / ja `孤独死 予防` 1 / de `einsam sterben` 2, `tägliches lebenszeichen` 4 / fr `veiller sur ses proches` 1, `personnes âgées seules` 5 / es `morir solo` 1, `cuidar a mis padres` 5 / it `morire soli` 9 / pt-BR `check-in familia` 5 / nl `dagelijkse check` 8 / ru `ежедневная отметка` 1, `родители одни` 7 / pl `znak życia`·`codzienny znak życia` 1 / sv `daglig incheckning` 5, `incheckning` 6 / ar `اطمئنان` 1, `اطمئنان يومي` 2, `العيش وحيدا` 4 / th `เช็คอินทุกวัน` 10 / id `kabar keluarga` 8, `kabar orang tua` 9. 순위가 높다고 찾는 사람이 많다는 뜻은 아니다(검색량은 공개되지 않는다).
 
 - en: Snug·AssureOkay·CheckIn More — check-in / loved one. AssureOkay가 "daily wellness check"도 씀 → wellness check 유지
 - de: Still OK·leb — Lebenszeichen, Kontaktperson/Vertrauensperson. Betreuer는 BGB 법정 보호 용어
@@ -129,14 +144,14 @@ manual_report·auto_report·battery_low·emergency), `push_alert_cleared_body` �
 ## 9. 독거·고독사 표현 (2026-10-13, iOS 설명 둘째 문단)
 
 한국어 iOS 설명에 있는 "독거노인·1인 가구의 생존 확인과 고독사 예방이 걱정되는 분께…" 문단을 19개 언어로 옮길 때 쓴 현지어다.
-**위치**: `스토어 앱 등록 정보/ios/<언어>.txt`의 [설명], "걱정과 시간을 아껴 드립니다" 문단 바로 뒤. **안드로이드 설명에는 넣지 않았다**(사용자 결정 — iOS 심사 결과를 보고 판단). CLAUDE.md의 스토어 문구 서술은 심사 결과가 나오면 고친다.
+**위치**: `스토어 앱 등록 정보/ios/<언어>.txt`의 [설명], "걱정과 시간을 아껴 드립니다" 문단 바로 뒤. iOS는 2.0.0으로 심사를 통과했다(2026-12-31). 안드로이드는 2027-01-02에 한국어·중국어 간체·번체에 같은 문단을, 나머지 언어에는 검색어를 넣은 짧은 소개 문장을 둘째 문단 자리에 넣었다.
 
 ### 규칙
 
 - **"걱정되는 분께"의 서술형만 쓴다.** "고독사를 막아 줍니다"류 약속은 쓰지 않는다(`.claude/docs/store_copy_policy.md` 「노출 우선 문구 정책」의 금지 항목 — 사실과 다른 약속).
 - **다른 앱 이름·바이럴 사례를 쓰지 않는다**: 死了么·Are You Dead·Demumu·Snug 등. 검색하면 결과가 이 사례로 도배되므로 현지어 용어 조사 때 주의한다.
 - 안부·보호자 명사는 §2 표를 그대로 쓴다(문단 안에서 새 용어를 만들지 않는다).
-- 생존 확인(`생존확인`)은 번역하지 않았다 — "check-in/안부"로 이미 표현되고, 영어 survival check 같은 직역은 부자연스럽다.
+- 생존 확인(`생존확인`)은 현지에서 실제로 쓰는 언어에서만 옮긴다 — 일본어 `生存確認`, 독일어 `Lebenszeichen`, 프랑스어 `signe de vie`, 폴란드어 `znak życia`. 영어 survival check 같은 직역은 쓰지 않는다.
 - App Store는 설명을 검색 색인에 쓰지 않는다(제목·부제·키워드가 색인). 이 문단은 읽는 사람을 위한 것이므로 **키워드 나열로 바꾸지 말고** 자연스러운 문장을 유지한다.
 
 ### 언어별 표현
@@ -208,3 +223,33 @@ manual_report·auto_report·battery_low·emergency), `push_alert_cleared_body` �
 - **문서·스토어·홈페이지에서는 "서비스"를 붙인 이름을 쓴다**(2026-12-18 사용자 결정, 한국어 "나를 위한 안부 서비스"). 앱 화면 라벨은 위 표 그대로. 처리방침·약관(averic-lab)에 쓴 형태:
   (2026-12-19 이름 교체) en Wellness Check for Me service · ja 自分のための安否確認サービス · zh_CN 为自己报平安服务 · zh_TW 為自己報平安服務 · de Dienst „Mein Lebenszeichen“ · fr service « Prendre de mes nouvelles » · es servicio «Comprobar que estoy bien» · it servizio «Check-in per me» · nl dienst ‘Check-in voor mij’ · pt_BR serviço “Check-in para mim” · ru сервис «Отметка „Я в порядке“» · ar خدمة «الاطمئنان عليّ» · tr “İyiyim haberi” hizmeti · pl usługa „Sprawdzanie, co u mnie” · vi dịch vụ “Tự báo bình an” · th บริการ “เช็กว่าฉันสบายดี” · sv tjänsten ”Trygghetskoll för mig” · hi “मेरी खैरियत” सेवा · id layanan “Cek kabar saya”
   - 처리방침·약관의 역할명은 **그 페이지가 이미 쓰는 말**을 따랐다(zh_TW 受關注者·關注者, pt_BR Protetor, es Persona Protegida·Cuidador) — 위 §2 표와 다른 곳이 있으니 페이지를 고칠 때 섞지 말 것
+
+## 11. 스토어의 눈에 보이는 문구에서 피할 말 (2027-01-02)
+
+이름·부제·간단한 설명에만 적용한다. 앱 화면·서버 푸시의 안부 용어(§2 "안부" 칸)와 나를 위한 안부 이름(§10)은 바꾸지 않는다.
+
+| 로케일 | 피할 말 | 이유 | 대신 쓸 말 |
+|---|---|---|---|
+| ko | `혼자 사는 1인가구` | 같은 뜻을 두 번 말함 | `1인 가구`(붙여 쓴 `1인가구`는 키워드 칸) |
+| en | `no button`, 안부를 `wellness check`로 부르기 | 버튼이 없는 앱으로 읽힘 / 경찰의 안전 확인 방문이 떠오름 | `nothing to tap` / `check-in` |
+| zh_CN | `独居老人`만 앞세우기, `自动每日` | 젊은 1인 가구가 자기 일이 아니라고 봄 / 어순이 어색함 | `独居者、独居老人` 함께 / `每日自动` |
+| zh_TW | `免打卡`, `自動每日` | 출근 기록이 떠오름 / 어순이 어색함 | `不用按按鈕` / `每日自動` |
+| de | `Eltern im Blick`, `ohne Knopf` | 감시로 읽힐 수 있음 / 단추·버튼이 없다는 뜻 | `Für Alleinlebende und Eltern` / `ohne Tippen` |
+| fr | 이름의 `Check-in`, `proches seuls` | 호텔·공항 수속이 떠오름 / 외로운 가족으로 읽힘 | `Signe de vie quotidien` / `Veiller sur ses proches` |
+| es | `Estoy bien a diario`, `cuidado de mayores`, `Sin botones`, `si vives solo` | 어색함 / 간병 서비스로 읽힘 / 버튼이 없다는 뜻 / 남성형 | `Estoy bien cada día` / `familia tranquila` / `Sin tocar nada` / `quien vive solo` |
+| it | `Sto bene, ogni giorno`(쉼표) | 구호처럼 들림 | `Sto bene ogni giorno` |
+| pt_BR | `todos os dias`, `Sem botão` | 이름으로는 딱딱함 / 버튼이 없다는 뜻 | `todo dia` / `Sem tocar em nada` |
+| nl | `Alleen wonen? Alles goed.`, `Geen knop` | 기능이 드러나지 않음 / 버튼이 없다는 뜻 | `Alleen wonen, gerust gevoel` / `Gaat vanzelf` |
+| ru | `живу один`, `без кнопок`, `сигнал`·`автосигнал` | 남성형 / 버튼이 없다는 뜻 / §1의 3번 금지어 | `кто живёт один` / `автоматическая` / `отметка` |
+| pl | `Mieszkasz sam?`, `Rodzina wie.`, `Bez przycisku` | 남성형 / 감시로 읽힐 수 있음 / 버튼이 없다는 뜻 | `Dla mieszkających samotnie` / `Bez klikania` |
+| tr | `kontrol`, 이름의 `“İyiyim” haberi` | 건강 검진으로 읽힘(§1의 5번) / 나를 위한 안부의 이름(§10)과 겹침 | `Günlük “İyiyim”` |
+| ar | `يعيش وحيدًا`, 이름에 `، أنا بخير`를 쉼표로 붙이기 | "외롭게 산다"는 뜻으로 읽혀 "혼자 산다"와 달라짐 / 확인하는 쪽 말과 보내는 쪽 말이 섞임 | `يعيش وحده` / `اطمئنان يومي على الأحبة` |
+| hi | `देखभाल`, `बिना बटन` | 방문 간병 서비스로 읽힘 / 버튼이 없다는 뜻 | `अकेले रहने वालों के लिए` / `बिना बटन दबाए` |
+| vi | `Sống một mình, chăm sóc cha mẹ` | 한 사람이 혼자 살면서 부모를 돌본다는 뜻으로 읽힘 | `Người sống một mình và cha mẹ` |
+| id | `Harian`, `cek orang tua` | 일간 신문 이름처럼 들림 / 부모님께 무례하게 들릴 수 있음 | `Tiap Hari` / `orang tua`만 |
+
+ja·sv·th는 피할 말이 없다. 태국어는 표준 표기가 `เช็ก`이지만 스토어의 앱 이름들이 `เช็ค`를 쓰므로 스토어에서는 `เช็คอิน`을 유지한다.
+
+**근거**: 외부 검토 답변 2편(작성자가 원어민인지 확인되지 않음)의 지적과 2027-01-02 스토어 검색 결과. 성별·"버튼 없이"·잘못 읽히는 말은 대체로 두 답변의 의견이 같았고, 어순·말투(zh `每日自动`, es `cada día`, pt `todo dia`, it 쉼표)는 한쪽만 지적한 것이다. **원어민 검수는 받지 않았다.**
+- 두 답변의 의견이 갈린 zh_CN `免打卡`(출근 기록 오해인가)와 de `Lebenszeichen`(너무 무거운가)은 같은 종류의 앱들이 이름에 `打卡`·`Lebenszeichen`을 흔히 쓰고 있어 **계속 쓰기로** 했다.
+- 두 답변이 모두 빼자고 한 ko `생존신고`와 ja `生存確認`은 노출 우선 결정(§1의 14번)에 따라 남긴다.
